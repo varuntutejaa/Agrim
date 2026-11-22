@@ -55,6 +55,7 @@ export default function AboutPage() {
           <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
             Solo builder: product and design, data pipeline and drainage model, risk model, API, web app and deployment.
           </p>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-2">AI tools used for research, drafting and code: Claude (Anthropic).</p>
           <div className="mt-5 space-y-2 border-t border-rule pt-4 text-[14px]">
             <a className="link block" href="https://github.com/varuntutejaa/Agrim" target="_blank" rel="noreferrer">Code: github.com/varuntutejaa/Agrim</a>
             <a className="link block" href="https://agrim-api.onrender.com/docs" target="_blank" rel="noreferrer">API documentation</a>

@@ -2,7 +2,7 @@
 import { tracked } from "./server";
 import type {
   CheckItem, CheckTick, DrainageLayers, FeedbackRecord, HotspotCollection, Orders, OverrideRecord, RainCollection,
-  AlertDraft, AlertRecord, Backtest, CitizenItem, CriticalNodes, ModelStatus, ProposedSensors, PublicOverride, ReplayEvent, Requester, RiskLevel, RiskResult, Scorecard, SimRequest,
+  AlertDraft, AlertRecord, Backtest, CitizenItem, CriticalNodes, ModelStatus, ProposedSensors, PublicOverride, NearUnderpass, ReplayEvent, Requester, RiskLevel, RiskResult, Scorecard, SimRequest,
   SimResult,
 } from "./types";
 
@@ -132,7 +132,8 @@ export const fetchModelStatus = () => getJson<ModelStatus>("/model/status");
 
 type AlertSource = { source: "live" | "exercise"; window: string; sim?: SimRequest };
 
-export const fetchPublicAlerts = (window: string) => getJson<{ items: CitizenItem[] }>(`/alerts/public?window=${window}`);
+export const fetchPublicAlerts = (window: string) =>
+  getJson<{ items: CitizenItem[]; underpasses?: NearUnderpass[] }>(`/alerts/public?window=${window}`);
 export const fetchAlertDrafts = (req: AlertSource) =>
   send<{ exercise: boolean; channel: string; alerts: AlertDraft[] }>("/alerts/draft", req);
 export const sendAlerts = (req: AlertSource & { officer: string; hotspot_ids: string[] }) =>

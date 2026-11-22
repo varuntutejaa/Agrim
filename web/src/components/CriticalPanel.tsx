@@ -1,5 +1,6 @@
 // Critical intervention points: which drain outfalls serve the most hotspots,
 // and how few of them serve most of the problem (the "20/80" question).
+import { DRAIN_SENSOR, inr } from "../costs";
 import type { CriticalNodes } from "../types";
 
 export default function CriticalPanel({ critical, selectedHotspot, onSelect }: {
@@ -12,6 +13,9 @@ export default function CriticalPanel({ critical, selectedHotspot, onSelect }: {
   const pct = (n: number, d: number) => `${Math.round((100 * n) / d)}%`;
   const at = (k: number) => s.curve[Math.min(k, s.curve.length) - 1];
   const four = at(4);
+  // Leverage per rupee: one drain-level station at an outfall watches every hotspot that drains through it.
+  const unit = DRAIN_SENSOR.unit_inr;
+  const prio = at(s.n_priority);
   return (
     <div className="space-y-9">
       <div>
@@ -43,16 +47,30 @@ export default function CriticalPanel({ critical, selectedHotspot, onSelect }: {
       </section>
 
       <section>
+        <h3 className="h-sub">Leverage per rupee</h3>
+        <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
+          A drain-level station at an outfall costs about {inr(unit)} ({DRAIN_SENSOR.cite}, Mumbai). Watching the top{" "}
+          {four.points} outfalls costs {inr(unit * four.points)} and covers where {pct(four.hotspots, s.n_hotspots)} of mapped
+          hotspots drain; the priority set of {prio.points} costs {inr(unit * prio.points)} for {pct(prio.hotspots, s.n_hotspots)}.
+          Watching every outfall separately would cost {inr(unit * s.n_points)}.
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+          This ranks monitoring. Ranking physical fixes (desilting, widening) per rupee needs MCG/GMDA cost estimates for each outfall.
+        </p>
+      </section>
+
+      <section>
         <h3 className="h-sub">Outfalls, by hotspots served</h3>
-        <div className="mt-3 grid grid-cols-[36px_minmax(0,1fr)_48px] gap-x-1 border-b border-rule pb-2" role="presentation">
+        <div className="mt-3 grid grid-cols-[36px_minmax(0,1fr)_48px_84px] gap-x-1 border-b border-rule pb-2" role="presentation">
           <span className="label">#</span>
           <span className="label">Outfall</span>
           <span className="label text-right">Serves</span>
+          <span className="label text-right">Per hotspot</span>
         </div>
         <ol className="m-0 list-none p-0">
           {critical.features.map(({ properties: p }) => (
             <li key={p.id} className={`border-b border-rule ${selectedHotspot === p.hotspot_id ? "bg-paper-2" : ""}`}>
-              <button type="button" onClick={() => onSelect(p.hotspot_id)} className="row-btn grid grid-cols-[36px_minmax(0,1fr)_48px] items-baseline gap-x-1 py-3">
+              <button type="button" onClick={() => onSelect(p.hotspot_id)} className="row-btn grid grid-cols-[36px_minmax(0,1fr)_48px_84px] items-baseline gap-x-1 py-3">
                 <span className="text-[13px] text-muted">{p.priority_order ? `#${p.priority_order}` : ""}</span>
                 <span>
                   <span className="text-[15px] font-semibold">{p.label}</span>
@@ -61,6 +79,7 @@ export default function CriticalPanel({ critical, selectedHotspot, onSelect }: {
                   )}
                 </span>
                 <span className="text-right text-[20px] font-display font-medium leading-none">{p.n_hotspots}</span>
+                <span className="text-right text-[13px] text-ink-2">{inr(unit / p.n_hotspots)}</span>
               </button>
             </li>
           ))}

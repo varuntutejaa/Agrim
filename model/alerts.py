@@ -18,6 +18,8 @@ from pipeline.config import DATA_DIR, TIMEZONE
 
 IST = ZoneInfo(TIMEZONE)
 TIPS_CSV = DATA_DIR / "hotspot_tips.csv"
+UNDERPASSES = DATA_DIR / "synthetic" / "proposed_sensors.geojson"   # the mapped (OpenStreetMap) underpasses
+UNDERPASS_NEAR_KM = 1.5     # "near": within this distance of a High-risk (Red) hotspot
 GENERIC_TIP = ("Avoid this stretch if you can, or allow extra time.", "हो सके तो इस रास्ते से बचें, या ज़्यादा समय लेकर चलें।")
 
 
@@ -105,3 +107,34 @@ def all_clear_for(name: str, exercise: bool = False) -> dict:
     tag_en, tag_hi = ("EXERCISE: ", "अभ्यास: ") if exercise else ("", "")
     return {"sms_hi": f"{tag_hi}Agrim पायलट: {name} पर जलभराव का खतरा टल गया है और जगह की जाँच हो चुकी है। सावधानी से चलें।",
             "sms_en": f"{tag_en}Agrim pilot: All clear at {name}. The waterlogging risk has passed and the spot has been checked. Drive with care."}
+
+
+def _km(a, b) -> float:
+    import math
+    kx = 111.32 * math.cos(math.radians((a[1] + b[1]) / 2))
+    return math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * 110.57)
+
+
+def underpasses_near_red(result: dict, window: str, hotspot_coords: dict) -> list[dict]:
+    """Mapped underpasses (OpenStreetMap names) within UNDERPASS_NEAR_KM of a Red hotspot.
+
+    Agrim doesn't score underpasses on their own; this only says which ones are near a
+    spot rated High, so drivers can check before going through. hotspot_coords maps
+    hotspot id -> (lon, lat)."""
+    import json
+    red = {h["id"]: h["name"] for h in result["hotspots"]
+           if h["scored"] and h["windows"][window]["level"] == "red" and h["id"] in hotspot_coords}
+    if not red or not UNDERPASSES.exists():
+        return []
+    out = []
+    for f in json.loads(UNDERPASSES.read_text())["features"]:
+        if f["properties"]["kind"] != "underpass_monitor":
+            continue
+        where = f["geometry"]["coordinates"]
+        hid, dist = min(((i, _km(where, hotspot_coords[i])) for i in red), key=lambda x: x[1])
+        if dist > UNDERPASS_NEAR_KM:
+            continue
+        name = f["properties"]["label"].split("·", 1)[-1].strip()
+        out.append({"name": name if name.lower() != "underpass" else f"Underpass near {red[hid]}",
+                    "hotspot_id": hid, "near": red[hid], "km": round(dist, 1), "source": "OpenStreetMap"})
+    return sorted(out, key=lambda u: u["km"])

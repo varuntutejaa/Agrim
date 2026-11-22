@@ -597,7 +597,7 @@ flowchart LR
 | Web | Vercel project `agrim` → [agrim-two.vercel.app](https://agrim-two.vercel.app) | `python scripts/web_snapshot.py` (refreshes the stored copy), then `cd web && vercel deploy --prod --build-env VITE_API_URL=https://agrim-api.onrender.com` |
 | Database | Neon Postgres | Tables created automatically |
 | Forecast refresh | Render scheduler + GitHub Actions job (05:05 / 17:05 IST) | Needs a `DATABASE_URL` repository secret (Settings → Secrets and variables → Actions) |
-| Keep-awake | An external pinger (cron-job.org) on `/health` every 10 min in the daytime; the GitHub Actions ping is a backup, because GitHub runs `*/10` schedules only a few times a day | `.github/workflows/keep-awake.yml` stops itself after 30 Nov 2026 |
+| Keep-awake | An external pinger (cron-job.org) on `/health` every 10 min in the daytime; the GitHub Actions ping is a backup, because GitHub runs `*/10` schedules only a few times a day | `.github/workflows/keep-awake.yml` stops itself after 9 Dec 2026 |
 | Stored copy | `web/public/snapshot/*.json`, shown (labelled, with its age) while the API wakes | `python scripts/web_snapshot.py` before each web deploy |
 | Desk code | `OPS_TOKEN` on Render: live desk actions need it; drills (Exercise) don't | Render → agrim-api → Environment |
 

@@ -20,13 +20,26 @@ def test_sensor_counts_match_the_proposed_network():
     assert str(sum(counts.values())) in page and str(sum(counts.values())) in doc
 
 
-def test_sensor_costs_stay_unsourced_until_sourced():
-    """No invented costs: every cost cell in docs/SENSORS.md is TODO until a source is added."""
-    rows = [r for r in (ROOT / "docs/SENSORS.md").read_text().split("## 6.")[1].splitlines() if r.startswith("| ") and "---" not in r][1:]
-    for r in rows:
-        cells = [c.strip() for c in r.strip("|").split("|")]
-        unit, total = cells[1], cells[3]
-        assert unit in ("", "TODO") and total in ("", "TODO", "**TODO**"), f"cost without a source: {r}"
+def test_costs_doc_matches_the_cost_data():
+    """docs/SENSORS.md shows the same figures as web/src/costs.json, and every
+    capital line there is either sourced (with a citation) or marked an assumption."""
+    costs = json.loads((ROOT / "web/src/costs.json").read_text())
+    doc = (ROOT / "docs/SENSORS.md").read_text().split("## 6.")[1]
+    lakh = lambda n: f"₹{n / 1e5:.2f} lakh"
+    crore = lambda n: f"₹{n / 1e7:.2f} crore"
+    total = {c["id"]: c["unit_inr"] * c["qty"] for c in costs["capital"]}
+    equipment = sum(total[i] for i in costs["equipment_ids"])
+    installation = equipment * costs["installation_pct_of_equipment"] / 100
+    capital = equipment + installation + total["software"]
+    maintenance = equipment * costs["yearly"]["maintenance_pct_of_equipment"] / 100
+    for c in costs["capital"]:
+        assert lakh(c["unit_inr"]) in doc and lakh(total[c["id"]]) in doc, c["id"]
+        assert c["basis"] in ("sourced", "assumption")
+        if c["basis"] == "sourced":
+            assert c.get("cite") and c["cite"] in doc, f"{c['id']}: sourced figures need their citation"
+    for figure in (lakh(installation), crore(equipment), crore(capital), lakh(maintenance)):
+        assert figure in doc, figure
+    assert crore(capital) == "₹2.03 crore"       # the figure in the deck
 
 
 def test_hotspot_counts_match_the_list():

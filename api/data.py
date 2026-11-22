@@ -104,6 +104,8 @@ def rain_latest_geojson() -> dict:
     nxt = df[(df["time"] >= now) & (df["time"] < now + timedelta(hours=24))]
     summaries["peak_1h_next_24h"] = nxt.groupby(["point_id", "model"])["precip_mm"].max()
     table = pd.DataFrame(summaries).round(1).reset_index()
+    # A window with no forecast hours (an old forecast) has no peak: send null, since NaN isn't valid JSON.
+    table = table.astype(object).where(table.notna(), None)
 
     points = df[["point_id", "lat", "lon"]].drop_duplicates("point_id").set_index("point_id")
     features = []

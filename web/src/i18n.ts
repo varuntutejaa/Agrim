@@ -56,6 +56,8 @@ const STR = {
     avoid: "Roads to avoid",
     avoidLevel: { red: "Avoid", amber: "Take care" } as Record<"red" | "amber", string>,
     avoidNote: "From Agrim's forecast (a pilot, not an official MCG warning).",
+    underpasses: "Underpasses near a High-risk hotspot (not scored on their own)",
+    underpassNear: (km: number, name: string) => `${km.toFixed(1)} km from ${name}. Check before driving through.`,
     headline: (c: Record<RiskLevel, number>, lead: string) => {
       const total = c.red + c.amber + c.green;
       const plural = (n: number) => `${n} hotspot${n === 1 ? "" : "s"}`;
@@ -120,6 +122,8 @@ const STR = {
     avoid: "इन रास्तों से बचें",
     avoidLevel: { red: "बचें", amber: "सावधानी रखें" } as Record<"red" | "amber", string>,
     avoidNote: "Agrim के पूर्वानुमान से (यह एक पायलट है, MCG की आधिकारिक चेतावनी नहीं)।",
+    underpasses: "उच्च जोखिम वाले हॉटस्पॉट के पास के अंडरपास (इनका अलग से आकलन नहीं होता)",
+    underpassNear: (km: number, name: string) => `${name} से ${km.toFixed(1)} किमी। गुज़रने से पहले देख लें।`,
     headline: (c: Record<RiskLevel, number>, _lead: string) => {
       const total = c.red + c.amber + c.green;
       if (c.red + c.amber === 0) return `${total} में से किसी भी हॉटस्पॉट पर जलभराव की आशंका नहीं।`;

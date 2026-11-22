@@ -3,7 +3,7 @@
 // when something is at risk.
 import { useEffect, useState } from "react";
 import { fetchPublicAlerts } from "../api";
-import type { CitizenItem, RiskWindowKey } from "../types";
+import type { CitizenItem, NearUnderpass, RiskWindowKey } from "../types";
 import { type Lang, t } from "../i18n";
 
 export default function RoadsToAvoid({ windowKey, lang, refreshKey, onSelect }: {
@@ -13,8 +13,11 @@ export default function RoadsToAvoid({ windowKey, lang, refreshKey, onSelect }: 
   onSelect: (id: string) => void;
 }) {
   const [items, setItems] = useState<CitizenItem[]>([]);
+  const [underpasses, setUnderpasses] = useState<NearUnderpass[]>([]);
   useEffect(() => {
-    fetchPublicAlerts(windowKey).then((r) => setItems(r.items)).catch(() => setItems([]));
+    fetchPublicAlerts(windowKey)
+      .then((r) => { setItems(r.items); setUnderpasses(r.underpasses ?? []); })
+      .catch(() => { setItems([]); setUnderpasses([]); });
   }, [windowKey, refreshKey]);
   if (!items.length) return null;
   const s = t(lang);
@@ -39,6 +42,19 @@ export default function RoadsToAvoid({ windowKey, lang, refreshKey, onSelect }: 
           );
         })}
       </ul>
+      {underpasses.length > 0 && (
+        <div className="border-t border-ink-rule px-4 py-3">
+          <h4 className="text-[14px] font-semibold text-ink">{s.underpasses}</h4>
+          <ul className="m-0 mt-1.5 list-none space-y-1 p-0 text-[14px]">
+            {underpasses.map((u) => (
+              <li key={u.name}>
+                <span className="font-medium text-ink">{u.name}</span>{" "}
+                <span className="text-paper-dim">{s.underpassNear(u.km, u.near)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="border-t border-ink-rule px-4 py-2.5 text-[13px] text-paper-dim">{s.avoidNote}</p>
     </section>
   );

@@ -291,6 +291,9 @@ export type CitizenItem = {
   when_en: string; when_hi: string; tip_en: string; tip_hi: string; tip_sourced: boolean;
 };
 
+/** A mapped (OpenStreetMap) underpass near a High-risk hotspot; not scored on its own. */
+export type NearUnderpass = { name: string; hotspot_id: string; near: string; km: number; source: string };
+
 export type AlertDraft = {
   hotspot_id: string; name: string; level: RiskLevel; sms_en: string; sms_hi: string; ivr: string;
   all_clear_en?: string; all_clear_hi?: string;   // sent by an officer after the rain, once the spot is checked

@@ -11,9 +11,9 @@ Drainage map are illustrative and labelled "Proposed, illustrative".
 **Status of the numbers.** The counts (25 / 43 / 8) are the team's proposal.
 The sites are computed from the drainage network by
 `pipeline/propose_sensors.py`. The spec values below are *requirements we
-propose*, to be confirmed with MCG and IMD. **No cost is filled in yet:**
-every cost is marked TODO until it can be sourced from GeM, a government
-tender or an Indian vendor quote.
+propose*, to be confirmed with MCG and IMD. Costs (section 6) are sourced
+from Indian city projects where possible and otherwise marked as the team's
+assumptions.
 
 ## 1. What we propose
 
@@ -126,24 +126,39 @@ yearly (in the cost table below). If a station fails, Agrim keeps working:
 the forecast already runs without sensor data, so a dead sensor only drops
 out of the score and never blanks the forecast.
 
-## 6. Cost (TODO: to be sourced)
+## 6. Cost
 
-Quantities come from the proposed network. **Unit costs are deliberately
-blank** until each one is sourced from GeM, a government tender or an Indian
-vendor quote; no figure here is an estimate.
+**About ₹2.03 crore to set up, and at least ₹22.91 lakh a year to run.**
+Unit costs come from Indian city projects where we have a source; everything
+else is the team's **assumption** and is marked so. The figures live in
+`web/src/costs.json` (the Sensors page and the Critical points "leverage per
+rupee" view read it; `tests/test_consistency.py` checks this table against it).
 
-| Item | Unit cost (₹) | Quantity | Total (₹) | Source (GeM / tender / Indian vendor) |
+| Item | Unit cost | Quantity | Total | Source |
 |---|---|---|---|---|
-| Rain gauge station (gauge, logger, telemetry, solar and battery, mast) | TODO | 25 | TODO | TODO |
-| Drain water-level station (radar sensor, logger, telemetry, solar and battery, bracket) | TODO | 43 | TODO | TODO |
-| Underpass monitor (level sensor, logger, telemetry, power, alert link) | TODO | 8 | TODO | TODO |
-| Underpass camera (optional) | TODO | TODO (0 to 8) | TODO | TODO |
-| Installation and civil works, per site | TODO | 76 | TODO | TODO |
-| **Capital total** | | | **TODO** | |
-| SIM and data plan, per station per year | TODO | 76 | TODO | TODO |
-| Comprehensive maintenance contract, per year | TODO | 1 | TODO | TODO |
-| Calibration, cleaning and spares, per year | TODO | 1 | TODO | TODO |
-| Hosting and software upkeep, per year | TODO | 1 | TODO | TODO |
-| **Yearly running total** | | | **TODO** | |
+| Rain gauge station (gauge, logger, telemetry, solar and battery, mast) | ₹1.00 lakh | 25 | ₹25.00 lakh | Assumption |
+| Drain water-level station (sensor, logger, telemetry, power, mounting) | ₹2.32 lakh | 43 | ₹99.76 lakh | Mumbai (BMC): ₹2.32 crore for flood gauges at 100 locations, installed and maintained for three years. [Free Press Journal, 25 Aug 2022](https://www.freepressjournal.in/mumbai/mumbai-to-tackle-waterlogging-bmc-installs-automated-flood-gauges) |
+| Underpass monitor (LiDAR level sensor) | ₹3.50 lakh | 8 | ₹28.00 lakh | Mumbai (BMC): ₹3 to 3.5 lakh per underpass LiDAR sensor; upper end used. Free Press Journal, 3 Nov 2025 |
+| Software: Agrim set up and integrated for MCG | ₹35.00 lakh | 1 | ₹35.00 lakh | Assumption |
+| Installation and civil works | 10% of equipment | 76 sites | ₹15.28 lakh | Assumption |
+| Underpass camera (optional) | Not costed | To decide | Not costed | Check existing city cameras first |
+| **To set up** (equipment ₹1.53 crore, installation, software) | | | **₹2.03 crore** | |
+| Maintenance, per year | 15% of equipment | | ₹22.91 lakh | Assumption |
+| Citizen SMS | ₹0.10 to ₹0.18 per SMS | per alert sent | depends on alerts | Message Central, transactional SMS rates, May 2026 |
+| Hosting, per year | To set | | To set | Assumption |
+| IVR (voice calls), per year | To set | | To set | Assumption |
+| Model upkeep, per year | To set | | To set | Assumption |
 
-76 = 25 + 43 + 8 stations (cameras, if any, add their own data plans).
+- The Mumbai drain-gauge price included three years of maintenance, so the
+  first years may cost less than shown.
+- Cross-check: Ahmedabad is spending about ₹3 crore on water sensors with
+  automatic boom barriers at 19 underpasses (roughly ₹15.8 lakh each), a
+  fuller system than one level sensor
+  ([Gujarat Samachar, 31 Jan 2025](https://english.gujaratsamachar.com/news/gujarat/water-sensors-to-be-installed-in-19-underpasses-in-ahmedabad)).
+- 76 stations = 25 gauges + 43 drain sensors + 8 underpass monitors.
+
+**Leverage per rupee (Drainage → Critical points).** One drain-level station
+at an outfall (₹2.32 lakh) watches every hotspot that drains through it:
+the top 4 outfalls cost ₹9.28 lakh and cover where 63% of mapped hotspots
+drain; the priority set of 8 costs ₹18.56 lakh for 84%. This ranks
+monitoring; ranking physical fixes per rupee needs MCG/GMDA cost estimates.

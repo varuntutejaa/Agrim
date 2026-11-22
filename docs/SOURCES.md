@@ -60,6 +60,18 @@ hotspots served and the 80% priority set (`data/network/critical_nodes.geojson`)
 | Proposed sensor sites: 25 rain gauges, 43 drain-level sensors, 8 underpass monitors | `data/synthetic/proposed_sensors.geojson` | `pipeline/propose_sensors.py`: rain gauges by k-means over hotspots and catchments; drain sensors at outfalls, then link midpoints and exit paths (from the network above); underpass monitors at OpenStreetMap underpasses (Overpass: `tunnel=yes` roads or "underpass" in the name) nearest to hotspots, one per underpass, ≥ 500 m apart. **Proposals, not installed sensors**; labelled "Proposed · illustrative" on the map |
 | Simulated storms, replays and blocked drains | (computed on request) | `model/simulate.py`; always labelled EXERCISE / अभ्यास |
 
+## Cost benchmarks (docs/SENSORS.md, Sensors page)
+
+Figures are in `web/src/costs.json`. Anything not listed here is the team's
+assumption and is labelled "Assumption" in the cost table.
+
+| Figure | Source |
+|--------|--------|
+| Drain water-level station, ₹2.32 lakh each (₹2.32 crore for flood gauges at 100 locations, installed and maintained for three years, Mumbai BMC) | [Free Press Journal, 25 Aug 2022](https://www.freepressjournal.in/mumbai/mumbai-to-tackle-waterlogging-bmc-installs-automated-flood-gauges) |
+| Underpass LiDAR sensor, ₹3 to 3.5 lakh per unit (Mumbai BMC) | Free Press Journal, 3 Nov 2025 (link to add) |
+| Cross-check: about ₹3 crore for water sensors with boom barriers at 19 underpasses (Ahmedabad) | [Gujarat Samachar, 31 Jan 2025](https://english.gujaratsamachar.com/news/gujarat/water-sensors-to-be-installed-in-19-underpasses-in-ahmedabad) |
+| Transactional SMS, ₹0.10 to ₹0.18 per message | Message Central, transactional SMS rates, May 2026 (link to add) |
+
 ## Planned
 
 | Milestone | Data | Source |

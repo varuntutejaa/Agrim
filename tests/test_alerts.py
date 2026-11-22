@@ -69,3 +69,14 @@ def test_all_clear_template_hindi_then_english():
     assert c["sms_en"].startswith("Agrim pilot: All clear") and "MCG" not in c["sms_en"]   # never claims to be MCG
     ex = all_clear_for("Hero Honda Chowk", exercise=True)
     assert ex["sms_en"].startswith("EXERCISE:") and ex["sms_hi"].startswith("अभ्यास:")
+
+
+def test_underpasses_listed_only_near_red_hotspots():
+    from model.alerts import underpasses_near_red
+    from model.simulate import run_storm
+    from api import data
+    coords = {f["properties"]["id"]: f["geometry"]["coordinates"] for f in data.hotspots_geojson()["features"]}
+    assert underpasses_near_red(run_storm(0, 0, 0), "next_24h", coords) == []            # nothing Red, nothing listed
+    near = underpasses_near_red(run_storm(150, 40, 60), "next_24h", coords)              # most spots Red
+    assert near and all(u["km"] <= 1.5 and u["source"] == "OpenStreetMap" for u in near)
+    assert any(u["name"] == "Hero Honda Underpass" and u["near"] == "Hero Honda Chowk" for u in near)

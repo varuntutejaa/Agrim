@@ -1,6 +1,8 @@
 // Every data source and credit in one place (full detail: docs/SOURCES.md).
 import type { ReactNode } from "react";
 
+import { COSTS } from "../../costs";
+
 const A = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noreferrer" className="link">{children}</a>
 );
@@ -51,6 +53,15 @@ export default function SourcesPage() {
           <ul className="m-0 mt-4 list-none space-y-2.5 border-t border-rule p-0 pt-4 text-[15px]">
             {NEWS.map(([t, u]) => <li key={u}><A href={u}>{t}</A></li>)}
           </ul>
+          <h2 className="h-sub mt-10">Cost benchmarks (Sensors page)</h2>
+          <ul className="m-0 mt-4 list-none space-y-2.5 border-t border-rule p-0 pt-4 text-[15px]">
+            {COSTS.capital.filter((c) => c.basis === "sourced").map((c) => (
+              <li key={c.id}>{c.url ? <A href={c.url}>{c.source}</A> : c.source}. <span className="text-muted">{c.cite}</span></li>
+            ))}
+            {COSTS.cross_checks.map((x) => <li key={x.text}><A href={x.url}>{x.text}</A>. <span className="text-muted">{x.cite}</span></li>)}
+            <li>Transactional SMS, ₹0.10 to ₹0.18 per message. <span className="text-muted">{COSTS.yearly.sms_cite}</span></li>
+            <li className="text-muted">Everything else in the cost table is the team's assumption and is labelled so.</li>
+          </ul>
           <p className="mt-4 max-w-[65ch] text-[14px] leading-relaxed text-muted">
             The 48 candidate flood reports each carry their own article link (The Tribune, ThePrint / PTI, The Week / PTI,
             Careers360 / PTI, Republic World) and are reviewed by a person before use.
@@ -69,6 +80,7 @@ export default function SourcesPage() {
             <dt className="font-semibold">Open-source software</dt><dd className="m-0 text-ink-2">{SOFTWARE}.</dd>
             <dt className="font-semibold">Fonts</dt><dd className="m-0 text-ink-2">Wix Madefor Display, Wix Madefor Text and IBM Plex Sans Devanagari, SIL Open Font License.</dd>
             <dt className="font-semibold">Hosting</dt><dd className="m-0 text-ink-2">Vercel (web), Render (API), Neon (database), GitHub (code and scheduled jobs).</dd>
+            <dt className="font-semibold">AI tools</dt><dd className="m-0 text-ink-2">AI tools used for research, drafting and code: Claude (Anthropic).</dd>
           </dl>
         </div>
       </section>

@@ -391,7 +391,10 @@ def alerts_public(window: str = "next_24h"):
     from model.alerts import citizen_items
     if window not in ("next_24h", "day_2"):
         raise HTTPException(422, "window must be next_24h or day_2")
-    return {"items": citizen_items(forecast_latest(), window)}
+    from model.alerts import underpasses_near_red
+    result = forecast_latest()
+    coords = {f["properties"]["id"]: f["geometry"]["coordinates"] for f in data.hotspots_geojson()["features"]}
+    return {"items": citizen_items(result, window), "underpasses": underpasses_near_red(result, window, coords)}
 
 
 @app.post("/alerts/draft")

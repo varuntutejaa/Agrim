@@ -1,8 +1,10 @@
 // "Sensors & infrastructure": the proposed minimum sensor network (brief item 4).
 // The full version is docs/SENSORS.md; keep the two in step. Counts come from
 // data/synthetic/proposed_sensors.geojson (tests/test_consistency.py checks them).
-// Costs are deliberately TODO until each one is sourced (GeM, a government
-// tender or an Indian vendor quote); never fill in an estimate here.
+// Costs come from web/src/costs.json: sourced Indian figures with their citation,
+// and the team's assumptions, always labelled "Assumption".
+
+import { capital, COSTS, equipment, inr, installation, maintenancePerYear, software, total } from "../../costs";
 
 const DEVICES: [string, string, string][] = [
   ["Rain gauge station", "25", "Actual rain over each hotspot's catchment, every few minutes: the cloudburst the weather models miss"],
@@ -56,17 +58,16 @@ const UPKEEP: [string, string][] = [
   ["Rest of the year", "Weekly remote health check; one visit per quarter"],
 ];
 
-const COSTS: [string, string][] = [
-  ["Rain gauge station (gauge, logger, telemetry, solar and battery, mast)", "25"],
-  ["Drain water-level station (radar sensor, logger, telemetry, solar and battery, bracket)", "43"],
-  ["Underpass monitor (level sensor, logger, telemetry, power, alert link)", "8"],
-  ["Underpass camera (optional)", "To decide"],
-  ["Installation and civil works, per site", "76"],
-  ["SIM and data plan, per station per year", "76"],
-  ["Comprehensive maintenance contract, per year", "1"],
-  ["Calibration, cleaning and spares, per year", "1"],
-  ["Hosting and software upkeep, per year", "1"],
-];
+
+function Source({ c }: { c: { basis: string; cite?: string; url?: string | null; source?: string } }) {
+  if (c.basis !== "sourced") return <span className="tag">Assumption</span>;
+  return (
+    <span className="text-ink-2">
+      {c.source}.{" "}
+      {c.url ? <a className="link" href={c.url} target="_blank" rel="noreferrer">{c.cite}</a> : c.cite}
+    </span>
+  );
+}
 
 function Rows({ rows }: { rows: [string, string][] }) {
   return (
@@ -88,7 +89,8 @@ export default function SensorsPage() {
       <p className="mt-5 max-w-[68ch] text-[16px] leading-[1.7] text-ink-2">
         This is a proposal: no sensor is installed, and Agrim works without them. The counts are the team's proposal; the
         sites on the Drainage map are computed from the drainage network and labelled illustrative. Specifications are
-        requirements, not products, so any supplier who meets them can bid. Costs stay blank until each is sourced.
+        requirements, not products, so any supplier who meets them can bid. Costs are from Indian city projects where we
+        have a source, and labelled assumptions otherwise.
       </p>
 
       <section className="mt-14">
@@ -146,34 +148,83 @@ export default function SensorsPage() {
 
       <section className="mt-14">
         <h2 className="h-sub">Cost</h2>
-        <p className="mt-2 max-w-[68ch] text-[14px] text-muted">
-          To be sourced from GeM, a government tender or an Indian vendor quote. No figure here is an estimate.
+        <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-ink-2">
+          About <b className="text-ink">{inr(capital)}</b> to set up, and at least {inr(maintenancePerYear)} a year to keep running.
+          Unit costs come from Indian city projects where we have a source; the rest are the team's assumptions, marked as such.
         </p>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-left text-[14px]">
+          <table className="w-full min-w-[720px] border-collapse text-left text-[14px]">
             <thead>
               <tr className="border-b border-rule">
                 <th scope="col" className="label pb-2 pr-4">Item</th>
-                <th scope="col" className="label pb-2 pr-4 text-right">Unit cost (₹)</th>
+                <th scope="col" className="label pb-2 pr-4 text-right">Unit cost</th>
                 <th scope="col" className="label pb-2 pr-4 text-right">Quantity</th>
-                <th scope="col" className="label pb-2 pr-4 text-right">Total (₹)</th>
+                <th scope="col" className="label pb-2 pr-4 text-right">Total</th>
                 <th scope="col" className="label pb-2">Source</th>
               </tr>
             </thead>
             <tbody>
-              {COSTS.map(([item, qty]) => (
-                <tr key={item} className="border-b border-rule align-top">
-                  <td className="py-2.5 pr-4 text-ink">{item}</td>
-                  <td className="py-2.5 pr-4 text-right text-muted">To source</td>
-                  <td className="figure py-2.5 pr-4 text-right">{qty}</td>
-                  <td className="py-2.5 pr-4 text-right text-muted">To source</td>
-                  <td className="py-2.5 text-muted">GeM, tender or vendor quote</td>
+              {COSTS.capital.map((c) => (
+                <tr key={c.id} className="border-b border-rule align-top">
+                  <td className="py-2.5 pr-4 text-ink">{c.item}</td>
+                  <td className="figure py-2.5 pr-4 text-right">{inr(c.unit_inr)}</td>
+                  <td className="figure py-2.5 pr-4 text-right">{c.qty}</td>
+                  <td className="figure py-2.5 pr-4 text-right">{inr(total(c))}</td>
+                  <td className="py-2.5 text-[13px]"><Source c={c} /></td>
+                </tr>
+              ))}
+              <tr className="border-b border-rule align-top">
+                <td className="py-2.5 pr-4 text-ink">Installation and civil works</td>
+                <td className="py-2.5 pr-4 text-right text-ink-2">{COSTS.installation_pct_of_equipment}% of equipment</td>
+                <td className="py-2.5 pr-4 text-right">76 sites</td>
+                <td className="figure py-2.5 pr-4 text-right">{inr(installation)}</td>
+                <td className="py-2.5 text-[13px]"><span className="tag">Assumption</span></td>
+              </tr>
+              <tr className="border-b border-rule align-top">
+                <td className="py-2.5 pr-4 text-ink">Underpass camera (optional)</td>
+                <td className="py-2.5 pr-4 text-right text-muted">Not costed</td>
+                <td className="py-2.5 pr-4 text-right text-muted">To decide</td>
+                <td className="py-2.5 pr-4 text-right text-muted">Not costed</td>
+                <td className="py-2.5 text-[13px] text-muted">Check existing city cameras first</td>
+              </tr>
+              <tr className="border-b-2 border-rule">
+                <td className="py-3 pr-4 font-semibold text-ink" colSpan={3}>To set up (equipment {inr(equipment)}, installation, software {inr(software)})</td>
+                <td className="figure py-3 pr-4 text-right font-semibold">{inr(capital)}</td>
+                <td />
+              </tr>
+              <tr className="border-b border-rule align-top">
+                <td className="py-2.5 pr-4 text-ink">Maintenance, per year</td>
+                <td className="py-2.5 pr-4 text-right text-ink-2">{COSTS.yearly.maintenance_pct_of_equipment}% of equipment</td>
+                <td />
+                <td className="figure py-2.5 pr-4 text-right">{inr(maintenancePerYear)}</td>
+                <td className="py-2.5 text-[13px]"><span className="tag">Assumption</span></td>
+              </tr>
+              <tr className="border-b border-rule align-top">
+                <td className="py-2.5 pr-4 text-ink">Citizen SMS</td>
+                <td className="py-2.5 pr-4 text-right text-ink-2">₹{COSTS.yearly.sms_inr_per_message[0].toFixed(2)} to ₹{COSTS.yearly.sms_inr_per_message[1].toFixed(2)} per SMS</td>
+                <td className="py-2.5 pr-4 text-right text-muted">Per alert sent</td>
+                <td className="py-2.5 pr-4 text-right text-muted">Depends on alerts</td>
+                <td className="py-2.5 text-[13px] text-ink-2">{COSTS.yearly.sms_cite}</td>
+              </tr>
+              {COSTS.yearly.unpriced_assumptions.map((x) => (
+                <tr key={x} className="border-b border-rule align-top">
+                  <td className="py-2.5 pr-4 text-ink">{x}, per year</td>
+                  <td className="py-2.5 pr-4 text-right text-muted">To set</td>
+                  <td />
+                  <td className="py-2.5 pr-4 text-right text-muted">To set</td>
+                  <td className="py-2.5 text-[13px]"><span className="tag">Assumption</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[13px] text-muted">76 stations = 25 gauges + 43 drain sensors + 8 underpass monitors. Full version: docs/SENSORS.md.</p>
+        <ul className="m-0 mt-3 list-none space-y-1.5 p-0 text-[13px] leading-relaxed text-muted">
+          <li>The Mumbai drain-gauge price included three years of maintenance, so the first years may cost less than shown.</li>
+          {COSTS.cross_checks.map((x) => (
+            <li key={x.text}>Cross-check: {x.text} (<a className="link" href={x.url} target="_blank" rel="noreferrer">{x.cite}</a>).</li>
+          ))}
+          <li>76 stations = 25 gauges + 43 drain sensors + 8 underpass monitors. Full version: docs/SENSORS.md.</li>
+        </ul>
       </section>
     </div>
   );
