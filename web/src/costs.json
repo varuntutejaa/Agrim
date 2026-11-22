@@ -1,26 +1,32 @@
 {
-  "_note": "Cost of the proposed sensor network. 'sourced' figures come from the cited Indian reports; 'assumption' figures are the team's own and are always labelled so. Read by the Sensors page, the Critical points 'leverage per rupee' view and tests/test_consistency.py (which checks docs/SENSORS.md against this file).",
+  "_note": "Cost of the proposed sensor network, matching the team's financial model (Base case, FY2026-27 prices). 'sourced' rows cite an Indian benchmark; 'assumption' rows are the team's own and are always labelled so. Read by the Sensors page, the Sources page, the Critical points 'leverage per rupee' view and tests/test_consistency.py (which checks docs/SENSORS.md against this file).",
+  "basis": "Base case, FY2026-27 prices",
   "capital": [
-    { "id": "rain_gauge", "item": "Rain gauge station (gauge, logger, telemetry, solar and battery, mast)", "unit_inr": 100000, "qty": 25,
-      "basis": "assumption" },
-    { "id": "drain_sensor", "item": "Drain water-level station (sensor, logger, telemetry, power, mounting)", "unit_inr": 232000, "qty": 43,
-      "basis": "sourced", "source": "Mumbai (BMC): ₹2.32 crore for flood gauges at 100 locations, installed and maintained for three years",
+    { "id": "drain_sensor", "item": "Drain-level sensors", "unit_inr": 232000, "qty": 43, "basis": "sourced",
+      "source": "₹2.32 crore for 100 gauges in Mumbai, including installation and 3 years' maintenance",
       "cite": "Free Press Journal, 25 Aug 2022",
       "url": "https://www.freepressjournal.in/mumbai/mumbai-to-tackle-waterlogging-bmc-installs-automated-flood-gauges" },
-    { "id": "underpass_monitor", "item": "Underpass monitor (LiDAR level sensor)", "unit_inr": 350000, "qty": 8,
-      "basis": "sourced", "source": "Mumbai (BMC): ₹3 to 3.5 lakh per underpass LiDAR sensor; the upper end is used",
-      "cite": "Free Press Journal, 3 Nov 2025", "url": null },
-    { "id": "software", "item": "Software: Agrim set up and integrated for MCG", "unit_inr": 3500000, "qty": 1,
-      "basis": "assumption" }
+    { "id": "underpass_monitor", "item": "Underpass LiDAR monitors", "unit_inr": 325000, "qty": 8, "basis": "sourced",
+      "source": "Midpoint of ₹3 to 3.5 lakh per unit (Mumbai BMC)",
+      "cite": "Free Press Journal, 3 Nov 2025",
+      "url": "https://www.freepressjournal.in/mumbai/mumbai-bmc-plans-to-set-up-lidar-based-flood-detection-system-at-citys-chronic-waterlogging-spots-like-hindmata-gandhi-market-andheri-subway" },
+    { "id": "rain_gauge", "item": "Rain gauges", "unit_inr": 100000, "qty": 25, "basis": "assumption" }
   ],
-  "equipment_ids": ["rain_gauge", "drain_sensor", "underpass_monitor"],
-  "installation_pct_of_equipment": 10,
-  "yearly": {
-    "maintenance_pct_of_equipment": 15,
-    "sms_inr_per_message": [0.10, 0.18],
-    "sms_cite": "Message Central, transactional SMS rates, May 2026",
-    "unpriced_assumptions": ["Hosting", "IVR (voice calls)", "Model upkeep"]
-  },
+  "installation": { "item": "Installation and contingency", "pct_of_hardware": 10, "basis": "assumption" },
+  "software": { "item": "Software platform and apps", "inr": 3500000, "basis": "assumption" },
+  "running": [
+    { "id": "maintenance", "item": "Maintenance and data SIMs", "pct_of_hardware": 15, "basis": "assumption" },
+    { "id": "acting", "item": "Acting on alerts", "flood_days": 6, "false_alarm_days": 4, "red_hotspots": 10,
+      "inr_per_hotspot_day": 15000, "basis": "assumption" },
+    { "id": "model_upkeep", "item": "Model upkeep partner", "inr": 1000000, "basis": "assumption" },
+    { "id": "hosting", "item": "Cloud hosting", "inr": 300000, "basis": "assumption" },
+    { "id": "training", "item": "Staff training and drills", "inr": 500000, "basis": "assumption" },
+    { "id": "sms", "item": "SMS alerts", "messages": 2000000, "inr_per_sms": 0.15, "range_inr": [0.10, 0.18], "basis": "sourced",
+      "source": "₹0.10 to 0.18 per transactional SMS in India; ₹0.15 used",
+      "cite": "Message Central, May 2026", "url": "https://www.messagecentral.com/blog/a2p-sms-pricing-india" },
+    { "id": "ivr", "item": "IVR calls", "inr": 200000, "basis": "assumption" }
+  ],
+  "financial_case": "Full financial case: NPV ₹91 crore over 10 years, benefit-cost ratio 15x; Agrim breaks even if it prevents 0.8% of Gurugram's flood damage (Base case, see our financial model).",
   "cross_checks": [
     { "text": "Ahmedabad: about ₹3 crore for water sensors with automatic boom barriers at 19 underpasses (roughly ₹15.8 lakh each), a fuller system than one level sensor",
       "cite": "Gujarat Samachar, 31 Jan 2025",

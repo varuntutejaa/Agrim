@@ -59,7 +59,9 @@ export default function SourcesPage() {
               <li key={c.id}>{c.url ? <A href={c.url}>{c.source}</A> : c.source}. <span className="text-muted">{c.cite}</span></li>
             ))}
             {COSTS.cross_checks.map((x) => <li key={x.text}><A href={x.url}>{x.text}</A>. <span className="text-muted">{x.cite}</span></li>)}
-            <li>Transactional SMS, ₹0.10 to ₹0.18 per message. <span className="text-muted">{COSTS.yearly.sms_cite}</span></li>
+            {COSTS.running.filter((r) => r.basis === "sourced").map((r) => (
+              <li key={r.id}>{r.url ? <A href={r.url}>{r.source}</A> : r.source}. <span className="text-muted">{r.cite}</span></li>
+            ))}
             <li className="text-muted">Everything else in the cost table is the team's assumption and is labelled so.</li>
           </ul>
           <p className="mt-4 max-w-[65ch] text-[14px] leading-relaxed text-muted">

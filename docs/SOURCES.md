@@ -62,15 +62,15 @@ hotspots served and the 80% priority set (`data/network/critical_nodes.geojson`)
 
 ## Cost benchmarks (docs/SENSORS.md, Sensors page)
 
-Figures are in `web/src/costs.json`. Anything not listed here is the team's
-assumption and is labelled "Assumption" in the cost table.
+Figures are in `web/src/costs.json` (Base case of the team's financial model).
+Every other cost row is the team's assumption and is labelled "Assumption".
 
 | Figure | Source |
 |--------|--------|
-| Drain water-level station, ₹2.32 lakh each (₹2.32 crore for flood gauges at 100 locations, installed and maintained for three years, Mumbai BMC) | [Free Press Journal, 25 Aug 2022](https://www.freepressjournal.in/mumbai/mumbai-to-tackle-waterlogging-bmc-installs-automated-flood-gauges) |
-| Underpass LiDAR sensor, ₹3 to 3.5 lakh per unit (Mumbai BMC) | Free Press Journal, 3 Nov 2025 (link to add) |
+| Drain-level sensor, ₹2.32 lakh each (₹2.32 crore for 100 gauges in Mumbai, including installation and 3 years' maintenance) | [Free Press Journal, 25 Aug 2022](https://www.freepressjournal.in/mumbai/mumbai-to-tackle-waterlogging-bmc-installs-automated-flood-gauges) |
+| Underpass LiDAR monitor, ₹3.25 lakh (midpoint of ₹3 to 3.5 lakh per unit, Mumbai BMC) | [Free Press Journal, 3 Nov 2025](https://www.freepressjournal.in/mumbai/mumbai-bmc-plans-to-set-up-lidar-based-flood-detection-system-at-citys-chronic-waterlogging-spots-like-hindmata-gandhi-market-andheri-subway) |
+| Transactional SMS, ₹0.10 to ₹0.18 per message (₹0.15 used) | [Message Central, May 2026](https://www.messagecentral.com/blog/a2p-sms-pricing-india) |
 | Cross-check: about ₹3 crore for water sensors with boom barriers at 19 underpasses (Ahmedabad) | [Gujarat Samachar, 31 Jan 2025](https://english.gujaratsamachar.com/news/gujarat/water-sensors-to-be-installed-in-19-underpasses-in-ahmedabad) |
-| Transactional SMS, ₹0.10 to ₹0.18 per message | Message Central, transactional SMS rates, May 2026 (link to add) |
 
 ## Planned
 

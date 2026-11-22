@@ -21,25 +21,36 @@ def test_sensor_counts_match_the_proposed_network():
 
 
 def test_costs_doc_matches_the_cost_data():
-    """docs/SENSORS.md shows the same figures as web/src/costs.json, and every
-    capital line there is either sourced (with a citation) or marked an assumption."""
+    """docs/SENSORS.md shows the same figures as web/src/costs.json (the financial
+    model's Base case), and every sourced row carries its citation."""
     costs = json.loads((ROOT / "web/src/costs.json").read_text())
     doc = (ROOT / "docs/SENSORS.md").read_text().split("## 6.")[1]
-    lakh = lambda n: f"₹{n / 1e5:.2f} lakh"
-    crore = lambda n: f"₹{n / 1e7:.2f} crore"
-    total = {c["id"]: c["unit_inr"] * c["qty"] for c in costs["capital"]}
-    equipment = sum(total[i] for i in costs["equipment_ids"])
-    installation = equipment * costs["installation_pct_of_equipment"] / 100
-    capital = equipment + installation + total["software"]
-    maintenance = equipment * costs["yearly"]["maintenance_pct_of_equipment"] / 100
+    L = lambda n: f"{n / 1e5:.1f}"
+    hardware = sum(c["unit_inr"] * c["qty"] for c in costs["capital"])
+    installation = hardware * costs["installation"]["pct_of_hardware"] / 100
+    capital = hardware + installation + costs["software"]["inr"]
+    amounts = {}
+    for r in costs["running"]:
+        if "pct_of_hardware" in r:
+            amounts[r["id"]] = hardware * r["pct_of_hardware"] / 100
+        elif "red_hotspots" in r:
+            amounts[r["id"]] = (r["flood_days"] + r["false_alarm_days"]) * r["red_hotspots"] * r["inr_per_hotspot_day"]
+        elif "messages" in r:
+            amounts[r["id"]] = r["messages"] * r["inr_per_sms"]
+        else:
+            amounts[r["id"]] = r["inr"]
+    running = sum(amounts.values())
+    # The financial model's Base case, in ₹ lakh.
+    assert (L(hardware), L(installation), L(capital), L(running)) == ("150.8", "15.1", "200.8", "60.6")
     for c in costs["capital"]:
-        assert lakh(c["unit_inr"]) in doc and lakh(total[c["id"]]) in doc, c["id"]
+        assert f"| {c['item']} | {c['qty']} × " in doc and f"| {L(c['unit_inr'] * c['qty'])} |" in doc, c["id"]
+    for r in costs["running"]:
+        assert f"| {r['item']} |" in doc and f"| {L(amounts[r['id']])} |" in doc, r["id"]
+    for c in costs["capital"] + costs["running"]:
         assert c["basis"] in ("sourced", "assumption")
         if c["basis"] == "sourced":
-            assert c.get("cite") and c["cite"] in doc, f"{c['id']}: sourced figures need their citation"
-    for figure in (lakh(installation), crore(equipment), crore(capital), lakh(maintenance)):
-        assert figure in doc, figure
-    assert crore(capital) == "₹2.03 crore"       # the figure in the deck
+            assert c.get("cite") and c["cite"] in doc and c.get("url") and c["url"] in doc, f"{c.get('id')}: needs its citation"
+    assert "**200.8**" in doc and "**60.6**" in doc and costs["financial_case"].split(":")[1].strip()[:40] in doc
 
 
 def test_hotspot_counts_match_the_list():
