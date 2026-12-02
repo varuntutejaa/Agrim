@@ -624,7 +624,7 @@ Performance, measured on the live site with an emulated mid-range phone over 4G:
 2. Open the app on the laptop and on a phone.
 3. MCG desk → officer name → **Exercise** → **Reset drill**.
 4. Simulator opens on **Once a monsoon** (40 mm), whole city; block the Hero Honda Chowk outfall to show 0 → 6 High.
-5. Keep `docs/screenshots/` open as an offline fallback.
+5. Keep the backup video (recorded from [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)) or `docs/screenshots/` open as an offline fallback.
 
 The full 3-minute script is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
