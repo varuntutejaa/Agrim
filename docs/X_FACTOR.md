@@ -82,25 +82,25 @@ The 20 highest-X 100 m cells at least 500 m from our hotspots and from each othe
 | # | X (uncapped) | Lat, lon | Nearest named road (150 m) | Top 3 reasons |
 |---|---|---|---|---|
 | 1 | 100.0 (105.4) | 28.48896, 77.09067 | Sector Road to Sector 56 | 3.7 m below its surroundings; water can pond 1.6 m deep; 2 hectares drains here |
-| 2 | 100.0 (102.9) | 28.43918, 77.04069 | - | 4.8 m below its surroundings; water can pond 4.2 m deep; 2 hectares drains here |
+| 2 | 100.0 (102.9) | 28.43918, 77.04069 | - | 4.2 m below its surroundings; water can pond 3.8 m deep; 25.1 km² drains here |
 | 3 | 100.0 (101.1) | 28.45675, 77.07268 | Fortis Hospital Road | 3.0 m below its surroundings; water can pond 1.5 m deep; 29 hectares drains here |
-| 4 | 100.0 (101.0) | 28.47854, 77.12213 | Acharya Shri Tulsi Marg | 3.5 m below its surroundings; water can pond 3.8 m deep; underpass within 100 m |
-| 5 | 100.0 (100.6) | 28.49617, 77.09082 | DLF Tower 10th Road | 2.8 m below its surroundings; water can pond 1.7 m deep; 2 hectares drains here |
-| 6 | 99.8 (99.8) | 28.46939, 77.07191 | August Kranti Marg | 3.3 m below its surroundings; water can pond 1.4 m deep; 4 hectares drains here |
-| 7 | 99.6 (99.6) | 28.47054, 77.05559 | Signature Tower Chowk Underpass | 10.0 m below its surroundings; water can pond 11.2 m deep; underpass within 100 m |
-| 8 | 99.6 (99.6) | 28.47989, 77.09356 | Raghvendra Marg | 4.7 m below its surroundings; water can pond 3.1 m deep; underpass within 100 m |
+| 4 | 100.0 (101.0) | 28.47854, 77.12213 | Acharya Shri Tulsi Marg | 3.2 m below its surroundings; water can pond 3.8 m deep; underpass within 100 m |
+| 5 | 100.0 (100.6) | 28.49617, 77.09082 | DLF Tower 10th Road | 2.9 m below its surroundings; water can pond 2.0 m deep; 1.2 km² drains here |
+| 6 | 99.8 (99.8) | 28.46939, 77.07191 | August Kranti Marg | 3.1 m below its surroundings; water can pond 1.4 m deep; 94 hectares drains here |
+| 7 | 99.6 (99.6) | 28.47054, 77.05559 | Signature Tower Chowk Underpass | 10.1 m below its surroundings; water can pond 11.2 m deep; underpass within 100 m |
+| 8 | 99.6 (99.6) | 28.47989, 77.09356 | Raghvendra Marg | 4.2 m below its surroundings; water can pond 3.1 m deep; underpass within 100 m |
 | 9 | 99.4 (99.4) | 28.44464, 77.03774 | Chowdhury Baktawar Singh Road | 2.2 m below its surroundings; water can pond 1.6 m deep; 2.9 km² drains here |
-| 10 | 98.7 (98.7) | 28.41477, 77.1035 | - | 4.1 m below its surroundings; water can pond 0.3 m deep; 9 m² drains here |
-| 11 | 98.2 (98.2) | 28.45094, 77.09809 | One Horizon Center Driveway | 15.8 m below its surroundings; water can pond 14.1 m deep; 9 m² drains here |
-| 12 | 98.1 (98.1) | 28.46777, 77.05962 | Sector Road | 2.2 m below its surroundings; water can pond 1.4 m deep; 40 hectares drains here |
-| 13 | 97.4 (97.4) | 28.39671, 76.98375 | Delhi-Gurugram Expressway | 2.7 m below its surroundings; water can pond 1.6 m deep; 9 m² drains here |
+| 10 | 98.7 (98.7) | 28.41477, 77.1035 | - | 5.8 m below its surroundings; water can pond 2.1 m deep; 130.0 km² drains here |
+| 11 | 98.2 (98.2) | 28.45094, 77.09809 | One Horizon Center Driveway | 15.6 m below its surroundings; water can pond 14.1 m deep; 2.8 km² drains here |
+| 12 | 98.1 (98.1) | 28.46777, 77.05962 | Sector Road | 2.9 m below its surroundings; water can pond 2.2 m deep; 5.8 km² drains here |
+| 13 | 97.4 (97.4) | 28.39671, 76.98375 | Delhi-Gurugram Expressway | 2.7 m below its surroundings; water can pond 1.6 m deep; 38 hectares drains here |
 | 14 | 94.8 (94.8) | 28.4513, 77.07462 | August Kranti Marg | 3.9 m below its surroundings; water can pond 2.4 m deep; 38 hectares drains here |
-| 15 | 94.6 (94.6) | 28.46744, 77.02183 | Old Railway Road | 5.5 m below its surroundings; water can pond 5.4 m deep; 54 hectares drains here |
-| 16 | 94.2 (94.2) | 28.50073, 77.14606 | Church Mall Road | 2.6 m below its surroundings; water can pond 2.5 m deep; 54 m² drains here |
+| 15 | 94.6 (94.6) | 28.46744, 77.02183 | Old Railway Road | 6.3 m below its surroundings; water can pond 6.3 m deep; 61 hectares drains here |
+| 16 | 94.2 (94.2) | 28.50073, 77.14606 | Church Mall Road | 2.0 m below its surroundings; water can pond 1.9 m deep; 3.0 km² drains here |
 | 17 | 93.1 (93.1) | 28.44639, 77.10107 | Golf Course Road | 3.1 m below its surroundings; water can pond 2.4 m deep; underpass within 100 m |
-| 18 | 92.2 (92.2) | 28.41684, 76.96473 | Northern Peripheral Road | 3.0 km² drains here; underpass within 100 m; water can pond 0.0 m deep |
-| 19 | 92.1 (92.1) | 28.50693, 77.09512 | Delhi-Gurugram Expressway | water can pond 0.0 m deep; underpass within 100 m; 36 m² drains here |
-| 20 | 92.0 (92.0) | 28.49259, 77.14692 | Acharya Shri Tulsi Marg | 2.1 m below its surroundings; 27 m² drains here; underpass within 100 m |
+| 18 | 92.2 (92.2) | 28.41684, 76.96473 | Northern Peripheral Road | 2.9 km² drains here; underpass within 100 m; water can pond 0.4 m deep |
+| 19 | 92.1 (92.1) | 28.50693, 77.09512 | Delhi-Gurugram Expressway | water can pond 1.2 m deep; underpass within 100 m; 22 hectares drains here |
+| 20 | 92.0 (92.0) | 28.49259, 77.14692 | Acharya Shri Tulsi Marg | 2.3 m below its surroundings; 24 hectares drains here; underpass within 100 m |
 
 ## Caveats
 

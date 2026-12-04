@@ -195,6 +195,7 @@ def main():
     c100 = {k: to100(v, Resampling.max if k in MAXED else Resampling.average, tr, gw, gh) for k, v in comps.items()}
     f100 = {k: to100(v, Resampling.max, tr, gw, gh) for k, v in flags.items()}
     m100 = to100(mask30.astype(np.float32), Resampling.max, tr, gw, gh) > 0
+    x30 = np.where(mask30, total(comps, flags, cap=False), np.nan).astype(np.float32)   # for wording only
     x100 = np.where(m100, total(c100, f100), np.nan).astype(np.float32)
     # Uncapped total: only to order places that all reach the cap of 100.
     u100 = np.where(m100, total(c100, f100, cap=False), np.nan).astype(np.float32)
@@ -271,9 +272,14 @@ def main():
             gm, nm = road_names[int(i)]
             if gm.distance(Point(ux, uy)) <= 150:
                 near = nm
-        # Components at the strongest 30 m cell inside this 100 m cell.
-        c30, r30 = ~g.TRANSFORM * (ux, uy)
-        r30, c30 = int(r30), int(c30)
+        # Words from the strongest 30 m cell inside this 100 m cell (the one that drives the score).
+        cx0, cy1 = tr * (cc, rr)
+        a0, b0 = ~g.TRANSFORM * (cx0, cy1)
+        a1, b1 = ~g.TRANSFORM * (cx0 + GRID_M, cy1 - GRID_M)
+        r0_, r1_, c0_, c1_ = int(b0), max(int(math.ceil(b1)), int(b0) + 1), int(a0), max(int(math.ceil(a1)), int(a0) + 1)
+        win = x30[r0_:r1_, c0_:c1_]
+        dr, dc = np.unravel_index(int(np.nanargmax(win)), win.shape) if np.isfinite(win).any() else (0, 0)
+        r30, c30 = r0_ + int(dr), c0_ + int(dc)
         rv = {k: float(v[r30, c30]) for k, v in raw.items()}
         rv["hotspots_through"] = int(rv["hotspots_through"])
         pts = {k: round(WEIGHTS[k] * float(c100[k][rr, cc]), 1) for k in WEIGHTS} | \
