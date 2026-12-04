@@ -7,9 +7,18 @@ from pipeline.config import DATA_DIR
 
 
 def test_export_then_import(tmp_path, monkeypatch):
+    # Work on copies, reset to "nothing reviewed yet", so the test doesn't depend on
+    # whether the real candidates have been reviewed.
     cands, incidents = tmp_path / "cands.csv", tmp_path / "incidents.csv"
-    shutil.copy(DATA_DIR / "incidents_candidates.csv", cands)
-    shutil.copy(DATA_DIR / "incidents.csv", incidents)
+    with open(DATA_DIR / "incidents_candidates.csv", newline="") as f:
+        cand_rows = list(csv.DictReader(f))
+    with open(cands, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=rc.CANDIDATE_COLUMNS)
+        w.writeheader()
+        w.writerows({**r, "status": "pending", "reviewed_by": ""} for r in cand_rows)
+    with open(DATA_DIR / "incidents.csv", newline="") as f:
+        header = f.readline()
+    incidents.write_text(header)
     monkeypatch.setattr(rc, "CANDIDATES_CSV", cands)
     monkeypatch.setattr(rc, "INCIDENTS_CSV", incidents)
     import pipeline.add_incident as ai

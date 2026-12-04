@@ -45,11 +45,21 @@ def test_blocking_a_drain_raises_risk_upstream_of_it():
     assert blocked["meta"]["blocked"][0]["id"] == top["id"]
 
 
-def test_backtest_publishes_reviewed_labels_only():
+def test_backtest_publishes_reviewed_labels_only(tmp_path, monkeypatch):
     public = backtest.run(candidates=False)
     assert public["reviewed_only"] is True
+    # The preview reads only candidates still pending review; give it a copy where all are pending.
+    import csv
+    with open(backtest.CANDIDATES_CSV, newline="") as f:
+        rows = list(csv.DictReader(f))
+    pending = tmp_path / "cands.csv"
+    with open(pending, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows({**r, "status": "pending"} for r in rows)
+    monkeypatch.setattr(backtest, "CANDIDATES_CSV", pending)
     preview = backtest.run(candidates=True)
-    assert preview["reviewed_only"] is False and preview["n"] >= public["n"]
+    assert preview["reviewed_only"] is False and preview["n"] > 0
     assert all(r["reason"] for r in preview["rows"] if r["outcome"] == "missed")
 
 
