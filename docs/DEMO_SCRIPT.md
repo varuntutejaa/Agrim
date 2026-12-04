@@ -49,7 +49,7 @@ and Sources pages. Times are cumulative.
    > Sector 39, Islampur and Civil Lines, go to High. That's why the order of
    > desilting matters."
 3. Leave the outfall blocked (the desk drill uses this storm).
-4. **Click: Drainage → Critical points.**
+4. **Click: Map → tick "Show drainage" → Critical points.**
    > "Hero Honda Chowk outfall serves 6 of our 19 mapped hotspots. Four
    > outfalls serve 63% of them, eight serve 84%. Fix those first."
 

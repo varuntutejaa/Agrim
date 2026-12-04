@@ -168,7 +168,7 @@ case, see our financial model).
 - 76 stations = 25 rain gauges + 43 drain-level sensors + 8 underpass monitors.
 - An optional underpass camera is not costed: check existing city cameras first.
 
-**Leverage per rupee (Drainage → Critical points).** One drain-level sensor
+**Leverage per rupee (Map → Show drainage → Critical points).** One drain-level sensor
 at an outfall (₹2.32 lakh) watches every hotspot that drains through it:
 the top 4 outfalls cost ₹9.28 lakh and cover where 63% of mapped hotspots
 drain; the priority set of 8 costs ₹18.56 lakh for 84%. This ranks

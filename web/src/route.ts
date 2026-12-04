@@ -4,7 +4,9 @@ import type { AboutTab, View } from "./types";
 
 const VIEWS: View[] = ["home", "forecast", "simulator", "drainage", "ops", "about"];
 const ABOUT: AboutTab[] = ["about", "backtest", "overrides", "data", "sensors", "sources"];
-const ALIAS: Record<string, View> = { desk: "ops", "": "home" };
+// The Map page is the "forecast" view (#/map). Drainage is now a switch on it, so old
+// #/drainage links land on the Map (App turns drainage on for them).
+const ALIAS: Record<string, View> = { desk: "ops", map: "forecast", drainage: "forecast", "": "home" };
 
 export type Route = { view: View; tab: AboutTab };
 
@@ -16,7 +18,7 @@ function parse(hash: string): Route {
 }
 
 export function href(view: View, tab?: AboutTab) {
-  const v = view === "ops" ? "desk" : view === "home" ? "" : view;
+  const v = view === "ops" ? "desk" : view === "home" ? "" : view === "forecast" || view === "drainage" ? "map" : view;
   return `#/${v}${view === "about" && tab && tab !== "about" ? `/${tab}` : ""}`;
 }
 

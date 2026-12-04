@@ -6,9 +6,9 @@ import type maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import type { DrainageLayers } from "../types";
 import { LEVEL_COLOR } from "../risk";
-import { MAP } from "../mapColors";
+import { LINES, MAP } from "../mapColors";
 
-const INK_2 = MAP.muted;   // flow paths that carry no risk: quiet on the night map
+const INK_2 = LINES.flow;   // flow paths that carry no risk
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 /** Which drainage layers each mode shows. */
@@ -32,7 +32,7 @@ function arrowImage(): ImageData {
   const size = 16;
   const ctx = document.createElement("canvas").getContext("2d")!;
   ctx.canvas.width = ctx.canvas.height = size;
-  ctx.fillStyle = MAP.ink;
+  ctx.fillStyle = LINES.arrow;
   ctx.beginPath();
   ctx.moveTo(4, 4);
   ctx.lineTo(12, 8);
@@ -52,28 +52,28 @@ export function addDrainageLayers(map: maplibregl.Map, beforeId: string) {
   add({ id: "catchments-fill", type: "fill", source: "catchments", layout: hidden,
     paint: { "fill-color": MAP.water, "fill-opacity": 0.04 } });
   add({ id: "catchments-line", type: "line", source: "catchments", layout: hidden,
-    paint: { "line-color": MAP.water, "line-opacity": 0.35, "line-width": 0.7, "line-dasharray": [2, 2] } });
+    paint: { "line-color": LINES.water, "line-opacity": 0.5, "line-width": 0.7, "line-dasharray": [2, 2] } });
   add({ id: "catchment-selected-fill", type: "fill", source: "catchments", layout: hidden,
     filter: ["==", ["get", "id"], ""], paint: { "fill-color": MAP.water, "fill-opacity": 0.14 } });
   add({ id: "catchment-selected-line", type: "line", source: "catchments", layout: hidden,
-    filter: ["==", ["get", "id"], ""], paint: { "line-color": MAP.water, "line-width": 1.6 } });
+    filter: ["==", ["get", "id"], ""], paint: { "line-color": LINES.water, "line-width": 1.6 } });
 
   add({ id: "streams", type: "line", source: "streams", layout: { ...hidden, "line-cap": "round" },
     paint: {
-      "line-color": MAP.water,
-      "line-opacity": ["interpolate", ["linear"], ["ln", ["max", 1, ["get", "acc_km2"]]], 0, 0.14, 6.5, 0.45],
+      "line-color": LINES.water,
+      "line-opacity": ["interpolate", ["linear"], ["ln", ["max", 1, ["get", "acc_km2"]]], 0, LINES.streamOpacity[0], 6.5, LINES.streamOpacity[1]],
       "line-width": ["interpolate", ["linear"], ["ln", ["max", 1, ["get", "acc_km2"]]], 0, 0.5, 6.5, 3.2],
     } });
   add({ id: "drains", type: "line", source: "drains", layout: hidden,
     paint: {
-      "line-color": ["match", ["get", "waterway"], "canal", MAP.canal, MAP.drain],
+      "line-color": ["match", ["get", "waterway"], "canal", LINES.canal, LINES.drain],
       "line-width": 1.1,
       "line-dasharray": ["case", ["get", "covered"], ["literal", [2, 1.5]], ["literal", [1, 0]]],
     } });
 
   add({ id: "edges-exit", type: "line", source: "edges", layout: hidden,
     filter: ["==", ["get", "kind"], "exit"],
-    paint: { "line-color": INK_2, "line-width": 1, "line-dasharray": [3, 2], "line-opacity": 0.4 } });
+    paint: { "line-color": INK_2, "line-width": 1, "line-dasharray": [3, 2], "line-opacity": 0.6 } });
   add({ id: "edges", type: "line", source: "edges", layout: { ...hidden, "line-cap": "round", "line-join": "round" },
     filter: ["==", ["get", "kind"], "hotspot"],
     paint: { "line-color": levelColor, "line-width": ["match", ["get", "level"], "red", 4, "amber", 3.5, 2.2],
@@ -83,7 +83,7 @@ export function addDrainageLayers(map: maplibregl.Map, beforeId: string) {
     filter: ["all", ["==", ["get", "kind"], "hotspot"], ["in", ["get", "level"], ["literal", ["red", "amber"]]]],
     paint: { "line-color": levelColor, "line-width": 4, "line-dasharray": [0, 4, 3] } });
   add({ id: "edges-highlight", type: "line", source: "edges", layout: { ...hidden, "line-cap": "round" },
-    filter: ["==", ["get", "from"], ""], paint: { "line-color": MAP.ink, "line-width": 4.5 } });
+    filter: ["==", ["get", "from"], ""], paint: { "line-color": LINES.highlight, "line-width": 4.5 } });
   add({ id: "edges-arrows", type: "symbol", source: "edges", filter: ["==", ["get", "kind"], "hotspot"], layout: {
     ...hidden,
     "symbol-placement": "line",

@@ -331,7 +331,7 @@ pie showData
 | Layer | Choice | Why |
 |---|---|---|
 | Frontend | React 19, Vite, TypeScript, Tailwind CSS v4, MapLibre GL | Fast static build, vector map with no API key |
-| Design | Wix Madefor Display + Text, IBM Plex Sans Devanagari, self-hosted; OKLCH tokens | Calm night-desk look: slate, smoked glass, one periwinkle action; Hindi-ready ([docs/DESIGN.md](docs/DESIGN.md)) |
+| Design | Noto Sans + Noto Sans Devanagari, self-hosted; CSS tokens | White government-portal look (GIGW style): tricolour band, navy navigation, text-size controls, English and Hindi ([docs/DESIGN.md](docs/DESIGN.md)) |
 | API | FastAPI, Uvicorn, APScheduler | Typed endpoints, OpenAPI docs, scheduled runs |
 | Storage | Neon Postgres (psycopg 3, pooled) | Officer actions, alert log, forecast snapshot |
 | Geo pipeline | rasterio, pysheds, geopandas, shapely, networkx | DEM conditioning, flow routing, the hotspot graph |
@@ -734,7 +734,7 @@ GitHub: [varuntutejaa](https://github.com/varuntutejaa)
 
 ### Data credits
 
-Rain: [Open-Meteo](https://open-meteo.com) (ECMWF, NOAA GFS, DWD ICON, ERA5; CC BY 4.0) · Elevation: Copernicus DEM GLO-30 (© DLR / Airbus, provided under COPERNICUS by the EU and ESA) · Land cover: ESA WorldCover 2021 (CC BY 4.0) · Drains, roads and geocoding: © OpenStreetMap contributors (ODbL) · Basemap: OpenFreeMap / OpenMapTiles · Flood events: India Flood Inventory, IIT Delhi (CC BY 4.0).
+Rain: [Open-Meteo](https://open-meteo.com) (ECMWF, NOAA GFS, DWD ICON, ERA5; CC BY 4.0) · Elevation: Copernicus DEM GLO-30 (© DLR / Airbus, provided under COPERNICUS by the EU and ESA) · Land cover: ESA WorldCover 2021 (CC BY 4.0) · Drains, roads and geocoding: © OpenStreetMap contributors (ODbL) · Basemap: OpenFreeMap / OpenMapTiles, satellite imagery © Esri, Maxar, Earthstar Geographics · Flood events: India Flood Inventory, IIT Delhi (CC BY 4.0).
 
 ### License
 

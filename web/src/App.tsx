@@ -13,7 +13,8 @@ import {
 } from "./api";
 import AboutSection from "./components/about/AboutSection";
 import DrainagePanel, { type DrainageMode } from "./components/DrainagePanel";
-import ForecastPanel from "./components/ForecastPanel";
+import PlacePanel from "./components/PlacePanel";
+import GovFooter from "./components/GovFooter";
 import type { Storm } from "./components/HotspotMap";
 import LandingPage from "./components/LandingPage";
 import MapKey from "./components/MapKey";
@@ -29,7 +30,7 @@ import { useServerState } from "./server";
 import SIM_DEFAULTS from "./simDefaults.json";
 import type {
   CriticalNodes, DrainageLayers, HotspotCollection, OpsSource, ProposedSensors, RainCollection, RainWindow, ReplayEvent,
-  RiskResult, RiskWindowKey, SimRequest, SimResult, StormParams,
+  AboutTab, RiskResult, RiskWindowKey, SimRequest, SimResult, StormParams, View,
 } from "./types";
 
 // The map (MapLibre) is most of the code, so it loads as its own file: Home, About and
@@ -64,6 +65,20 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // The Map page ("forecast" view): the map alone, full width. A click on a hotspot opens
+  // its details on the left; "Show drainage" adds the drainage layers and their lists.
+  const isMap = view === "forecast";
+  const [showDrainage, setShowDrainage] = useState(() => /^#\/drainage/.test(window.location.hash));
+  const drainageOn = isMap && showDrainage;
+  const mapView: View = drainageOn ? "drainage" : view;   // what the map and its key draw
+  useEffect(() => {
+    // Old #/drainage links: drainage on, address tidied to #/map.
+    if (/^#\/drainage/.test(window.location.hash)) {
+      setShowDrainage(true);
+      window.history.replaceState(null, "", "#/map");
+    }
+  }, [route]);
+
   // Live data
   const [hotspots, setHotspots] = useState<HotspotCollection | null>(null);
   const [rain, setRain] = useState<RainCollection | null>(null);
@@ -76,8 +91,9 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
   const [riskWindow, setRiskWindow] = useState<RiskWindowKey>("next_24h");
-  const [showRain, setShowRain] = useState(false);
-  const [rainWindow, setRainWindow] = useState<RainWindow>("next_24h");
+  // The rain layer had its control in the old Forecast panel; the Map has none for now, so it stays off.
+  const [showRain] = useState(false);
+  const [rainWindow] = useState<RainWindow>("next_24h");
 
   // Live data where the server answers; the stored copy meanwhile (never over live data).
   // Connection problems are shown by the ServerBanner, not as errors.
@@ -107,13 +123,13 @@ export default function App() {
   const [showSensors, setShowSensors] = useState(false);
   const drainageRequested = useRef(false);
   useEffect(() => {
-    if ((view !== "drainage" && view !== "simulator") || drainageRequested.current) return;
+    if ((!drainageOn && view !== "simulator") || drainageRequested.current) return;
     drainageRequested.current = true;
     setDrainageLoading(true);
     liveOrStored(fetchDrainage, "drainage", (d) => { setDrainage(d); setDrainageLoading(false); })
       .catch(() => {}).finally(() => setDrainageLoading(false));
     liveOrStored(fetchCritical, "critical", setCritical).catch(() => {});
-  }, [view]);
+  }, [view, drainageOn]);
   useEffect(() => {
     if (showSensors && !sensors) liveOrStored(fetchProposedSensors, "sensors", setSensors).catch(() => {});
   }, [showSensors, sensors]);
@@ -234,7 +250,17 @@ export default function App() {
   const updated = risk
     ? new Date(risk.meta.generated_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST"
     : undefined;
-  const masthead = <Masthead view={view} onView={(v) => go(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored} />;
+  const closePlace = useCallback(() => setSelectedId(null), []);
+  // Links that still ask for "drainage" open the Map with drainage on, at the critical points.
+  const goTo = (v: View, tab?: AboutTab) => {
+    if (v === "drainage") {
+      setShowDrainage(true);
+      setDrainageMode("critical");
+      setSelectedId(null);
+    }
+    go(v, tab);
+  };
+  const masthead = <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored} />;
   const storedNote = view === "simulator"
     ? (simStored ? "Showing a stored run of the opening storm." : null)
     : (riskStored && ageHours !== null && (view === "home" || view === "forecast") ? t(lang).storedNote(t(lang).ago(ageHours)) : null);
@@ -255,7 +281,8 @@ export default function App() {
         {banner}
         {errorBar}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip bg-paper">
-          {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={go} />}
+          <main id="main" className="text-scale">
+          {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={goTo} />}
           {view === "about" && <AboutSection tab={route.tab} onTab={(t) => go("about", t)} />}
           {view === "ops" && (
             <OpsDesk
@@ -270,6 +297,8 @@ export default function App() {
               onOpenSimulator={() => go("simulator")}
             />
           )}
+          </main>
+          <GovFooter go={goTo} updated={updated} />
         </div>
       </div>
     );
@@ -286,8 +315,8 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="relative h-[46dvh] shrink-0 md:order-2 md:h-auto md:flex-1">
+      <main id="main" className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className={`relative md:order-2 md:flex-1 ${isMap ? "min-h-0 flex-1" : "h-[46dvh] shrink-0 md:h-auto"}`}>
           <Suspense fallback={<div className="h-full w-full bg-paper-2" aria-label="Loading map" />}>
           <HotspotMap
             hotspots={mapHotspots}
@@ -296,7 +325,7 @@ export default function App() {
             rain={rain}
             showRain={showRain}
             rainWindow={rainWindow}
-            view={view}
+            view={mapView}
             drainage={drainage}
             edges={edges}
             storm={mapStorm}
@@ -306,11 +335,12 @@ export default function App() {
             pinMode={pinMode}
             lang={lang}
             critical={critical}
-            criticalVisible={(view === "drainage" && drainageMode === "critical") || view === "simulator"}
+            criticalVisible={(drainageOn && drainageMode === "critical") || view === "simulator"}
             blockedIds={view === "simulator" ? blocked : NO_BLOCKS}
             onNodeClick={view === "simulator" ? toggleBlock : undefined}
             sensors={sensors}
-            showSensors={view === "drainage" && showSensors}
+            showSensors={drainageOn && showSensors}
+            noPopup={isMap}
           />
           </Suspense>
           {view === "simulator" && (
@@ -321,32 +351,44 @@ export default function App() {
               <MapStamp result={simResult} storm={storm} />
             </>
           )}
-          {view === "drainage" && showSensors && (
+          {drainageOn && showSensors && (
             <div className="pointer-events-none absolute left-0 right-0 top-0">
               <ExerciseBand compact label="Proposed, illustrative" note="Sensor sites are proposals, not installed sensors" />
             </div>
           )}
-          <MapKey view={view} lang={lang} critical={drainageMode === "critical"} sensors={showSensors} />
+          {isMap && (
+            // The one control on the Map: drainage on or off.
+            <label className={`plate absolute left-4 flex cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-[14px] font-semibold text-ink ${drainageOn && showSensors ? "top-14" : "top-4"}`}>
+              <input type="checkbox" className="check" checked={showDrainage} onChange={(e) => setShowDrainage(e.target.checked)} />
+              {t(lang).showDrainage}
+            </label>
+          )}
+          {(!isMap || drainageOn) && <MapKey view={mapView} lang={lang} critical={drainageMode === "critical"} sensors={showSensors} />}
         </div>
 
-        <aside className="min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-rule bg-paper md:order-1 md:w-[30rem] md:flex-none md:border-r md:border-t-0">
-          {view === "forecast" && (
-            <ForecastPanel
-              risk={risk}
-              riskWindow={riskWindow}
-              onRiskWindow={setRiskWindow}
-              rain={rain}
-              showRain={showRain}
-              onShowRain={setShowRain}
-              rainWindow={rainWindow}
-              onRainWindow={setRainWindow}
+        {isMap && selectedId && (
+          <PlacePanel risk={risk} id={selectedId} windowKey={riskWindow} onWindow={setRiskWindow} onClose={closePlace} lang={lang} drainage={drainage} />
+        )}
+
+        {/* Map with drainage on and no place open: the drainage lists (hotspot links, critical points). */}
+        {isMap && !selectedId && drainageOn && (
+          <aside aria-label={t(lang).tabs.drainage} className="text-scale order-1 w-[30rem] flex-none overflow-y-auto overflow-x-clip border-r border-rule bg-paper">
+            <DrainagePanel
+              drainage={drainage}
+              loading={drainageLoading}
               selectedId={selectedId}
               onSelect={setSelectedId}
-              lang={lang}
-              ageHours={ageHours}
-              stored={riskStored}
+              mode={drainageMode}
+              onMode={setDrainageMode}
+              critical={critical}
+              showSensors={showSensors}
+              onShowSensors={setShowSensors}
+              sensorCounts={sensors?.meta.counts ?? null}
             />
-          )}
+          </aside>
+        )}
+
+        {view === "simulator" && <aside className="text-scale min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-rule bg-paper md:order-1 md:w-[30rem] md:flex-none md:border-r md:border-t-0">
           {view === "simulator" && (
             <SimulatorPanel
               mode={simMode}
@@ -366,21 +408,7 @@ export default function App() {
               onToggleBlock={toggleBlock}
             />
           )}
-          {view === "drainage" && (
-            <DrainagePanel
-              drainage={drainage}
-              loading={drainageLoading}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              mode={drainageMode}
-              onMode={setDrainageMode}
-              critical={critical}
-              showSensors={showSensors}
-              onShowSensors={setShowSensors}
-              sensorCounts={sensors?.meta.counts ?? null}
-            />
-          )}
-        </aside>
+        </aside>}
       </main>
     </div>
   );

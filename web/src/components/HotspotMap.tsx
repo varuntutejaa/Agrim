@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { nearestRain } from "../geo";
 import { LEVEL_COLOR } from "../risk";
-import { MAP } from "../mapColors";
+import { BASEMAP, MAP } from "../mapColors";
 import { type Lang, actionText, locale, reasons, t } from "../i18n";
 import {
   DASH_STEPS, addDrainageLayers, highlightDrainage, setDrainageData, setDrainageMode, setEdges,
@@ -52,6 +52,7 @@ type Props = {
   onNodeClick?: (nodeId: string) => void;         // simulator: toggle a blockage
   sensors?: GeoJSON.FeatureCollection | null;     // proposed sensor sites (illustrative)
   showSensors?: boolean;
+  noPopup?: boolean;                              // details show in a side panel instead; an empty-map click deselects
 };
 
 const SENSOR_COLOR: ExpressionSpecification = ["match", ["get", "kind"],
@@ -60,7 +61,33 @@ const SENSOR_COLOR: ExpressionSpecification = ["match", ["get", "kind"],
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** Recolour the positron basemap to a city at night, quiet under the data. */
+// Satellite imagery under the place and road names ("hybrid"). Esri World Imagery, no key;
+// the credit below shows in the map's attribution and on the Sources page.
+const SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const SATELLITE_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+
+/** Satellite: imagery just above the background; the vector map keeps only its names, in white. */
+function satelliteBasemap(map: maplibregl.Map) {
+  const layers = map.getStyle().layers ?? [];
+  map.addSource("satellite", { type: "raster", tiles: [SATELLITE_TILES], tileSize: 256, maxzoom: 19, attribution: SATELLITE_CREDIT });
+  map.addLayer({ id: "satellite", type: "raster", source: "satellite" }, layers.find((l) => l.type !== "background")?.id);
+  for (const layer of layers) {
+    const id = layer.id;
+    try {
+      if (layer.type === "fill" || layer.type === "line" || (layer.type === "symbol" && /shield/.test(id))) {
+        map.setLayoutProperty(id, "visibility", "none");
+      } else if (layer.type === "symbol" && map.getLayoutProperty(id, "text-field") !== undefined) {
+        map.setPaintProperty(id, "text-color", "#ffffff");
+        map.setPaintProperty(id, "text-halo-color", "rgba(0, 0, 0, 0.7)");
+        map.setPaintProperty(id, "text-halo-width", 1.4);
+      }
+    } catch {
+      /* some layers use expressions we leave alone */
+    }
+  }
+}
+
+/** Recolour the positron basemap: light and quiet, so the risk dots carry the colour. */
 function restyleBasemap(map: maplibregl.Map) {
   for (const layer of map.getStyle().layers ?? []) {
     const id = layer.id;
@@ -74,14 +101,14 @@ function restyleBasemap(map: maplibregl.Map) {
       } else if (layer.type === "line") {
         if (/water|river|stream|canal/.test(id)) map.setPaintProperty(id, "line-color", MAP.base.waterLine);
         else if (/boundary|admin/.test(id)) map.setPaintProperty(id, "line-color", MAP.base.boundary);
-        else if (/casing/.test(id)) map.setPaintProperty(id, "line-color", MAP.base.background);
+        else if (/casing/.test(id)) map.setPaintProperty(id, "line-color", MAP.base.casing);
         else if (/motorway|trunk|major|primary/.test(id)) map.setPaintProperty(id, "line-color", MAP.base.roadMajor);
         else map.setPaintProperty(id, "line-color", MAP.base.road);
       } else if (layer.type === "symbol" && /shield/.test(id)) {
-        map.setLayoutProperty(id, "visibility", "none");   // white road shields glare on the night map
+        map.setLayoutProperty(id, "visibility", "none");   // road-number shields add clutter around the hotspots
       } else if (layer.type === "symbol" && map.getLayoutProperty(id, "text-field") !== undefined) {
         map.setPaintProperty(id, "text-color", MAP.base.label);
-        map.setPaintProperty(id, "text-halo-color", MAP.base.background);
+        map.setPaintProperty(id, "text-halo-color", MAP.paper);
       }
     } catch {
       /* some layers use expressions we leave alone */
@@ -146,7 +173,8 @@ export default function HotspotMap(props: Props) {
     mapRef.current = map;
 
     map.on("load", () => {
-      restyleBasemap(map);
+      if (BASEMAP === "satellite") satelliteBasemap(map);
+      else restyleBasemap(map);
       for (const id of ["rain", "hotspots", "storm", "critical", "sensors"]) map.addSource(id, { type: "geojson", data: EMPTY });
 
       map.addLayer({ id: "rain-grid", type: "circle", source: "rain", layout: { visibility: "none" },
@@ -170,7 +198,7 @@ export default function HotspotMap(props: Props) {
       map.addLayer({ id: "hotspot-halo", type: "circle", source: "hotspots", filter: ["==", ["get", "level"], "red"],
         paint: { "circle-radius": 16, "circle-color": LEVEL_COLOR.red, "circle-opacity": 0.22 } });
       map.addLayer({ id: "hotspot-selected", type: "circle", source: "hotspots", filter: ["==", ["get", "id"], ""],
-        paint: { "circle-radius": 15, "circle-color": "transparent", "circle-stroke-color": MAP.ink, "circle-stroke-width": 1.5 } });
+        paint: { "circle-radius": 15, "circle-color": "transparent", "circle-stroke-color": BASEMAP === "satellite" ? "#ffffff" : MAP.ink, "circle-stroke-width": BASEMAP === "satellite" ? 2.5 : 1.5 } });
       map.addLayer({ id: "hotspots", type: "circle", source: "hotspots",
         paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"],
@@ -188,10 +216,12 @@ export default function HotspotMap(props: Props) {
               ["==", ["get", "level"], "red"], ["concat", ["get", "name"], "\nHigh"],
               ["==", ["get", "level"], "amber"], ["concat", ["get", "name"], "\nMedium"],
               ["get", "name"]],
-            "text-font": ["Noto Sans Regular"], "text-size": 11.5,
+            "text-font": [BASEMAP === "satellite" ? "Noto Sans Bold" : "Noto Sans Regular"], "text-size": 11.5,
             "text-offset": [0, 1.15], "text-anchor": "top", "text-max-width": 9,
           },
-          paint: { "text-color": MAP.ink, "text-halo-color": MAP.paper3, "text-halo-width": 1.6 } });
+          paint: BASEMAP === "satellite"
+            ? { "text-color": "#ffffff", "text-halo-color": "rgba(0, 0, 0, 0.8)", "text-halo-width": 1.6 }
+            : { "text-color": MAP.ink, "text-halo-color": MAP.paper3, "text-halo-width": 1.6 } });
       label("labels-risk", ["in", ["get", "level"], ["literal", ["red", "amber"]]], 10);
       label("labels-other", ["!", ["in", ["get", "level"], ["literal", ["red", "amber"]]]], 12.5);
 
@@ -259,6 +289,8 @@ export default function HotspotMap(props: Props) {
             .setHTML(`<div class="label">lat, lon</div><div class="text-[14px] font-semibold">${text}</div>
               <div class="mt-1 text-[13px] text-ink-2">Paste into data/hotspots.csv and set geocode_source = manual.</div>`)
             .addTo(map);
+        } else if (latest.current.noPopup) {
+          latest.current.onSelect(null);
         }
       });
 
@@ -351,6 +383,7 @@ export default function HotspotMap(props: Props) {
     if (!f) return;
     const [lon, lat] = f.geometry.coordinates;
     map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 12.8), duration: 700 });
+    if (props.noPopup) return;
     popupRef.current = new maplibregl.Popup({ maxWidth: "300px", offset: 14, focusAfterOpen: false })
       .setLngLat([lon, lat])
       .setHTML(popupHtml(f.properties.id, f.properties.name, latest.current))
@@ -358,7 +391,7 @@ export default function HotspotMap(props: Props) {
     popupRef.current.on("close", () => {
       if (!closingRef.current) latest.current.onSelect(null);
     });
-  }, [map, hotspots, selectedId, props.riskList, props.windowKey, drainage, props.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, hotspots, selectedId, props.riskList, props.windowKey, drainage, props.lang, props.noPopup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={containerRef} className="h-full w-full" />;
 }

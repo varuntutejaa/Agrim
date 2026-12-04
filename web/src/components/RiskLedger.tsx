@@ -69,7 +69,8 @@ export default function RiskLedger({ hotspots, windowKey, selectedId, onSelect, 
   );
 }
 
-function Details({ h, windowKey, lang, publicView }: { h: Extract<HotspotRisk, { scored: true }>; windowKey: RiskWindowKey; lang: Lang; publicView: boolean }) {
+/** Reasons, action and facts for one hotspot. `flush` drops the ledger's row indent (side panel). */
+export function Details({ h, windowKey, lang, publicView, flush = false }: { h: Extract<HotspotRisk, { scored: true }>; windowKey: RiskWindowKey; lang: Lang; publicView: boolean; flush?: boolean }) {
   const s = t(lang);
   const w = h.windows[windowKey];
   const active = w.level !== "green";
@@ -81,7 +82,7 @@ function Details({ h, windowKey, lang, publicView }: { h: Extract<HotspotRisk, {
     ...(when ? [[s.wettestAt, when] as [string, string]] : []),
   ];
   return (
-    <div className="space-y-4 px-2 pb-5 pl-[36px] pt-1 text-[14px]">
+    <div className={`space-y-4 text-[14px] ${flush ? "" : "px-2 pb-5 pl-[36px] pt-1"}`}>
       {w.override && (
         <p className="text-[14px] text-ink-2">
           <span className="font-semibold text-ink">{s.adjusted}. </span>

@@ -13,7 +13,8 @@ Status: **in use** = fetched by code today; **planned** = milestone noted.
 | 1 | Hourly rainfall forecast, ~2 km grid over Gurugram, past 3 + next 3 days | [Open-Meteo Forecast API](https://open-meteo.com/en/docs): models `ecmwf_ifs` (ECMWF IFS), `gfs_seamless` (NOAA GFS), `icon_seamless` (DWD ICON) | CC BY 4.0, free for non-commercial use ([terms](https://open-meteo.com/en/terms)) | `pipeline/fetch_rain_forecast.py` | See "Resolution caveat" below |
 | 2 | Hourly historical rainfall, Jun–Sep 2018 onward, at each hotspot | [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api): `ecmwf_ifs` (IFS analysis, ~9 km, from 2017) and `era5` (ECMWF ERA5 reanalysis, ~25 km) | CC BY 4.0; ERA5 © Copernicus Climate Change Service | `pipeline/fetch_rain_history.py` | ERA5-Land returns no precipitation for Gurugram on Open-Meteo (checked 8 Nov 2026), so it is not used |
 | 3 | Hotspot coordinates (geocoded) | [OSM Nominatim](https://nominatim.org/) search, then [Overpass API](https://overpass-api.de/) name search | © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright); [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) (max 1 request/s, cached) | `pipeline/geocode_hotspots.py` | Every pin is unverified until a team member checks it (`verified = yes`). The geocoder's match is stored in `geocode_label` |
-| 4 | Basemap | [OpenFreeMap](https://openfreemap.org/) "positron" style, built on [OpenMapTiles](https://openmaptiles.org/) | Free, no key; attribution © OpenMapTiles © OpenStreetMap contributors | `web/src/components/HotspotMap.tsx` | |
+| 4 | Basemap: place and road names | [OpenFreeMap](https://openfreemap.org/) "positron" style, built on [OpenMapTiles](https://openmaptiles.org/) | Free, no key; attribution © OpenMapTiles © OpenStreetMap contributors | `web/src/components/HotspotMap.tsx` | Only the names are shown, in white over the satellite imagery |
+| 4a | Basemap: satellite imagery | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) tiles | No key; attribution "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community", shown on the map | `web/src/components/HotspotMap.tsx` (switch in `web/src/mapColors.ts`, `BASEMAP`) | Since 4 Dec 2026. Set `BASEMAP = "light"` for the plain street map |
 
 ## Compiled by the team
 
@@ -43,8 +44,8 @@ Also derived from source 2 by `model/replay.py`: per-day rain at each hotspot
 for the simulator's replays (`data/model/replay_days.csv`). This is model rain,
 labelled as such in the UI, not rain-gauge readings.
 
-Fonts (self-hosted via npm @fontsource): Wix Madefor Display, Wix Madefor
-Text and IBM Plex Sans Devanagari, all under the SIL Open Font License.
+Fonts (self-hosted via npm @fontsource): Noto Sans and Noto Sans Devanagari,
+both under the SIL Open Font License.
 
 Derived from 5–7 by `pipeline/build_network.py`: flow directions, catchments,
 hotspot links, critical-node ranking and terrain features (`data/network/`).

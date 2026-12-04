@@ -89,11 +89,12 @@ function Way({ title, text, onClick }: { title: string; text: string; onClick: (
 
 export default function LandingPage({ risk, ageHours, stored, go }: Props) {
   return (
-    <div className="mx-auto w-full max-w-[1360px] px-4 md:px-10">
-      {/* Hero: the promise on the left, today's board on the right. */}
-      <section className="grid min-h-[calc(100dvh-3.5rem)] grid-cols-[minmax(0,1fr)] items-center gap-10 py-12 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16">
+    <div>
+      {/* Hero banner: the promise on the left, today's board on the right. */}
+      <div className="border-b border-rule bg-[linear-gradient(180deg,var(--color-accent-soft),var(--color-paper))]">
+      <section className="mx-auto grid w-full max-w-[1360px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16 md:px-10 md:py-14">
         <div>
-          <h1 className="max-w-[14ch] text-[clamp(2.25rem,3.4vw+0.75rem,4rem)] leading-[0.98] tracking-[-0.02em]">
+          <h1 className="max-w-[16ch] text-[clamp(2rem,2.6vw+0.75rem,3.25rem)] leading-[1.08] text-accent">
             Agrim tells Gurugram which hotspots will flood.
           </h1>
           <p className="lead mt-6 max-w-[40ch] text-ink-2">
@@ -106,6 +107,8 @@ export default function LandingPage({ risk, ageHours, stored, go }: Props) {
         </div>
         <Board risk={risk} ageHours={ageHours} stored={stored} />
       </section>
+      </div>
+      <div className="mx-auto w-full max-w-[1360px] px-4 md:px-10">
 
       {/* The three ways in, set as a route: plates joined by a 2px rule. */}
       <section className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-8 md:grid-cols-3 md:pt-16" aria-label="Ways in">
@@ -121,13 +124,14 @@ export default function LandingPage({ risk, ageHours, stored, go }: Props) {
         <button type="button" className={MORE} onClick={() => go("about", "sources")}>Sources & credits</button>
       </nav>
 
-      <footer className="mt-12 border-t border-rule py-8 md:mt-16">
+      <section aria-label="About the data" className="mt-12 border-t border-rule pt-8 md:mt-16">
         <p className="max-w-[72ch] text-[14px] leading-relaxed text-muted">
           21 listed, 19 on the map, out of MCG's 159 hotspots, from public reports; the full list needs MCG data. Rain comes from three
           global weather models, judged against each hotspot's own 2018 to 2026 record, plus terrain and drains. Everything
           simulated is marked as an exercise. Gurugram, a SustainX 2026 prototype.
         </p>
-      </footer>
+      </section>
+      </div>
     </div>
   );
 }

@@ -1,85 +1,93 @@
 # Design notes
 
-Agrim reads like a calm night desk: slate surfaces, the product in smoked
-glass, one periwinkle action and one apricot signal, and a city map at
-night where the risk dots are the brightest things on screen. It should feel
-unhurried and exact, never a neon control room or a dashboard of tiles.
-Keep to these rules when adding screens.
+Agrim looks like an Indian government portal, in the style of GIGW (the
+Guidelines for Indian Government Websites): white pages, a tricolour band, a
+navy navigation band, plain bordered cards and clear type in English and
+Hindi. It must read as calm and trustworthy, never as a dashboard of tiles.
+
+It must also never look like an *official* site. Every page carries the line
+"A SustainX 2026 pilot. Not an official website of MCG or the Government of
+India." in the top bar, and the footer repeats it. Agrim does not use the
+State Emblem (its use is restricted by law), and no MCG or Government of
+India logo or name appears as branding. The national flag appears once,
+beside the Agrim name, drawn to the correct proportions and saffron side up.
+
+## Page frame (every page)
+
+1. **Tricolour band:** saffron, white and India green stripes across the top.
+2. **Utility bar:** a "Skip to main content" link (shown on keyboard focus),
+   the pilot notice, A− A A+ text size, and English / हिन्दी.
+3. **Header:** the flag, "Agrim" in navy, the subtitle, and when the forecast
+   was last updated (saffron when it is old or a stored copy).
+4. **Navigation band:** Home, Forecast, Simulator, Drainage, MCG desk, About,
+   white on navy; the current page has a saffron underline. On phones the
+   band scrolls sideways and keeps the current page in view.
+5. **Footer** (Home, MCG desk, About): what Agrim is, useful links, the
+   disclaimer and the forecast's last update.
 
 ## Tokens
 
-`web/src/tokens.css` holds the system (colour, type scale, spacing, radii,
-glass, motion, layers); `web/src/index.css` adds Agrim's data colours and the
-shared components. Everything is an OKLCH token; no colour or font is written
-anywhere else.
+`web/src/tokens.css` holds the system; `web/src/index.css` adds Agrim's data
+colours and the shared components. MapLibre can't read CSS variables, so
+`web/src/mapColors.ts` holds copies for the map. Change both together.
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `paper` / `paper-2` / `paper-3` | oklch 17.5% / 21% / 25%, slate | Page / bars, wells and selected rows / inputs and raised surfaces |
-| `ink` / `ink-2` / `muted` | oklch 96% / 85% / 70% | Text / secondary text / labels and captions |
-| `rule`, `field-edge` | oklch 30%, 50% | Hairlines / the edge of an input (3:1 on slate) |
-| `accent` (periwinkle) | oklch 77% 0.10 274 | The one primary button, focus, the chosen tab, what is done |
-| `accent-2` (apricot) | oklch 83% 0.095 62 | What is open or waiting: the Exercise and Proposed tags, notices |
-| `well`, `well-ink` | bone, oklch 95.5% / 21% | Light cards for messages the product sends (crew SMS, citizen alerts) |
-| `risk-red` / `risk-amber` / `risk-green` | oklch 68% 0.17 25 / 80% 0.12 68 / 74% 0.12 155 | Risk only, never decoration |
+| `paper` / `paper-2` / `paper-3` | #ffffff / #f4f6f9 / #eaeff5 | Page / utility bar, panels, wells / raised surfaces |
+| `ink` / `ink-2` / `muted` | #1a1f29 / #3b4452 / #5e6878 | Text / secondary text / labels and captions (4.5:1 or more on white) |
+| `rule`, `field-edge` | #d6dce4, #8792a2 | Hairlines / the edge of an input (3:1 on white) |
+| `accent` (navy) | #0b3d91 | Buttons, links, focus ring, page titles, the navigation band |
+| `accent-2` (saffron) | #ff9933 | The current-page underline, notices, Exercise and Assumption tags |
+| `india-green` | #138808 | The tricolour band |
+| `risk-red` / `risk-amber` / `risk-green` | #c62828 / #b45309 / #2e7d32 | Risk words and pill borders (darker, for contrast on white) |
+| `dot-red` / `dot-amber` / `dot-green` | #d32f2f / #f59e0b / #2e9e4f | Risk dots and swatches, the same as the map |
 | `water`, `drain`, `canal` | blues, teal, brown | Rain, flow lines, mapped drains |
-
-MapLibre can't read OKLCH, so `web/src/mapColors.ts` holds hex copies for
-the map (and `risk.ts` takes the risk colours from it). Change both together.
 
 ## Type
 
-- **Wix Madefor Display 500** for heads: modest sizes, tracking -0.022em,
-  sentence case. The board and the map are the loud parts.
-- **Wix Madefor Text 400, 500 and 600** for everything else; 600 for buttons
-  and names that need weight.
-- **IBM Plex Sans Devanagari** is the fallback in both stacks, so Hindi
-  renders without a second switch.
-- Labels, captions and column heads (`.label`): 13px, 500, muted, sentence
-  case. Never uppercase, never letter-spaced, never mono.
-- Figures use tabular numerals and sit a non-breaking space from their unit
-  (`62 mm`).
+- **Noto Sans** for English and **Noto Sans Devanagari** for Hindi, self-hosted.
+- Page titles (`.h-page`) bold navy; panel heads (`.h-panel`, `.h-sub`) bold ink.
+- Labels and column heads (`.label`): 13px, semibold, muted, sentence case.
+- Figures use tabular numerals and sit a non-breaking space from their unit (`62 mm`).
+- A− A A+ scales the reading panels (`.text-scale`, CSS zoom) but not the
+  map, whose pointer maths would break under zoom. The choice is remembered.
 
 ## Components (`web/src/index.css`, `@layer components`)
 
-- `.btn`, `.btn--primary`, `.btn--sm`, `.btn--lg`: pills. One periwinkle
-  primary per screen (dark text, a lit top edge); everything else a ghost pill.
-- `.cells` + `.cell`: tabs as a ruled row; the chosen one carries a periwinkle
-  dot and an underline, never a boxed segment. `.cells-grid` turns a choice
-  that wraps into two columns of pills.
-- `.plate`: smoked glass with a lit top edge (the landing board, roads to
-  avoid, the scenario stamp and key on the map, map popups). Never glass on glass.
-- `.status--red|amber|green`: a status word with its dot in a hairline pill,
-  on every hotspot row.
-- `.tag`: a small apricot pill (Exercise / अभ्यास, Proposed, illustrative).
-- `.notice`: an apricot hairline around slate, for an old forecast or a failed request.
-- `.field`, `.check`, `.link`, `.row-btn`, `.agrim-range`: inputs, checkboxes,
-  text links, whole-row buttons, sliders. Every control has hover, focus
-  (2px periwinkle outline, instant), active and disabled states.
+- `.btn`, `.btn--primary`, `.btn--sm`, `.btn--lg`: squared buttons. Navy
+  primary; the rest outlined in navy.
+- `.cells` + `.cell`: tabs as an underlined row; the chosen one navy with a
+  saffron underline. `.navband` is the same row in white on navy.
+- `.plate`: a white card with a hairline and a soft shadow (the landing
+  board, roads to avoid, the scenario box and key on the map, map popups).
+- `.status--red|amber|green`: the risk word with its dot in a tinted pill.
+- `.tag`: a saffron tag (Exercise / अभ्यास, Proposed, Assumption).
+- `.notice`: a saffron edge on light saffron, for an old forecast or a failed request.
+- `.field`, `.check`, `.link`, `.row-btn`, `.agrim-range`: inputs,
+  checkboxes, text links, whole-row buttons, sliders. Every control has
+  hover, focus (3px navy outline), active and disabled states.
 
 ## Rules
 
-- Figures live in rows, lists and one ruled tally (the High / Medium / Low
-  counts), never a grid of stat tiles.
 - Lead with a sentence that answers the question, then the numbers, then the list.
-- Colour is never the only signal: every risk colour sits next to a word
-  (High, Medium, Low).
-- Red, amber and green stay for risk even though the theme avoids a red:
-  they are the product's safety meaning.
-- No small uppercase labels, no lines of text joined by middle dots, no
-  arrows glued to link text, no dashes in copy ("24 to 48 hours").
-- Anything simulated carries the **Exercise / अभ्यास** band (slate with an
-  apricot rule and tag), on the panel and on the map. Proposed sensor sites
-  carry **Proposed, illustrative** the same way.
-- The map is a city at night: the basemap is recoloured dark, road shields are
-  hidden, and the hotspot dots, flow paths and catchments carry the colour.
-- Motion is quiet. The one moving thing is the dashes on at-risk flow paths,
-  which show risk travelling downstream; they stop for readers who ask for
-  reduced motion.
-- Phone first: the map takes the top ~46% of the screen, the destinations
-  are a ruled row that scrolls sideways if it must (the current one is kept
-  in view), and nothing else scrolls sideways.
-- Language: the public Forecast view and the top bar switch between English
-  and Hindi (`web/src/i18n.ts`). Officer tools stay in English. Reasons come
-  from the server as numbers (`driver_facts`) so each language words them
-  itself. Have a native speaker review the Hindi before launch.
+- Colour is never the only signal: every risk colour sits next to a word.
+- Red, amber and green stay for risk; saffron and green appear only in the
+  tricolour band and the saffron signals, never as risk colours.
+- Anything simulated carries the **Exercise / अभ्यास** band (light saffron
+  with a saffron rule and tag), on the panel and on the map.
+- The map is satellite imagery (Esri World Imagery) with only the place and
+  road names on top, in white with a dark halo. Hotspot names are bold white;
+  drainage lines use the bright `LINES` colours in `mapColors.ts`, and the key
+  shows them on a dark chip. `BASEMAP = "light"` brings back the pale street
+  map.
+- **Map** (nav label; the `forecast` view, address `#/map`) merges the old
+  Forecast and Drainage pages. It is the map alone, full width. Clicking a
+  hotspot opens its details on the left (`PlacePanel.tsx`, with its drainage
+  facts once drainage has loaded); Close, Escape or a click on empty map closes
+  it. One control on the map, **Show drainage**, adds the drainage layers, their
+  key, and the drainage lists on the left (Hotspot links, Critical points).
+  Old `#/drainage` links open the Map with drainage on. Built for desktop.
+- The Simulator keeps its side panel and key.
+- Language: the public Map page and the page frame switch between
+  English and Hindi (`web/src/i18n.ts`); officer tools stay in English. Have a
+  native speaker review the Hindi (docs/HINDI_REVIEW.md).

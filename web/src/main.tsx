@@ -1,14 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-// Fonts are self-hosted (no request to a font CDN): Wix Madefor Display for
-// heads, Wix Madefor Text for everything else, IBM Plex Sans Devanagari for Hindi.
-import "@fontsource/wix-madefor-display/500.css";
-import "@fontsource/wix-madefor-text/400.css";
-import "@fontsource/wix-madefor-text/500.css";
-import "@fontsource/wix-madefor-text/600.css";
-import "@fontsource/ibm-plex-sans-devanagari/400.css";
-import "@fontsource/ibm-plex-sans-devanagari/500.css";
-import "@fontsource/ibm-plex-sans-devanagari/600.css";
+// Fonts are self-hosted (no request to a font CDN): Noto Sans for English and
+// Noto Sans Devanagari for Hindi, as on many Indian government sites.
+import "@fontsource/noto-sans/400.css";
+import "@fontsource/noto-sans/500.css";
+import "@fontsource/noto-sans/600.css";
+import "@fontsource/noto-sans/700.css";
+import "@fontsource/noto-sans-devanagari/400.css";
+import "@fontsource/noto-sans-devanagari/500.css";
+import "@fontsource/noto-sans-devanagari/600.css";
+import "@fontsource/noto-sans-devanagari/700.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./index.css";
 import App from "./App";

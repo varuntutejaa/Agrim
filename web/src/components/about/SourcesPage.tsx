@@ -13,7 +13,8 @@ const DATA: [string, ReactNode, string][] = [
   ["Elevation", <><A href="https://registry.opendata.aws/copernicus-dem/">Copernicus DEM GLO-30</A></>, "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the EU and ESA"],
   ["Built-up land", <><A href="https://esa-worldcover.org/">ESA WorldCover 2021</A></>, "© ESA WorldCover project / Copernicus Sentinel data, CC BY 4.0"],
   ["Drains, roads, underpasses, place search", <><A href="https://www.openstreetmap.org/copyright">OpenStreetMap</A> via Nominatim and Overpass</>, "© OpenStreetMap contributors, ODbL"],
-  ["Base map", <><A href="https://openfreemap.org/">OpenFreeMap</A>, <A href="https://openmaptiles.org/">OpenMapTiles</A></>, "© OpenMapTiles © OpenStreetMap contributors"],
+  ["Base map: place and road names", <><A href="https://openfreemap.org/">OpenFreeMap</A>, <A href="https://openmaptiles.org/">OpenMapTiles</A></>, "© OpenMapTiles © OpenStreetMap contributors"],
+  ["Base map: satellite imagery", <A href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri World Imagery</A>, "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community"],
   ["Flood event dates (district)", <><A href="https://zenodo.org/records/11275211">India Flood Inventory</A>, Saharia et al., IIT Delhi</>, "CC BY 4.0"],
 ];
 
@@ -80,7 +81,7 @@ export default function SourcesPage() {
           </div>
           <dl className="m-0 grid gap-x-6 gap-y-4 border-t border-rule pt-4 text-[15px] md:grid-cols-[180px_minmax(0,1fr)]">
             <dt className="font-semibold">Open-source software</dt><dd className="m-0 text-ink-2">{SOFTWARE}.</dd>
-            <dt className="font-semibold">Fonts</dt><dd className="m-0 text-ink-2">Wix Madefor Display, Wix Madefor Text and IBM Plex Sans Devanagari, SIL Open Font License.</dd>
+            <dt className="font-semibold">Fonts</dt><dd className="m-0 text-ink-2">Noto Sans and Noto Sans Devanagari, SIL Open Font License.</dd>
             <dt className="font-semibold">Hosting</dt><dd className="m-0 text-ink-2">Vercel (web), Render (API), Neon (database), GitHub (code and scheduled jobs).</dd>
             <dt className="font-semibold">AI tools</dt><dd className="m-0 text-ink-2">AI tools used for research, drafting and code: Claude (Anthropic).</dd>
           </dl>

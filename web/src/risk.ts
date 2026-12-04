@@ -12,9 +12,9 @@ export const LEVEL_COLOR: Record<RiskLevel | "none", string> = {
 
 // The same colours as Tailwind classes, for swatches and rules in the panels.
 export const LEVEL_BG: Record<RiskLevel | "none", string> = {
-  red: "bg-risk-red",
-  amber: "bg-risk-amber",
-  green: "bg-risk-green",
+  red: "bg-dot-red",
+  amber: "bg-dot-amber",
+  green: "bg-dot-green",
   none: "bg-risk-none",
 };
 export const LEVEL_BORDER: Record<RiskLevel | "none", string> = {

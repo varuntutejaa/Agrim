@@ -42,7 +42,7 @@ so the Aravalli ridge (south/south-east) and the route to the Najafgarh drain
    hotspots served (ties: drained area). A greedy pass then picks the
    outfall that adds the most not-yet-served hotspots each time, until
    80% are served; that is the **priority set**, and the steps give the
-   coverage curve on the Drainage → Critical points page. Hotspots count
+   coverage curve under Map → Show drainage → Critical points. Hotspots count
    equally; a per-rupee ranking needs MCG/GMDA cost estimates
    (DATA_REQUIREMENTS D4).
 
