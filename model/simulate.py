@@ -73,7 +73,7 @@ def _result(results, counts, meta) -> dict:
             "exercise_label": EXERCISE_LABEL,
             "note": EXERCISE_NOTE_EN,
             "note_hi": EXERCISE_NOTE_HI,
-            "method": "rules-v1",
+            "method": rules.SCORING,
             "calibrated": False,
             "counts": counts,
             "ml": ml_summary(),

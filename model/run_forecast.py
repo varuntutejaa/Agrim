@@ -27,6 +27,7 @@ from pipeline.config import DATA_DIR, HOTSPOTS_CSV, INCIDENTS_CSV, NETWORK_DIR, 
 FORECAST_DIR = DATA_DIR / "forecast"
 LATEST_RISK = FORECAST_DIR / "latest_risk.json"
 TERRAIN_CSV = NETWORK_DIR / "hotspot_terrain.csv"
+X_FACTOR_CSV = NETWORK_DIR / "x_factor_hotspots.csv"
 WINDOWS = {"next_24h": (0, 24), "day_2": (24, 48)}
 MIN_REPORTS_FOR_RATE = 3
 
@@ -46,6 +47,12 @@ def load_static() -> tuple[dict, dict, dict]:
         t["upstream_grid_points"] = t["upstream_grid_points"].split()
         t["upstream_ids"] = t["upstream_ids"].split()
         t["downstream_ids"] = t["downstream_ids"].split()
+    # X-factor per hotspot (model/x_factor.py), used when scoring = "xfactor-v1".
+    if X_FACTOR_CSV.exists():
+        for hid, row in _csv_rows(X_FACTOR_CSV).items():
+            if hid in terrain:
+                terrain[hid]["x_factor"] = float(row["x_factor"])
+                terrain[hid]["x_top3"] = row["top3"]
     clim = {k: {c: (float(v) if c.startswith(("rain", "peak")) else v) for c, v in row.items()}
             for k, row in _csv_rows(CLIMATOLOGY_CSV).items()}
     return terrain, clim, _csv_rows(HOTSPOTS_CSV)
@@ -208,7 +215,7 @@ def run(fetch: bool = False) -> dict:
             "scored_with_model": MODEL,
             "windows": {w: {"start": (t0 + timedelta(hours=a)).isoformat(), "end": (t0 + timedelta(hours=b)).isoformat()}
                         for w, (a, b) in WINDOWS.items()},
-            "method": "rules-v1",
+            "method": rules.SCORING,
             "method_doc": "docs/MODEL.md",
             "calibrated": False,
             "flood_reports": n_reports,

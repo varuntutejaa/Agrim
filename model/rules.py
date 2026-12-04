@@ -24,8 +24,20 @@ Each forecast is run as three scenarios: forecast rain x0.7 / x1.0 / x1.4.
   Green = no flooding in any scenario
 """
 import math
+import os
 
 import numpy as np
+
+# --- Which scoring -----------------------------------------------------------------
+# "rules-v1"   rain points (up to 75) + a fixed terrain term (up to 25), as above.
+# "xfactor-v1" rain points x (0.5 + X/100), X = the hotspot's X-factor (0-100,
+#              model/x_factor.py): the same rain counts for half at the least prone
+#              ground and one and a half times at the most prone. Same flood line
+#              (50), same three-model vote, same Red rule. Nothing floods without rain.
+# Both are kept so the backtest can compare them (docs/BACKTEST.md). A hotspot
+# without an X-factor (no map pin) is scored with rules-v1.
+SCORING = os.getenv("AGRIM_SCORING", "rules-v1")
+SCORINGS = ("rules-v1", "xfactor-v1")
 
 # --- Documented parameters ------------------------------------------------------
 WEIGHTS = {"rain_24h": 35, "peak1h": 20, "upstream_rain": 10, "wet_ground": 10,
@@ -126,7 +138,7 @@ def rain_points(r: dict, t: dict, clim: dict, scale: float) -> tuple[dict, dict]
 
 
 def assess(rain: dict, terrain: dict, clim: dict, hotspot: dict,
-           model_rains: dict | None = None, blocked: bool = False) -> dict:
+           model_rains: dict | None = None, blocked: bool = False, scoring: str | None = None) -> dict:
     """Risk for one hotspot and one time window.
 
     rain:        rain_24h, peak1h, upstream_rain_24h, rain_past_72h (mm; forecast or simulated)
@@ -138,22 +150,39 @@ def assess(rain: dict, terrain: dict, clim: dict, hotspot: dict,
                  (all agree = Likely, some = Possible). Without it (simulator,
                  replay: one rain value) it comes from the x0.7 / x1.4 scenarios.
     blocked:     simulator only: a drain downstream of this hotspot is marked blocked.
+    scoring:     "rules-v1" or "xfactor-v1"; default SCORING (env AGRIM_SCORING).
     """
+    method = scoring or SCORING
+    x = terrain.get("x_factor")
+    use_x = method == "xfactor-v1" and x is not None
     tpts = terrain_points(terrain)
     if blocked:
         tpts["blocked_outflow"] = WEIGHTS["blocked_outflow"]
+
+    def combine(rpts: dict) -> dict:
+        """Points that add up to the score, by contributor."""
+        if not use_x:
+            return {**rpts, **tpts}
+        base = sum(rpts.values())
+        xb = min(100.0, float(x) + (WEIGHTS["blocked_outflow"] if blocked else 0.0))
+        pts = {k: 0.5 * v for k, v in rpts.items()}
+        pts["x_factor"] = base * float(x) / 100
+        if blocked:
+            pts["blocked_outflow"] = base * (xb - float(x)) / 100
+        return pts
+
     scores, expected_pts, expected_e = {}, None, None
     for name, scale in SCENARIOS.items():
         rpts, e = rain_points(rain, terrain, clim, scale)
-        scores[name] = round(sum(rpts.values()) + sum(tpts.values()), 1)
+        scores[name] = round(sum(combine(rpts).values()), 1)
         if name == "expected":
-            expected_pts, expected_e = {**rpts, **tpts}, e
+            expected_pts, expected_e = combine(rpts), e
 
     floods = {k: v >= FLOOD_SCORE for k, v in scores.items()}
     models = None
     if model_rains:
         # One vote per weather model: does its rain push the score over the line?
-        votes = {m: round(sum(rain_points(r, terrain, clim, 1.0)[0].values()) + sum(tpts.values()), 1)
+        votes = {m: round(sum(combine(rain_points(r, terrain, clim, 1.0)[0]).values()), 1)
                  for m, r in model_rains.items()}
         n_flood = sum(v >= FLOOD_SCORE for v in votes.values())
         models = {"flooding": n_flood, "total": len(votes), "scores": votes}
@@ -184,6 +213,8 @@ def assess(rain: dict, terrain: dict, clim: dict, hotspot: dict,
 
     return {
         "level": level,
+        "scoring": "xfactor-v1" if use_x else "rules-v1",
+        **({"x_factor": round(float(x), 1)} if use_x else {}),
         "outlook": "likely" if likely else "possible" if possible else "unlikely",
         "confidence": confidence,
         "confidence_basis": "models" if models else "scenarios",
@@ -211,7 +242,7 @@ def driver_facts(pts: dict, e: dict, rain: dict, t: dict) -> list[dict]:
         "rain_24h": rain["rain_24h"], "peak1h": rain["peak1h"], "upstream_rain": rain["upstream_rain_24h"],
         "wet_ground": rain["rain_past_72h"], "low_spot": abs(t["relief_1km_m"]), "drain_level": max(t["hand_m"], 0.0),
         "built_up": t["builtup_share_500m"], "upstream_area": t["max_drained_km2_150m"],
-        "blocked_outflow": 1.0,
+        "blocked_outflow": 1.0, "x_factor": t.get("x_factor") or 0.0,
     }
     return [{"key": k, "value": round(float(value[k]), 2), "e": round(e[k], 3) if k in e else None} for k in _top(pts)]
 
@@ -229,5 +260,7 @@ def drivers(pts: dict, e: dict, rain: dict, t: dict) -> list[str]:
         "built_up": lambda: f"{t['builtup_share_500m']:.0%} of the ground nearby is built over",
         "upstream_area": lambda: f"{t['max_drained_km2_150m']:.1f} km² of land drains towards it",
         "blocked_outflow": lambda: "A drain downstream is blocked (simulated)",
+        "x_factor": lambda: (f"Prone ground: X-factor {t.get('x_factor', 0):.0f}/100"
+                             + (f" ({t['x_top3']})" if t.get("x_top3") else "")),
     }
     return [text[k]() for k in _top(pts)]
