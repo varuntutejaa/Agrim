@@ -242,6 +242,7 @@ def main():
                       "exit_km": exit_km, "exit_drop_m": exit_drop}.items():
         write(name, arr)
     write("hotspots_through", through, "int16")
+    write("fdir", fdir, "int16")
     write("drain_mask", drain_mask, "uint8")
 
     with HOTSPOTS_OUT.open("w", newline="") as f:

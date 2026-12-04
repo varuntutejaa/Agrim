@@ -32,3 +32,6 @@ web/.vercel/
 
 # Design-lint working files (screenshots, records)
 .hallmark/
+
+# GMDA OneMap downloads: licence not stated, never committed
+data/external/gmda/

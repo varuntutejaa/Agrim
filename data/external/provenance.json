@@ -54,5 +54,22 @@
     "url": "https://overpass-api.de/api/interpreter",
     "tried_at": "2026-12-04T20:08:26+05:30",
     "reason": "Overpass failed (https://overpass.private.coffee/api/interpreter: HTTP 200)"
+  },
+  "gmda_onemap": {
+    "status": "ok",
+    "url": "https://onemapdepts.gmda.gov.in/server/rest/services",
+    "fetched_at": "2026-12-04T20:12:55+05:30",
+    "licence": "Not stated by GMDA; raw files kept out of the repository",
+    "attribution": "Gurugram Metropolitan Development Authority (GMDA) OneMap",
+    "outputs": [
+      "data/external/gmda/ (gitignored)"
+    ],
+    "counts": {
+      "services_tried": 6,
+      "layers_checked": 7,
+      "layers_with_records": 7,
+      "features_downloaded": 4778
+    },
+    "notes": "catalogue listing refused (HTTP 403); checked the services named in the brief only. The server needs a legacy TLS handshake, allowed for this host only."
   }
 }
