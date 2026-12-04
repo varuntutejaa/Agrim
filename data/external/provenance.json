@@ -1,0 +1,58 @@
+{
+  "jrc_gsw": {
+    "status": "ok",
+    "url": "https://storage.googleapis.com/global-surface-water/downloads2021/{occurrence,transitions}/{occurrence,transitions}_70E_30Nv1_4_2021.tif",
+    "fetched_at": "2026-12-04T19:53:37+05:30",
+    "licence": "Free of charge with attribution (Copernicus / JRC data policy)",
+    "attribution": "Source: EC JRC/Google. Pekel, J.-F., Cottam, A., Gorelick, N., Belward, A. S. (2016). High-resolution mapping of global surface water and its long-term changes. Nature 540, 418-422.",
+    "outputs": [
+      "data/landcover/gsw_occurrence_utm30.tif",
+      "data/landcover/gsw_transitions_utm30.tif",
+      "data/network/lost_water.geojson"
+    ],
+    "counts": {
+      "lost_cells": 3024,
+      "lost_and_built_cells": 113,
+      "lost_and_built_km2": 0.102,
+      "polygons": 63,
+      "ever_water_cells": 32214
+    },
+    "notes": "Tile 70E_30N, windowed to the terrain box; occurrence averaged, transitions nearest, to the 30 m UTM grid."
+  },
+  "osm_extended": {
+    "status": "ok",
+    "url": "https://overpass-api.de/api/interpreter (and mirrors)",
+    "fetched_at": "2026-12-04T20:10:02+05:30",
+    "licence": "ODbL 1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "outputs": [
+      "data/network/osm_waterbodies.geojson",
+      "data/network/osm_underpasses.geojson",
+      "data/network/osm_flyovers.geojson",
+      "data/network/osm_service_lanes.geojson",
+      "data/osm/roads.geojson (gitignored)"
+    ],
+    "counts": {
+      "waterbodies": 1311,
+      "roads": 38134,
+      "underpass_ways": 135,
+      "flyover_ways": 323,
+      "service_lane_ways": 35,
+      "service_named": 6,
+      "service_near_trunk": 29
+    },
+    "notes": "Waterways and water bodies over the terrain box (28.28, 76.85, 28.62, 77.3); roads over the city box (28.35, 76.95, 28.55, 77.15)."
+  },
+  "osm_roads": {
+    "status": "failed",
+    "url": "https://overpass-api.de/api/interpreter",
+    "tried_at": "2026-12-04T20:00:02+05:30",
+    "reason": "Overpass failed (https://overpass.private.coffee/api/interpreter: HTTP 200)"
+  },
+  "osm_waterways": {
+    "status": "failed",
+    "url": "https://overpass-api.de/api/interpreter",
+    "tried_at": "2026-12-04T20:08:26+05:30",
+    "reason": "Overpass failed (https://overpass.private.coffee/api/interpreter: HTTP 200)"
+  }
+}
