@@ -172,3 +172,29 @@ body { font-variant-numeric: tabular-nums; }
 .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--color-paper) 85%, transparent) !important; color: var(--color-muted); font-family: var(--font-body); font-size: var(--text-xs); }
 .maplibregl-ctrl-attrib a { color: var(--color-ink-2) !important; }
 .maplibregl-ctrl-attrib-inner { color: var(--color-muted); }
+
+/* ---- Home page motion. All of it stops for visitors who ask for reduced motion
+   (the rule in base.css), and nothing depends on it to be read. ---- */
+@keyframes agrim-rain { from { transform: translateY(-60px); } to { transform: translateY(300px); } }
+@keyframes agrim-water { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
+@keyframes agrim-ping { 0% { transform: scale(0.6); opacity: 0.7; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes agrim-drive { 0% { transform: translateX(-160px); } 100% { transform: translateX(1360px); } }
+@keyframes agrim-live { 0% { box-shadow: 0 0 0 0 rgb(46 158 79 / 0.55); } 70% { box-shadow: 0 0 0 9px rgb(46 158 79 / 0); } 100% { box-shadow: 0 0 0 0 rgb(46 158 79 / 0); } }
+@keyframes agrim-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.scene-rain { animation: agrim-rain 1.2s linear infinite; }
+.scene-water { transform-box: fill-box; transform-origin: 50% 100%; animation: agrim-water 6s ease-in-out infinite; }
+.scene-ping { transform-box: fill-box; transform-origin: center; animation: agrim-ping 2.4s ease-out infinite; }
+.scene-truck { animation: agrim-drive 16s linear infinite; }
+.live-dot { animation: agrim-live 2s ease-out infinite; }
+.tour-progress { transform-origin: left; animation: agrim-progress var(--tour-ms, 7000ms) linear forwards; }
+.tour-progress.is-paused { animation-play-state: paused; }
+.reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.reveal.is-in { opacity: 1; transform: none; }
+.lift { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -16px rgb(11 61 145 / 0.45); border-color: var(--color-accent); }
+.lift:hover .lift-arrow { transform: translateX(4px); }
+.lift-arrow { transition: transform 0.2s ease; }
+.board-row { transition: background-color 0.15s ease; cursor: pointer; }
+.board-row:hover, .board-row:focus-visible { background: var(--color-accent-soft); }
+.shot-fade { animation: agrim-fade 0.45s ease; }
+@keyframes agrim-fade { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: none; } }

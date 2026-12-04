@@ -80,6 +80,16 @@ colours and the shared components. MapLibre can't read CSS variables, so
   drainage lines use the bright `LINES` colours in `mapColors.ts`, and the key
   shows them on a dark chip. `BASEMAP = "light"` brings back the pale street
   map.
+- **Home** is the one page with motion. The hero carries an original drawing
+  (`home/HeroScene.tsx`: rain over the skyline, water rising in an underpass,
+  pulsing risk pins, a pump squad driving in) behind the headline and today's
+  board; the board's counts count up and each row opens that hotspot on the
+  Map. Below: a numbers strip that counts up on scroll, **See how it works**
+  (`home/Tour.tsx`: five steps with real screenshots in `web/public/img/`,
+  auto-advancing, paused on hover or focus, stopped once a step is picked),
+  cards that lift on hover, and sections that slide in (`home/motion.tsx`).
+  All of it stops under prefers-reduced-motion. Retake the screenshots when
+  the app changes (they are plain JPEGs of the map area at 1440 px).
 - **Map** (nav label; the `forecast` view, address `#/map`) merges the old
   Forecast and Drainage pages. It is the map alone, full width. Clicking a
   hotspot opens its details on the left (`PlacePanel.tsx`, with its drainage

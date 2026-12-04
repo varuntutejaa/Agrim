@@ -15,6 +15,7 @@ import AboutSection from "./components/about/AboutSection";
 import DrainagePanel, { type DrainageMode } from "./components/DrainagePanel";
 import PlacePanel, { type XFactorEntry } from "./components/PlacePanel";
 import LayerBox from "./components/LayerBox";
+import type { MapOpen } from "./components/LandingPage";
 import SquadPanel from "./components/SquadPanel";
 import { type SquadData, assignSquads, squadGeoJSON } from "./squads";
 import { type MapExtras, NO_EXTRAS } from "./components/HotspotMap";
@@ -305,6 +306,14 @@ export default function App() {
     }
     go(v, tab);
   };
+  // From the home page: open the Map in a given state (a hotspot, simulator, drainage, X-factor).
+  const openMap = (o: MapOpen) => {
+    setMapSim(!!o.sim);
+    if (o.drainage) setShowDrainage(true);
+    if (o.xFactor) setExtras((e) => ({ ...e, xFactor: true }));
+    setSelectedId(o.hotspot ?? null);
+    go("forecast");
+  };
   const masthead = <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored} />;
   const storedNote = simOn
     ? (simStored ? "Showing a stored run of the opening storm." : null)
@@ -327,7 +336,7 @@ export default function App() {
         {errorBar}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip bg-paper">
           <main id="main" className="text-scale">
-          {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={goTo} />}
+          {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={goTo} openMap={openMap} />}
           {view === "about" && <AboutSection tab={route.tab} onTab={(t) => go("about", t)} />}
           {view === "ops" && (
             <OpsDesk
