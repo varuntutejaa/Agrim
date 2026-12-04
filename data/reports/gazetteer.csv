@@ -1,0 +1,75 @@
+hotspot_id,hotspot_name,alias,lang,hand_added,confidence
+H001,Narsinghpur (NH-48 service lane),Narsinghpur (NH-48 service lane),en,no,1.0
+H001,Narsinghpur (NH-48 service lane),Narsinghpur,en,yes,1.0
+H001,Narsinghpur (NH-48 service lane),Narasinghpur,en,yes,1.0
+H001,Narsinghpur (NH-48 service lane),Narsingpur,en,yes,1.0
+H001,Narsinghpur (NH-48 service lane),Narsinghpur service road,en,yes,1.0
+H001,Narsinghpur (NH-48 service lane),Narsinghpur service lane,en,yes,1.0
+H001,Narsinghpur (NH-48 service lane),NH-48 service lane near Narsinghpur,en,yes,1.0
+H001,Narsinghpur (NH-48 service lane),नरसिंहपुर,hi,yes,1.0
+H002,Hero Honda Chowk,Hero Honda Chowk,en,no,1.0
+H002,Hero Honda Chowk,Hero Honda,en,yes,1.0
+H002,Hero Honda Chowk,HH Chowk,en,yes,1.0
+H002,Hero Honda Chowk,Hero Honda Chowk underpass,en,yes,1.0
+H002,Hero Honda Chowk,Hero Honda flyover,en,yes,1.0
+H002,Hero Honda Chowk,हीरो होंडा चौक,hi,yes,1.0
+H002,Hero Honda Chowk,हीरो होंडा,hi,yes,1.0
+H003,Subhash Chowk,Subhash Chowk,en,no,1.0
+H003,Subhash Chowk,Subash Chowk,en,yes,1.0
+H003,Subhash Chowk,Subhas Chowk,en,yes,1.0
+H003,Subhash Chowk,Subhash Chowk underpass,en,yes,1.0
+H003,Subhash Chowk,सुभाष चौक,hi,yes,1.0
+H004,Rajiv Chowk,Rajiv Chowk,en,no,1.0
+H004,Rajiv Chowk,Rajiv Chowk underpass,en,yes,1.0
+H004,Rajiv Chowk,राजीव चौक,hi,yes,1.0
+H005,Sohna Road,Sohna Road,en,no,1.0
+H005,Sohna Road,Sohna Rd,en,yes,1.0
+H005,Sohna Road,सोहना रोड,hi,yes,1.0
+H006,Sector 56 Road,Sector 56 Road,en,no,1.0
+H006,Sector 56 Road,Sector 56,en,yes,0.8
+H006,Sector 56 Road,सेक्टर 56,hi,yes,0.8
+H007,Golf Course Extension Road,Golf Course Extension Road,en,no,1.0
+H007,Golf Course Extension Road,Golf Course Extension,en,yes,1.0
+H007,Golf Course Extension Road,GCER,en,yes,1.0
+H007,Golf Course Extension Road,Golf Course Ext Road,en,yes,1.0
+H007,Golf Course Extension Road,गोल्फ कोर्स एक्सटेंशन रोड,hi,yes,1.0
+H008,Udyog Vihar,Udyog Vihar,en,no,1.0
+H008,Udyog Vihar,उद्योग विहार,hi,yes,1.0
+H009,Old Gurugram-Delhi road,Old Gurugram-Delhi road,en,no,1.0
+H009,Old Gurugram-Delhi road,Old Delhi Road,en,yes,1.0
+H009,Old Gurugram-Delhi road,Old Gurgaon Road,en,yes,1.0
+H009,Old Gurugram-Delhi road,Old Delhi-Gurgaon Road,en,yes,1.0
+H009,Old Gurugram-Delhi road,Old Delhi-Gurugram Road,en,yes,1.0
+H009,Old Gurugram-Delhi road,ओल्ड दिल्ली रोड,hi,yes,1.0
+H009,Old Gurugram-Delhi road,पुरानी दिल्ली रोड,hi,yes,1.0
+H010,Dwarka Expressway service lane near Sector 104,Dwarka Expressway service lane near Sector 104,en,no,1.0
+H010,Dwarka Expressway service lane near Sector 104,Dwarka Expressway service lane,en,yes,1.0
+H010,Dwarka Expressway service lane near Sector 104,Dwarka Expressway,en,yes,0.6
+H010,Dwarka Expressway service lane near Sector 104,Sector 104,en,yes,0.8
+H010,Dwarka Expressway service lane near Sector 104,द्वारका एक्सप्रेसवे,hi,yes,0.6
+H011,Mahavir Chowk,Mahavir Chowk,en,no,1.0
+H011,Mahavir Chowk,महावीर चौक,hi,yes,1.0
+H012,Sector 15,Sector 15,en,no,1.0
+H012,Sector 15,सेक्टर 15,hi,yes,1.0
+H013,Sector 39,Sector 39,en,no,1.0
+H013,Sector 39,सेक्टर 39,hi,yes,1.0
+H014,Islampur,Islampur,en,no,1.0
+H014,Islampur,Islampur village,en,yes,1.0
+H014,Islampur,इस्लामपुर,hi,yes,1.0
+H015,Civil Lines,Civil Lines,en,no,1.0
+H015,Civil Lines,सिविल लाइंस,hi,yes,1.0
+H016,Patel Nagar,Patel Nagar,en,no,1.0
+H016,Patel Nagar,पटेल नगर,hi,yes,1.0
+H017,Sector 5,Sector 5,en,no,1.0
+H017,Sector 5,सेक्टर 5,hi,yes,1.0
+H018,Rajendra Park,Rajendra Park,en,no,1.0
+H018,Rajendra Park,राजेंद्र पार्क,hi,yes,1.0
+H019,Surat Nagar,Surat Nagar,en,no,1.0
+H019,Surat Nagar,सूरत नगर,hi,yes,1.0
+H020,Wazirabad,Wazirabad,en,no,1.0
+H020,Wazirabad,Wazirabad,en,yes,0.6
+H020,Wazirabad,वजीराबाद,hi,yes,0.6
+H021,Sushant Lok,Sushant Lok,en,no,1.0
+H021,Sushant Lok,Sushant Lok Phase 1,en,yes,1.0
+H021,Sushant Lok,Sushant Lok 1,en,yes,1.0
+H021,Sushant Lok,सुशांत लोक,hi,yes,1.0
