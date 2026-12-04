@@ -25,7 +25,7 @@ import type { Storm } from "./components/HotspotMap";
 import LandingPage from "./components/LandingPage";
 import MapKey from "./components/MapKey";
 import MapStamp from "./components/MapStamp";
-import Masthead from "./components/Masthead";
+import Masthead, { type MapMode } from "./components/Masthead";
 import OpsDesk from "./components/OpsDesk";
 import ServerBanner from "./components/ServerBanner";
 import SimulatorPanel, { type SimMode } from "./components/SimulatorPanel";
@@ -309,12 +309,24 @@ export default function App() {
   // From the home page: open the Map in a given state (a hotspot, simulator, drainage, X-factor).
   const openMap = (o: MapOpen) => {
     setMapSim(!!o.sim);
-    if (o.drainage) setShowDrainage(true);
-    if (o.xFactor) setExtras((e) => ({ ...e, xFactor: true }));
+    if (o.drainage !== undefined) setShowDrainage(o.drainage);
+    if (o.xFactor !== undefined) setExtras((e) => ({ ...e, xFactor: o.xFactor! }));
     setSelectedId(o.hotspot ?? null);
     go("forecast");
   };
-  const masthead = <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored} />;
+  // From the navigation band's Map menu: each view turns on (or, if already on, off).
+  const onMapMode = (m: MapMode) => {
+    const here = isMap;
+    if (m === "live") openMap({ sim: false });
+    else if (m === "drainage") openMap({ sim: false, drainage: !(here && showDrainage && !mapSim) });
+    else if (m === "sim") openMap({ sim: !(here && mapSim) });
+    else openMap({ sim: here && mapSim, xFactor: !(here && extras.xFactor) });
+  };
+  const masthead = (
+    <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored}
+      mapState={{ sim: mapSim, drainage: showDrainage, xFactor: extras.xFactor }} onMapMode={onMapMode}
+      aboutTab={route.tab} onAbout={(tab) => goTo("about", tab)} />
+  );
   const storedNote = simOn
     ? (simStored ? "Showing a stored run of the opening storm." : null)
     : (riskStored && ageHours !== null && (view === "home" || view === "forecast") ? t(lang).storedNote(t(lang).ago(ageHours)) : null);

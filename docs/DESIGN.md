@@ -19,9 +19,15 @@ beside the Agrim name, drawn to the correct proportions and saffron side up.
    the pilot notice, A− A A+ text size, and English / हिन्दी.
 3. **Header:** the flag, "Agrim" in navy, the subtitle, and when the forecast
    was last updated (saffron when it is old or a stored copy).
-4. **Navigation band:** Home, Map, MCG desk, About,
-   white on navy; the current page has a saffron underline. On phones the
-   band scrolls sideways and keeps the current page in view.
+4. **Navigation band:** Home, Map, MCG desk, About, each with an icon, white on
+   navy. A saffron marker slides to the current page. Map and About have
+   dropdowns (`NavMenu.tsx`): the Map's views (Live forecast, Drainage,
+   Simulator, X-factor heatmap, each with a line of explanation and a tick when
+   on) and the six About pages; click, Enter or Down opens, arrows move, Escape
+   closes. The forecast's status sits on the right (green pulsing "Live", or
+   saffron "Old forecast" / "Stored copy", with the time). On phones the band
+   scrolls sideways without the dropdowns, and the status is a short pill in
+   the header.
 5. **Footer** (Home, MCG desk, About): what Agrim is, useful links, the
    disclaimer and the forecast's last update.
 

@@ -198,3 +198,25 @@ body { font-variant-numeric: tabular-nums; }
 .board-row:hover, .board-row:focus-visible { background: var(--color-accent-soft); }
 .shot-fade { animation: agrim-fade 0.45s ease; }
 @keyframes agrim-fade { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: none; } }
+
+/* ---- Navigation band: icons, a saffron marker that slides to the current page,
+   dropdown carets for the Map's views and the About pages, and the forecast status. ---- */
+.navband .nav-item { position: relative; display: flex; align-items: stretch; transition: background-color 0.15s ease; }
+.navband .nav-item:hover { background: color-mix(in srgb, var(--color-accent-deep) 70%, transparent); }
+.navband .nav-item.is-current { background: var(--color-accent-deep); }
+.navband .nav-link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 0.9rem; font-size: 15px; font-weight: 600; white-space: nowrap;
+  color: color-mix(in srgb, var(--color-light) 82%, transparent); transition: color 0.15s ease; }
+.navband .nav-caret { display: none; align-items: center; padding: 0 0.7rem 0 0.15rem; margin-left: -0.45rem;
+  color: color-mix(in srgb, var(--color-light) 75%, transparent); transition: color 0.15s ease; }
+@media (min-width: 48rem) { .navband .nav-caret { display: inline-flex; } }
+.navband .nav-item:hover .nav-link, .navband .nav-item:hover .nav-caret,
+.navband .nav-item.is-current .nav-link, .navband .nav-item.is-current .nav-caret { color: var(--color-light); }
+.navband .nav-caret[aria-expanded="true"] { color: var(--color-accent-2); }
+.navband .nav-link:focus-visible, .navband .nav-caret:focus-visible { outline: 3px solid var(--color-accent-2); outline-offset: -3px; }
+.navband .nav-marker { position: absolute; left: 0; bottom: 0; height: 4px; border-radius: 2px 2px 0 0; background: var(--color-accent-2); pointer-events: none;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.navband .nav-status { align-self: center; align-items: center; gap: 0.45rem; margin: 0 0.25rem 0 auto; padding: 0.3rem 0.8rem; border-radius: 999px;
+  font-size: 12.5px; white-space: nowrap; color: var(--color-light); background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.2); }
+.navband .nav-status.is-warn { color: var(--color-saffron-ink); background: var(--color-saffron-soft); border-color: var(--color-accent-2); }
+.nav-menu { animation: agrim-menu 0.16s ease-out; }
+@keyframes agrim-menu { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

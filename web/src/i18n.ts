@@ -30,6 +30,13 @@ const STR = {
     storedLabel: "Stored copy",
     tabs: { home: "Home", forecast: "Map", simulator: "Simulator", drainage: "Drainage", ops: "MCG desk", about: "About" },
     showDrainage: "Show drainage",
+    nav: {
+      mapMenu: "Map views", aboutMenu: "About pages", live: "Live forecast", liveShort: "Live", old: "Old forecast",
+      liveNote: "Red, Amber or Green for every hotspot, next 24 h and day 2",
+      drainage: "Drainage", drainageNote: "Where the water goes, and the outfalls to clear first",
+      sim: "Simulator", simNote: "Design a storm and route pump squads to the riskiest spots",
+      xfactor: "X-factor heatmap", xfactorNote: "How prone the ground is, every 100 m of the city",
+    },
     layer: {
       title: "Layers", basemap: "Base map", satellite: "Satellite", street: "Street map",
       mode: "Map mode", live: "Live forecast", simulator: "Simulator",
@@ -117,6 +124,13 @@ const STR = {
     storedLabel: "सहेजी गई प्रति",
     tabs: { home: "होम", forecast: "नक्शा", simulator: "सिम्युलेटर", drainage: "जल निकासी", ops: "MCG डेस्क", about: "परिचय" },
     showDrainage: "जल निकासी दिखाएँ",
+    nav: {
+      mapMenu: "नक्शे के दृश्य", aboutMenu: "परिचय के पन्ने", live: "लाइव पूर्वानुमान", liveShort: "लाइव", old: "पुराना पूर्वानुमान",
+      liveNote: "हर हॉटस्पॉट के लिए लाल, पीला या हरा, अगले 24 घंटे और दूसरा दिन",
+      drainage: "जल निकासी", drainageNote: "पानी कहाँ जाता है, और पहले कौन-से निकास साफ़ करें",
+      sim: "सिम्युलेटर", simNote: "तूफ़ान बनाएँ और पंप दलों को सबसे जोखिम वाली जगहों पर भेजें",
+      xfactor: "X-फ़ैक्टर हीटमैप", xfactorNote: "शहर के हर 100 मीटर पर ज़मीन कितनी जोखिम वाली है",
+    },
     layer: {
       title: "परतें", basemap: "आधार नक्शा", satellite: "उपग्रह", street: "सड़क नक्शा",
       mode: "नक्शे का मोड", live: "लाइव पूर्वानुमान", simulator: "सिम्युलेटर",

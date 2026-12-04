@@ -1,16 +1,22 @@
 // The top of every page, in the style of Indian government portals (GIGW):
 //   a tricolour band; a utility bar (skip link, pilot notice, text size, language);
-//   the header with the flag and the name; a navy navigation band.
+//   the header with the flag and the name; a navy navigation band with icons, a
+//   sliding saffron marker under the current page, dropdowns for the Map's modes
+//   and the About pages, and the forecast's status on the right.
 // It says plainly on every page that Agrim is a pilot, not an official MCG or
 // Government of India website.
-import { useEffect, useState } from "react";
-import type { View } from "../types";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { AboutTab, View } from "../types";
 import { type Lang, t } from "../i18n";
 import IndiaFlag from "./IndiaFlag";
+import NavMenu, { type MenuItem } from "./NavMenu";
 import { useActiveInView } from "./ui";
 
 // "forecast" is the Map page; drainage and the simulator are modes of it, not pages of their own.
 const VIEW_KEYS: View[] = ["home", "forecast", "ops", "about"];
+
+export type MapMode = "live" | "drainage" | "sim" | "xfactor";
+export type MapState = { sim: boolean; drainage: boolean; xFactor: boolean };
 
 type Props = {
   view: View;
@@ -20,6 +26,10 @@ type Props = {
   onLang: (l: Lang) => void;
   stale?: boolean;         // forecast older than 12 h
   stored?: boolean;        // showing the stored copy while the live server wakes
+  mapState?: MapState;     // which Map modes are on (ticks in the Map menu)
+  onMapMode?: (m: MapMode) => void;
+  aboutTab?: AboutTab;
+  onAbout?: (tab: AboutTab) => void;
 };
 
 // A− A A+: scales the reading panels (see .text-scale in index.css), remembered in this browser.
@@ -36,10 +46,61 @@ function useTextZoom(): [number, (z: number) => void] {
   return [zoom, setZoom];
 }
 
-export default function Masthead({ view, onView, updated, lang, onLang, stale = false, stored = false }: Props) {
+const ICON: Record<string, React.ReactNode> = {
+  home: <path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1v-9.5Z" />,
+  forecast: <path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3Zm0 0v15m6-12v15" />,
+  ops: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4" /></>,
+  about: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></>,
+};
+
+const ABOUT_ITEMS: [AboutTab, string, string][] = [
+  ["about", "About Agrim", "What it does, who it is for, and how it works"],
+  ["backtest", "Backtest", "The rules re-run on past monsoon days"],
+  ["overrides", "Public overrides", "Every change an officer made, with the reason"],
+  ["data", "Data & assumptions", "What runs on public data, and what MCG would add"],
+  ["sensors", "Sensors & infrastructure", "Proposed gauges and their costs"],
+  ["sources", "Sources & credits", "Every dataset, licence and tool"],
+];
+
+/** The saffron marker under the current page, sliding between items. */
+function useMarker(dep: unknown) {
+  const row = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = row.current?.querySelector<HTMLElement>('[data-current="true"]');
+      setBox(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => window.removeEventListener("resize", measure);
+  }, [dep]);
+  return [row, box] as const;
+}
+
+export default function Masthead({ view, onView, updated, lang, onLang, stale = false, stored = false,
+  mapState, onMapMode, aboutTab, onAbout }: Props) {
   const s = t(lang);
   const nav = useActiveInView<HTMLElement>(view);
   const [zoom, setZoom] = useTextZoom();
+  const [row, marker] = useMarker(`${view}-${lang}`);
+
+  const mapItems: MenuItem[] | null = onMapMode ? [
+    { key: "live", label: s.nav.live, note: s.nav.liveNote, checked: view === "forecast" && !!mapState && !mapState.sim,
+      onSelect: () => onMapMode("live") },
+    { key: "drainage", label: s.nav.drainage, note: s.nav.drainageNote,
+      checked: view === "forecast" && !!mapState?.drainage && !mapState.sim, onSelect: () => onMapMode("drainage") },
+    { key: "sim", label: s.nav.sim, note: s.nav.simNote, checked: view === "forecast" && !!mapState?.sim,
+      onSelect: () => onMapMode("sim") },
+    { key: "xfactor", label: s.nav.xfactor, note: s.nav.xfactorNote, checked: view === "forecast" && !!mapState?.xFactor,
+      onSelect: () => onMapMode("xfactor") },
+  ] : null;
+  const aboutItems: MenuItem[] | null = onAbout ? ABOUT_ITEMS.map(([k, label, note]) => ({
+    key: k, label, note, checked: view === "about" && aboutTab === k, onSelect: () => onAbout(k),
+  })) : null;
+
+  const statusTone = stored || stale ? "warn" : "live";
   return (
     <header className="bg-paper text-ink">
       {/* Tricolour band */}
@@ -49,7 +110,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
 
       {/* Utility bar */}
       <div className="border-b border-rule bg-paper-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 text-[12px] md:px-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1 text-[12px] md:px-6">
           <a href="#main" className="link sr-only font-semibold focus:not-sr-only">{s.skip}</a>
           <span className="text-ink-2"><span className="sm:hidden">{s.pilotShort}</span><span className="hidden sm:inline">{s.pilot}</span></span>
           <div className="ml-auto flex items-center gap-3">
@@ -57,7 +118,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
               {ZOOMS.map((z, i) => (
                 <button key={z} type="button" onClick={() => setZoom(z)} aria-pressed={zoom === z}
                   aria-label={[s.textSmaller, s.textNormal, s.textLarger][i]}
-                  className={`min-h-7 min-w-7 rounded-inner border px-1.5 font-semibold ${zoom === z ? "border-accent bg-accent text-accent-ink" : "border-rule bg-paper text-accent hover:bg-accent-soft"}`}>
+                  className={`min-h-7 min-w-7 rounded-inner border px-1.5 font-semibold transition-colors ${zoom === z ? "border-accent bg-accent text-accent-ink" : "border-rule bg-paper text-accent hover:bg-accent-soft"}`}>
                   {["A−", "A", "A+"][i]}
                 </button>
               ))}
@@ -65,7 +126,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
             <div role="group" aria-label="Language" className="flex items-center gap-1">
               {(["en", "hi"] as Lang[]).map((l) => (
                 <button key={l} type="button" onClick={() => onLang(l)} aria-pressed={lang === l} lang={l}
-                  className={`min-h-7 rounded-inner border px-2 font-semibold ${lang === l ? "border-accent bg-accent text-accent-ink" : "border-rule bg-paper text-accent hover:bg-accent-soft"}`}>
+                  className={`min-h-7 rounded-inner border px-2 font-semibold transition-colors ${lang === l ? "border-accent bg-accent text-accent-ink" : "border-rule bg-paper text-accent hover:bg-accent-soft"}`}>
                   {l === "en" ? "English" : "हिन्दी"}
                 </button>
               ))}
@@ -75,29 +136,50 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
       </div>
 
       {/* Header: flag and name */}
-      <div className="flex items-center gap-4 px-4 py-3 md:px-6">
-        <button type="button" onClick={() => onView("home")} aria-label={s.homeLabel} className="flex min-w-0 items-center gap-3 text-left">
-          <IndiaFlag title={s.flag} className="h-8 w-12 shrink-0 border border-rule md:h-10 md:w-[60px]" />
+      <div className="flex items-center gap-4 px-4 py-2.5 md:px-6">
+        <button type="button" onClick={() => onView("home")} aria-label={s.homeLabel} className="group flex min-w-0 items-center gap-3 text-left">
+          <IndiaFlag title={s.flag} className="h-8 w-12 shrink-0 border border-rule transition-transform group-hover:scale-105 md:h-9 md:w-[54px]" />
           <span className="min-w-0">
-            <span className="block text-[24px] font-bold leading-none text-accent md:text-[28px]">Agrim</span>
-            <span className="mt-1 block truncate text-[13px] font-medium text-ink-2 md:text-[14px]">{s.subtitle}</span>
+            <span className="block text-[24px] font-bold leading-none text-accent md:text-[26px]">Agrim</span>
+            <span className="mt-1 block truncate text-[13px] font-medium text-ink-2">{s.subtitle}</span>
           </span>
         </button>
+        {/* On phones the status sits here; on wider screens it is in the navigation band. */}
         {updated && (
-          <span className={`ml-auto hidden rounded-inner border px-2.5 py-1 text-[12px] sm:inline ${stale || stored ? "border-accent-2 bg-saffron-soft font-semibold text-saffron-ink" : "border-rule text-ink-2"}`}>
-            {stored ? s.storedLabel : s.updated} {updated}{stale ? `, ${lang === "hi" ? "पुराना" : "old"}` : ""}
+          <span className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] md:hidden ${statusTone === "warn" ? "border-accent-2 bg-saffron-soft font-semibold text-saffron-ink" : "border-rule text-ink-2"}`}>
+            <span className={`inline-block h-1.5 w-1.5 rounded-full ${statusTone === "warn" ? "bg-accent-2" : "bg-dot-green"}`} aria-hidden />
+            {stored ? s.storedLabel : stale ? s.nav.old : s.nav.liveShort} · {updated.split(",")[0]}
           </span>
         )}
       </div>
 
       {/* Navigation band */}
-      <nav ref={nav} aria-label="Main" className="navband overflow-x-auto">
-        <div className="cells px-2 md:px-4">
-          {VIEW_KEYS.map((key) => (
-            <button key={key} type="button" onClick={() => onView(key)} aria-current={view === key ? "page" : undefined} className="cell">
-              {s.tabs[key]}
-            </button>
-          ))}
+      <nav ref={nav} aria-label="Main" className="navband overflow-x-auto md:overflow-visible">
+        <div className="flex items-stretch px-2 md:px-4">
+          <div ref={row} className="relative flex items-stretch">
+            {VIEW_KEYS.map((key) => {
+              const current = view === key;
+              const menu = key === "forecast" ? mapItems : key === "about" ? aboutItems : null;
+              return (
+                <div key={key} data-current={current} className={`nav-item ${current ? "is-current" : ""}`}>
+                  <button type="button" onClick={() => onView(key)} aria-current={current ? "page" : undefined} className="nav-link">
+                    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"
+                      strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON[key]}</svg>
+                    <span>{s.tabs[key]}</span>
+                  </button>
+                  {menu && <NavMenu label={key === "forecast" ? s.nav.mapMenu : s.nav.aboutMenu} items={menu} />}
+                </div>
+              );
+            })}
+            {marker && <span className="nav-marker" style={{ transform: `translateX(${marker.left}px)`, width: marker.width }} aria-hidden />}
+          </div>
+          {updated && (
+            <span className={`nav-status hidden md:inline-flex ${statusTone === "warn" ? "is-warn" : ""}`} role="status">
+              <span className={`inline-block h-2 w-2 rounded-full ${statusTone === "warn" ? "bg-accent-2" : "live-dot bg-dot-green"}`} aria-hidden />
+              <span className="font-semibold">{stored ? s.storedLabel : stale ? s.nav.old : s.nav.liveShort}</span>
+              <span className="opacity-80">· {updated}</span>
+            </span>
+          )}
         </div>
       </nav>
     </header>
