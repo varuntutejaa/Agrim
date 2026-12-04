@@ -22,10 +22,11 @@
   "osm_extended": {
     "status": "ok",
     "url": "https://overpass-api.de/api/interpreter (and mirrors)",
-    "fetched_at": "2026-12-04T20:10:02+05:30",
+    "fetched_at": "2026-12-04T20:27:19+05:30",
     "licence": "ODbL 1.0",
     "attribution": "© OpenStreetMap contributors",
     "outputs": [
+      "data/network/osm_waterways.geojson",
       "data/network/osm_waterbodies.geojson",
       "data/network/osm_underpasses.geojson",
       "data/network/osm_flyovers.geojson",
@@ -33,27 +34,25 @@
       "data/osm/roads.geojson (gitignored)"
     ],
     "counts": {
+      "waterways": {
+        "ways": 920,
+        "river": 9,
+        "drain": 462,
+        "canal": 42,
+        "culvert": 331,
+        "ditch": 34,
+        "stream": 42,
+        "with_width_tag": 31
+      },
       "waterbodies": 1311,
-      "roads": 38134,
-      "underpass_ways": 135,
-      "flyover_ways": 323,
+      "roads": 37735,
+      "underpass_ways": 133,
+      "flyover_ways": 321,
       "service_lane_ways": 35,
       "service_named": 6,
       "service_near_trunk": 29
     },
     "notes": "Waterways and water bodies over the terrain box (28.28, 76.85, 28.62, 77.3); roads over the city box (28.35, 76.95, 28.55, 77.15)."
-  },
-  "osm_roads": {
-    "status": "failed",
-    "url": "https://overpass-api.de/api/interpreter",
-    "tried_at": "2026-12-04T20:00:02+05:30",
-    "reason": "Overpass failed (https://overpass.private.coffee/api/interpreter: HTTP 200)"
-  },
-  "osm_waterways": {
-    "status": "failed",
-    "url": "https://overpass-api.de/api/interpreter",
-    "tried_at": "2026-12-04T20:08:26+05:30",
-    "reason": "Overpass failed (https://overpass.private.coffee/api/interpreter: HTTP 200)"
   },
   "gmda_onemap": {
     "status": "ok",

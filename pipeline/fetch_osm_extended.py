@@ -32,7 +32,7 @@ from shapely.strtree import STRtree
 from pipeline.raster_grid import _to_utm
 
 from pipeline.config import BBOX, DATA_DIR, DEM_BBOX, NETWORK_DIR, OSM_DIR
-from pipeline.provenance import GENERIC_UA, failed, record
+from pipeline.provenance import GENERIC_UA, clear, failed, record
 
 MIRRORS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
            "https://overpass.private.coffee/api/interpreter"]
@@ -122,6 +122,7 @@ def main():
         counts["waterways"] = {"ways": len(fs), **kinds,
                                "with_width_tag": sum(1 for f in fs if f["properties"]["width"])}
         outputs.append("data/network/osm_waterways.geojson")
+        clear("osm_waterways")
     except Exception as e:  # noqa: BLE001
         failed("osm_waterways", url=MIRRORS[0], reason=str(e))
         print("waterways failed:", e)
@@ -153,6 +154,7 @@ def main():
         (NETWORK_DIR / "osm_waterbodies.geojson").write_text(fc(fs))
         counts["waterbodies"] = len(fs)
         outputs.append("data/network/osm_waterbodies.geojson")
+        clear("osm_waterbodies")
     except Exception as e:  # noqa: BLE001
         failed("osm_waterbodies", url=MIRRORS[0], reason=str(e))
         print("water bodies failed:", e)
@@ -203,6 +205,7 @@ def main():
                        "service_lane_ways": len(service), "service_named": len(named_service), "service_near_trunk": len(near)})
         outputs += ["data/network/osm_underpasses.geojson", "data/network/osm_flyovers.geojson",
                     "data/network/osm_service_lanes.geojson", "data/osm/roads.geojson (gitignored)"]
+        clear("osm_roads")
     except Exception as e:  # noqa: BLE001
         failed("osm_roads", url=MIRRORS[0], reason=str(e))
         print("roads failed:", e)

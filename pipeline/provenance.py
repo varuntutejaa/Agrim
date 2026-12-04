@@ -38,6 +38,14 @@ def record(layer: str, *, url: str, licence: str, attribution: str, outputs: lis
     _save(d)
 
 
+def clear(layer: str):
+    """Drop an old failure once that part has been fetched successfully."""
+    d = _load()
+    if d.get(layer, {}).get("status") == "failed":
+        del d[layer]
+        _save(d)
+
+
 def failed(layer: str, *, url: str, reason: str):
     d = _load()
     d[layer] = {"status": "failed", "url": url, "tried_at": _now(), "reason": reason}
