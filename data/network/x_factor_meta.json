@@ -1,0 +1,67 @@
+{
+ "weights": {
+  "relative_depth": 20,
+  "sink_depth": 15,
+  "catchment": 15,
+  "wetness": 10,
+  "height_above_drain": 10,
+  "network_position": 10,
+  "concrete_upstream": 10,
+  "lost_water": 5,
+  "few_drains": 5
+ },
+ "flags": {
+  "underpass_100m": 15,
+  "service_lane_50m": 5
+ },
+ "scaling_percentiles": [
+  5,
+  95
+ ],
+ "scaling_ranges": {
+  "relative_depth": [
+   -3.232,
+   2.317
+  ],
+  "sink_depth": [
+   0.0,
+   1.183
+  ],
+  "catchment": [
+   -3.046,
+   -0.536
+  ],
+  "wetness": [
+   6.423,
+   13.964
+  ],
+  "height_above_drain": [
+   0.0,
+   9.521
+  ],
+  "network_upstream": [
+   0.0,
+   0.0
+  ],
+  "network_exit_gradient": [
+   0.188,
+   1.592
+  ],
+  "concrete_upstream": [
+   0.0,
+   1.0
+  ]
+ },
+ "grid_m": 100,
+ "cells": 34250,
+ "city_x_percentiles": {
+  "10": 35.3,
+  "25": 42.5,
+  "50": 51.3,
+  "75": 60.3,
+  "90": 69.5,
+  "95": 75.5,
+  "99": 83.8
+ },
+ "ground_model": "Copernicus GLO-30 with a building correction: cells >= 50% built up take the lowest height within +/-60 m, lightly smoothed (FABDEM unavailable)"
+}
