@@ -354,6 +354,13 @@ def write_deck_png(x100, tr, gw, gh, rows, picked):
     valid = x100[np.isfinite(x100)]
     lo, hi = (float(np.percentile(valid, q)) for q in (DRAW_FROM_PCT, DEEP_AT_PCT))
     im = ax.imshow(np.where(x100 >= lo, x100, np.nan), extent=ext, cmap=cmap, vmin=lo, vmax=hi, interpolation="nearest")
+    roads_path = OSM_DIR / "roads.geojson"
+    if roads_path.exists():   # main roads for orientation
+        for f in json.loads(roads_path.read_text())["features"]:
+            if f["properties"].get("highway") in ("motorway", "trunk", "primary"):
+                xs, ys = zip(*(_lonlat_to_utm(x, y) for x, y in f["geometry"]["coordinates"]))
+                ax.plot(xs, ys, color="#9aa3af", lw=0.6, zorder=1)
+    ax.set_xlim(ext[0], ext[1]); ax.set_ylim(ext[2], ext[3])
     hs = load_hotspots()
     xy = [_lonlat_to_utm(float(h["lon"]), float(h["lat"])) for h in hs]
     ax.scatter([p[0] for p in xy], [p[1] for p in xy], s=28, facecolor="#0b3d91", edgecolor="white", lw=1, zorder=3,
@@ -364,10 +371,11 @@ def write_deck_png(x100, tr, gw, gh, rows, picked):
     ax.set_title("Agrim X-factor: ground-based waterlogging proneness, Gurugram (100 m cells)", fontsize=11)
     cb = fig.colorbar(im, ax=ax, shrink=0.6, pad=0.02)
     cb.set_label(f"X-factor; only the city's top quarter drawn (X >= {lo:.0f})")
-    ax.legend(loc="lower left", fontsize=8, frameon=True)
-    ax.text(0.99, 0.01, "Ground model and weights: see docs/X_FACTOR.md. Data: Copernicus/FABDEM, ESA WorldCover,\n"
-            "JRC GSW, © OpenStreetMap contributors.", transform=ax.transAxes, ha="right", va="bottom", fontsize=6.5)
-    fig.tight_layout()
+    ax.legend(loc="upper left", fontsize=8, frameon=True)
+    fig.text(0.5, 0.01, "Model output, not reported floods. Ground model and weights: docs/X_FACTOR.md.\n"
+             "Data: Copernicus DEM / FABDEM, ESA WorldCover, JRC Global Surface Water, © OpenStreetMap contributors.",
+             ha="center", va="bottom", fontsize=7)
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
     fig.savefig(DECK_PNG)
     plt.close(fig)
 

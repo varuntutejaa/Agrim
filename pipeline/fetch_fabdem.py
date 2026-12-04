@@ -63,7 +63,8 @@ class HttpRangeFile(io.RawIOBase):
         return self.pos
 
     def readinto(self, b):
-        n = min(len(b), self.size - self.pos)
+        # At most 1 MB per request: the server is slow, and a stalled request is then cheap to retry.
+        n = min(len(b), self.size - self.pos, 1 << 20)
         if n <= 0:
             return 0
         for attempt in range(5):
