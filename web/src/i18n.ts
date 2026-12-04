@@ -30,6 +30,14 @@ const STR = {
     storedLabel: "Stored copy",
     tabs: { home: "Home", forecast: "Map", simulator: "Simulator", drainage: "Drainage", ops: "MCG desk", about: "About" },
     showDrainage: "Show drainage",
+    layer: {
+      title: "Layers", basemap: "Base map", satellite: "Satellite", street: "Street map",
+      xFactor: "X-factor (ground proneness)", xFactorNote: "Model output from terrain, drains and land use, 100 m cells. Only the city's top quarter is drawn: pale = top 25%, deep red = top 1%.",
+      drains: "Drains and culverts (OSM)", lostWater: "Water bodies built over since 1984", underpasses: "Underpasses (OSM)",
+    },
+    xTitle: "Ground (X-factor)",
+    xLine: (x: number, pct: number | null) => `${Math.round(x)} / 100${pct !== null ? `, higher than ${Math.min(99, Math.floor(pct))}% of the city` : ""}`,
+    xNote: "From terrain, drains and land use, on a newer ground model than the figures above, so their numbers can differ. Weights are starting values, not yet fitted to floods.",
     drainsArea: (km2: number) => `${km2} km² of land drains towards it.`,
     updated: "Updated",
     forecast: "Forecast",
@@ -108,6 +116,14 @@ const STR = {
     storedLabel: "सहेजी गई प्रति",
     tabs: { home: "होम", forecast: "नक्शा", simulator: "सिम्युलेटर", drainage: "जल निकासी", ops: "MCG डेस्क", about: "परिचय" },
     showDrainage: "जल निकासी दिखाएँ",
+    layer: {
+      title: "परतें", basemap: "आधार नक्शा", satellite: "उपग्रह", street: "सड़क नक्शा",
+      xFactor: "X-फ़ैक्टर (ज़मीन का जोखिम)", xFactorNote: "ज़मीन, नालों और उपयोग से बना मॉडल, 100 मी. के खाने। सिर्फ़ शहर का सबसे ऊपर का चौथाई हिस्सा दिखाया है: हल्का = ऊपर के 25%, गहरा लाल = ऊपर के 1%।",
+      drains: "नाले और पुलिया (OSM)", lostWater: "1984 के बाद पाटे गए जलाशय", underpasses: "अंडरपास (OSM)",
+    },
+    xTitle: "ज़मीन (X-फ़ैक्टर)",
+    xLine: (x: number, pct: number | null) => `${Math.round(x)} / 100${pct !== null ? `, शहर के ${Math.min(99, Math.floor(pct))}% इलाकों से ज़्यादा` : ""}`,
+    xNote: "ज़मीन, नालों और ज़मीन के उपयोग से, ऊपर के आँकड़ों से नए ज़मीनी मॉडल पर, इसलिए संख्याएँ अलग हो सकती हैं। भार अभी शुरुआती हैं, बाढ़ के आँकड़ों पर जाँचे नहीं गए।",
     drainsArea: (km2: number) => `${km2} वर्ग किमी इलाके का पानी इस ओर बहता है।`,
     updated: "अपडेट",
     forecast: "पूर्वानुमान",
@@ -214,6 +230,8 @@ export function reasons(w: WindowRisk, l: Lang): string[] {
       case "drain_level": return v < 0.1 ? "नज़दीकी नाले के स्तर पर" : `नज़दीकी नाले से सिर्फ़ ${v.toFixed(1)} मीटर ऊपर`;
       case "built_up": return `आसपास की ${Math.round(v * 100)}% ज़मीन पक्की/निर्मित`;
       case "upstream_area": return `${v.toFixed(1)} वर्ग किमी इलाके का पानी इधर बहता है`;
+      case "x_factor": return `जोखिम वाली ज़मीन: X-फ़ैक्टर ${Math.round(v)}/100`;
+      case "blocked_outflow": return "आगे का एक नाला बंद है (अभ्यास)";
       default: return key;
     }
   });

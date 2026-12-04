@@ -313,24 +313,32 @@ def corners_lonlat(tr, gw, gh):
     return [list(map(lambda v: round(v, 6), g.utm_to_lonlat(*(tr * p)))) for p in pts]
 
 
-def colour(x: np.ndarray) -> np.ndarray:
-    """X 30 -> 80+: pale yellow to deep red, fading in from transparent. Masked cells clear."""
-    t = np.clip((np.nan_to_num(x, nan=0) - 30) / 50, 0, 1)
+# The map shows only the city's top quarter, so it doesn't paint "everywhere is risky":
+# pale at the 75th percentile of city cells, deep red at the 99th.
+DRAW_FROM_PCT, DEEP_AT_PCT = 75, 99
+
+
+def colour(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    """X from `lo` (pale yellow) to `hi` (deep red); cells below `lo` and masked cells clear."""
+    t = np.clip((np.nan_to_num(x, nan=0) - lo) / max(hi - lo, 1e-6), 0, 1)
     stops = np.array([[255, 237, 160], [254, 178, 76], [240, 59, 32], [165, 0, 38]], float)
     pos = t * (len(stops) - 1)
     i = np.minimum(pos.astype(int), len(stops) - 2)
     f = (pos - i)[..., None]
     rgb = stops[i] * (1 - f) + stops[i + 1] * f
-    alpha = np.where(np.isfinite(x) & (np.nan_to_num(x) >= 30), 60 + 150 * t, 0)
+    alpha = np.where(np.isfinite(x) & (np.nan_to_num(x) >= lo), 110 + 120 * t, 0)
     return np.dstack([rgb, alpha]).astype(np.uint8)
 
 
 def write_overlay(x100, tr, gw, gh):
     from PIL import Image
     WEB_DIR.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(colour(x100), "RGBA").save(WEB_DIR / "x_factor.png", optimize=True)
-    (WEB_DIR / "x_factor.json").write_text(json.dumps({"coordinates": corners_lonlat(tr, gw, gh), "grid_m": GRID_M,
-                                                       "scale": "X-factor 30 (pale) to 80+ (deep red); below 30 not drawn"}) + "\n")
+    valid = x100[np.isfinite(x100)]
+    lo, hi = (float(np.percentile(valid, p)) for p in (DRAW_FROM_PCT, DEEP_AT_PCT))
+    Image.fromarray(colour(x100, lo, hi), "RGBA").save(WEB_DIR / "x_factor.png", optimize=True)
+    (WEB_DIR / "x_factor.json").write_text(json.dumps({
+        "coordinates": corners_lonlat(tr, gw, gh), "grid_m": GRID_M, "draw_from": round(lo, 1), "deep_at": round(hi, 1),
+        "scale": f"Only the city's top quarter is drawn: pale = 75th percentile (X {lo:.0f}), deep red = 99th (X {hi:.0f})"}) + "\n")
 
 
 def write_deck_png(x100, tr, gw, gh, rows, picked):
@@ -343,7 +351,9 @@ def write_deck_png(x100, tr, gw, gh, rows, picked):
     ext = (tr.c, tr.c + gw * GRID_M, tr.f - gh * GRID_M, tr.f)
     fig, ax = plt.subplots(figsize=(9, 9), dpi=150)
     ax.set_facecolor("#f4f6f8")
-    im = ax.imshow(np.where(x100 >= 30, x100, np.nan), extent=ext, cmap=cmap, vmin=30, vmax=80, interpolation="nearest")
+    valid = x100[np.isfinite(x100)]
+    lo, hi = (float(np.percentile(valid, q)) for q in (DRAW_FROM_PCT, DEEP_AT_PCT))
+    im = ax.imshow(np.where(x100 >= lo, x100, np.nan), extent=ext, cmap=cmap, vmin=lo, vmax=hi, interpolation="nearest")
     hs = load_hotspots()
     xy = [_lonlat_to_utm(float(h["lon"]), float(h["lat"])) for h in hs]
     ax.scatter([p[0] for p in xy], [p[1] for p in xy], s=28, facecolor="#0b3d91", edgecolor="white", lw=1, zorder=3,
@@ -353,7 +363,7 @@ def write_deck_png(x100, tr, gw, gh, rows, picked):
     ax.set_xticks([]); ax.set_yticks([])
     ax.set_title("Agrim X-factor: ground-based waterlogging proneness, Gurugram (100 m cells)", fontsize=11)
     cb = fig.colorbar(im, ax=ax, shrink=0.6, pad=0.02)
-    cb.set_label("X-factor (0-100); below 30 not drawn")
+    cb.set_label(f"X-factor; only the city's top quarter drawn (X >= {lo:.0f})")
     ax.legend(loc="lower left", fontsize=8, frameon=True)
     ax.text(0.99, 0.01, "Ground model and weights: see docs/X_FACTOR.md. Data: Copernicus/FABDEM, ESA WorldCover,\n"
             "JRC GSW, © OpenStreetMap contributors.", transform=ax.transAxes, ha="right", va="bottom", fontsize=6.5)

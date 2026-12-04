@@ -13,7 +13,10 @@ import {
 } from "./api";
 import AboutSection from "./components/about/AboutSection";
 import DrainagePanel, { type DrainageMode } from "./components/DrainagePanel";
-import PlacePanel from "./components/PlacePanel";
+import PlacePanel, { type XFactorEntry } from "./components/PlacePanel";
+import LayerBox from "./components/LayerBox";
+import { type MapExtras, NO_EXTRAS } from "./components/HotspotMap";
+import { BASEMAP, type Basemap } from "./mapColors";
 import GovFooter from "./components/GovFooter";
 import type { Storm } from "./components/HotspotMap";
 import LandingPage from "./components/LandingPage";
@@ -69,6 +72,17 @@ export default function App() {
   // its details on the left; "Show drainage" adds the drainage layers and their lists.
   const isMap = view === "forecast";
   const [showDrainage, setShowDrainage] = useState(() => /^#\/drainage/.test(window.location.hash));
+  const [extras, setExtras] = useState<MapExtras>(NO_EXTRAS);
+  const [basemap, setBasemap] = useState<Basemap>(BASEMAP);
+  // X-factor per hotspot (static file from model/x_factor.py), fetched the first time the Map opens.
+  const [xFactors, setXFactors] = useState<Record<string, XFactorEntry> | null>(null);
+  useEffect(() => {
+    if (!isMap || xFactors) return;
+    fetch(`${import.meta.env.BASE_URL}layers/x_factor_hotspots.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setXFactors(j.hotspots))
+      .catch(() => { /* optional: the panel simply leaves the section out */ });
+  }, [isMap, xFactors]);
   const drainageOn = isMap && showDrainage;
   const mapView: View = drainageOn ? "drainage" : view;   // what the map and its key draw
   useEffect(() => {
@@ -341,6 +355,8 @@ export default function App() {
             sensors={sensors}
             showSensors={drainageOn && showSensors}
             noPopup={isMap}
+            basemap={basemap}
+            extras={isMap ? extras : NO_EXTRAS}
           />
           </Suspense>
           {view === "simulator" && (
@@ -357,17 +373,17 @@ export default function App() {
             </div>
           )}
           {isMap && (
-            // The one control on the Map: drainage on or off.
-            <label className={`plate absolute left-4 flex cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-[14px] font-semibold text-ink ${drainageOn && showSensors ? "top-14" : "top-4"}`}>
-              <input type="checkbox" className="check" checked={showDrainage} onChange={(e) => setShowDrainage(e.target.checked)} />
-              {t(lang).showDrainage}
-            </label>
+            // The one control on the Map: which layers, and satellite or street map.
+            <LayerBox className={`absolute left-4 ${drainageOn && showSensors ? "top-14" : "top-4"}`} lang={lang}
+              drainage={showDrainage} onDrainage={setShowDrainage} extras={extras} onExtras={setExtras}
+              basemap={basemap} onBasemap={setBasemap} />
           )}
-          {(!isMap || drainageOn) && <MapKey view={mapView} lang={lang} critical={drainageMode === "critical"} sensors={showSensors} />}
+          {(!isMap || drainageOn) && <MapKey view={mapView} lang={lang} critical={drainageMode === "critical"} sensors={showSensors} basemap={basemap} />}
         </div>
 
         {isMap && selectedId && (
-          <PlacePanel risk={risk} id={selectedId} windowKey={riskWindow} onWindow={setRiskWindow} onClose={closePlace} lang={lang} drainage={drainage} />
+          <PlacePanel risk={risk} id={selectedId} windowKey={riskWindow} onWindow={setRiskWindow} onClose={closePlace} lang={lang}
+            drainage={drainage} xFactor={xFactors?.[selectedId] ?? null} />
         )}
 
         {/* Map with drainage on and no place open: the drainage lists (hotspot links, critical points). */}

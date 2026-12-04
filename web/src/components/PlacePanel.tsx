@@ -14,9 +14,12 @@ type Props = {
   onClose: () => void;
   lang: Lang;
   drainage: DrainageLayers | null;   // loaded once drainage has been shown; adds the drainage facts
+  xFactor?: XFactorEntry | null;     // ground-based proneness (model/x_factor.py), if computed
 };
 
-export default function PlacePanel({ risk, id, windowKey, onWindow, onClose, lang, drainage }: Props) {
+export type XFactorEntry = { x: number; pct: number | null; top3: string[] };
+
+export default function PlacePanel({ risk, id, windowKey, onWindow, onClose, lang, drainage, xFactor }: Props) {
   const s = t(lang);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -69,6 +72,18 @@ export default function PlacePanel({ risk, id, windowKey, onWindow, onClose, lan
           </>
         ) : (
           <p className="text-[15px] text-muted">{s.needsPin}</p>
+        )}
+
+        {xFactor && (
+          <section className="space-y-1.5 border-t border-rule pt-4 text-[14px] text-ink-2">
+            <h3 className="label">{s.xTitle}</h3>
+            <p className="text-[15px] font-semibold text-ink">{s.xLine(xFactor.x, xFactor.pct)}</p>
+            {/* The reasons are generated in English by the model; shown as they come. */}
+            <ul className="m-0 list-none space-y-1 p-0">
+              {xFactor.top3.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+            <p className="text-[12px] leading-snug text-muted">{s.xNote}</p>
+          </section>
         )}
 
         {(node || downstream.length > 0) && (

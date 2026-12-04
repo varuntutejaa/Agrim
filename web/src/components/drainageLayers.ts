@@ -6,9 +6,9 @@ import type maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import type { DrainageLayers } from "../types";
 import { LEVEL_COLOR } from "../risk";
-import { LINES, MAP } from "../mapColors";
+import { type Basemap, LINES, MAP, linesFor } from "../mapColors";
 
-const INK_2 = LINES.flow;   // flow paths that carry no risk
+const INK_2 = LINES.flow;   // flow paths that carry no risk (default basemap; setDrainagePalette switches it)
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 /** Which drainage layers each mode shows. */
@@ -28,11 +28,11 @@ const levelColor: maplibregl.ExpressionSpecification = [
   "match", ["get", "level"], "red", LEVEL_COLOR.red, "amber", LEVEL_COLOR.amber, INK_2,
 ];
 
-function arrowImage(): ImageData {
+function arrowImage(colour: string = LINES.arrow): ImageData {
   const size = 16;
   const ctx = document.createElement("canvas").getContext("2d")!;
   ctx.canvas.width = ctx.canvas.height = size;
-  ctx.fillStyle = LINES.arrow;
+  ctx.fillStyle = colour;
   ctx.beginPath();
   ctx.moveTo(4, 4);
   ctx.lineTo(12, 8);
@@ -93,6 +93,23 @@ export function addDrainageLayers(map: maplibregl.Map, beforeId: string) {
     "icon-allow-overlap": true,
     "icon-rotation-alignment": "map",
   } });
+}
+
+/** Recolour the drainage lines for the basemap: bright on satellite, quiet on the street map. */
+export function setDrainagePalette(map: maplibregl.Map, kind: Basemap) {
+  const L = linesFor(kind);
+  const level: maplibregl.ExpressionSpecification = ["match", ["get", "level"], "red", LEVEL_COLOR.red, "amber", LEVEL_COLOR.amber, L.flow];
+  map.setPaintProperty("catchments-line", "line-color", L.water);
+  map.setPaintProperty("catchment-selected-line", "line-color", L.water);
+  map.setPaintProperty("streams", "line-color", L.water);
+  map.setPaintProperty("streams", "line-opacity",
+    ["interpolate", ["linear"], ["ln", ["max", 1, ["get", "acc_km2"]]], 0, L.streamOpacity[0], 6.5, L.streamOpacity[1]]);
+  map.setPaintProperty("drains", "line-color", ["match", ["get", "waterway"], "canal", L.canal, L.drain]);
+  map.setPaintProperty("edges-exit", "line-color", L.flow);
+  map.setPaintProperty("edges", "line-color", level);
+  map.setPaintProperty("edges-flow", "line-color", level);
+  map.setPaintProperty("edges-highlight", "line-color", L.highlight);
+  map.updateImage("flow-arrow", arrowImage(L.arrow));
 }
 
 export function setDrainageData(map: maplibregl.Map, d: DrainageLayers, edges: GeoJSON.FeatureCollection) {

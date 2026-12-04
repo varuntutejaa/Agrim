@@ -1,7 +1,7 @@
 // Compact key in the corner of the map. Changes with the view.
 import type { View } from "../types";
 import { LEVEL_BG } from "../risk";
-import { BASEMAP, LINES } from "../mapColors";
+import { BASEMAP, type Basemap, linesFor } from "../mapColors";
 import { type Lang, t } from "../i18n";
 
 const Sq = ({ c }: { c: string }) => <span className={`inline-block h-2.5 w-2.5 rounded-full ${c}`} />;
@@ -10,23 +10,25 @@ const Line = ({ c, dashed = false, w = 2 }: { c: string; dashed?: boolean; w?: n
 );
 // A drainage line as drawn on the map. On satellite the lines are bright, so the
 // swatch sits on a dark chip (as they sit on the imagery).
-const MapLine = ({ color, dashed = false, w = 2 }: { color: string; dashed?: boolean; w?: number }) => (
-  <span className={`inline-flex h-3.5 w-7 items-center justify-center rounded-sm ${BASEMAP === "satellite" ? "bg-[#33402f]" : ""}`}>
+export const MapLine = ({ color, dashed = false, w = 2, dark }: { color: string; dashed?: boolean; w?: number; dark: boolean }) => (
+  <span className={`inline-flex h-3.5 w-7 items-center justify-center rounded-sm ${dark ? "bg-[#33402f]" : ""}`}>
     <span className="inline-block w-5" style={{ borderTopWidth: w, borderTopStyle: dashed ? "dashed" : "solid", borderTopColor: color }} />
   </span>
 );
 
-export default function MapKey({ view, lang = "en", critical = false, sensors = false }: {
-  view: View; lang?: Lang; critical?: boolean; sensors?: boolean;
+export default function MapKey({ view, lang = "en", critical = false, sensors = false, basemap = BASEMAP }: {
+  view: View; lang?: Lang; critical?: boolean; sensors?: boolean; basemap?: Basemap;
 }) {
   const k = t(lang).key;
+  const LINES = linesFor(basemap);
+  const dark = basemap === "satellite";
   const rows: [React.ReactNode, string][] =
     view === "drainage"
       ? [
-          [<MapLine color={LINES.flow} />, "Flow between hotspots"],
-          [<MapLine color={LINES.flow} dashed w={1.5} />, "Onward flow"],
-          [<MapLine color={LINES.water} w={3} />, "Flow line (from ground height)"],
-          [<MapLine color={LINES.drain} w={1.5} />, "Mapped drain"],
+          [<MapLine dark={dark} color={LINES.flow} />, "Flow between hotspots"],
+          [<MapLine dark={dark} color={LINES.flow} dashed w={1.5} />, "Onward flow"],
+          [<MapLine dark={dark} color={LINES.water} w={3} />, "Flow line (from ground height)"],
+          [<MapLine dark={dark} color={LINES.drain} w={1.5} />, "Mapped drain"],
           ...(critical ? ([[<Sq c="bg-water" />, "Outfall (number = hotspots served)"]] as [React.ReactNode, string][]) : []),
           ...(sensors ? ([
             [<span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-water bg-paper-3" />, "Proposed rain gauge"],

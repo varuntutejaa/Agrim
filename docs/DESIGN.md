@@ -84,8 +84,12 @@ colours and the shared components. MapLibre can't read CSS variables, so
   Forecast and Drainage pages. It is the map alone, full width. Clicking a
   hotspot opens its details on the left (`PlacePanel.tsx`, with its drainage
   facts once drainage has loaded); Close, Escape or a click on empty map closes
-  it. One control on the map, **Show drainage**, adds the drainage layers, their
-  key, and the drainage lists on the left (Hotspot links, Critical points).
+  it. One control on the map, the **Layers** box (`LayerBox.tsx`): Show drainage
+  (layers, key, and the drainage lists on the left: Hotspot links, Critical
+  points), the X-factor heatmap (the city's top quarter only), OSM drains and
+  culverts, water bodies built over since 1984, underpasses, and Satellite /
+  Street map. Each row's swatch matches the map, so there is no separate key.
+  The place panel adds the hotspot's X-factor and its top three reasons.
   Old `#/drainage` links open the Map with drainage on. Built for desktop.
 - The Simulator keeps its side panel and key.
 - Language: the public Map page and the page frame switch between

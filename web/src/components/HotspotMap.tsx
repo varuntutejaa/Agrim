@@ -9,11 +9,19 @@ import type {
 } from "../types";
 import { nearestRain } from "../geo";
 import { LEVEL_COLOR } from "../risk";
-import { BASEMAP, MAP } from "../mapColors";
+import { BASEMAP, type Basemap, LAYER_COLORS, MAP, linesFor } from "../mapColors";
 import { type Lang, actionText, locale, reasons, t } from "../i18n";
 import {
-  DASH_STEPS, addDrainageLayers, highlightDrainage, setDrainageData, setDrainageMode, setEdges,
+  DASH_STEPS, addDrainageLayers, highlightDrainage, setDrainageData, setDrainageMode, setDrainagePalette, setEdges,
 } from "./drainageLayers";
+
+/** Extra layers the Map's layer box can switch on. */
+export type MapExtras = { xFactor: boolean; drains: boolean; lostWater: boolean; underpasses: boolean };
+export const NO_EXTRAS: MapExtras = { xFactor: false, drains: false, lostWater: false, underpasses: false };
+const LAYERS_URL = `${import.meta.env.BASE_URL}layers/`;
+const EXTRA_LAYERS: Record<keyof MapExtras, string[]> = {
+  xFactor: ["xfactor"], drains: ["osm-drains"], lostWater: ["lost-water-fill", "lost-water-line"], underpasses: ["underpasses"],
+};
 
 // Free vector basemap, no API key (https://openfreemap.org), recoloured on load.
 const BASEMAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
@@ -53,6 +61,8 @@ type Props = {
   sensors?: GeoJSON.FeatureCollection | null;     // proposed sensor sites (illustrative)
   showSensors?: boolean;
   noPopup?: boolean;                              // details show in a side panel instead; an empty-map click deselects
+  basemap?: Basemap;                              // satellite (default) or the pale street map
+  extras?: MapExtras;                             // X-factor heatmap, drains, lost water bodies, underpasses
 };
 
 const SENSOR_COLOR: ExpressionSpecification = ["match", ["get", "kind"],
@@ -66,17 +76,30 @@ const esc = (s: string) =>
 const SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const SATELLITE_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community";
 
-/** Satellite: imagery just above the background; the vector map keeps only its names, in white. */
-function satelliteBasemap(map: maplibregl.Map) {
-  const layers = map.getStyle().layers ?? [];
+/** Add the satellite imagery (hidden) just above the basemap's background. */
+function addSatellite(map: maplibregl.Map, base: maplibregl.LayerSpecification[]) {
   map.addSource("satellite", { type: "raster", tiles: [SATELLITE_TILES], tileSize: 256, maxzoom: 19, attribution: SATELLITE_CREDIT });
-  map.addLayer({ id: "satellite", type: "raster", source: "satellite" }, layers.find((l) => l.type !== "background")?.id);
-  for (const layer of layers) {
+  map.addLayer({ id: "satellite", type: "raster", source: "satellite", layout: { visibility: "none" } },
+    base.find((l) => l.type !== "background")?.id);
+}
+
+/**
+ * Switch the basemap. Satellite: imagery on, the vector map keeps only its names (white).
+ * Street ("light"): imagery off, the vector map back, recoloured pale. `base` = the
+ * basemap style's own layers as loaded (so our layers are never touched).
+ */
+function applyBasemap(map: maplibregl.Map, kind: Basemap, base: maplibregl.LayerSpecification[]) {
+  const sat = kind === "satellite";
+  map.setLayoutProperty("satellite", "visibility", sat ? "visible" : "none");
+  if (!sat) restyleBasemap(map, base);
+  for (const layer of base) {
     const id = layer.id;
     try {
-      if (layer.type === "fill" || layer.type === "line" || (layer.type === "symbol" && /shield/.test(id))) {
-        map.setLayoutProperty(id, "visibility", "none");
-      } else if (layer.type === "symbol" && map.getLayoutProperty(id, "text-field") !== undefined) {
+      if (layer.type === "fill" || layer.type === "line") {
+        map.setLayoutProperty(id, "visibility", sat ? "none" : (layer.layout?.visibility ?? "visible"));
+      } else if (layer.type === "symbol" && /shield/.test(id)) {
+        map.setLayoutProperty(id, "visibility", "none");   // road-number shields add clutter
+      } else if (sat && layer.type === "symbol" && map.getLayoutProperty(id, "text-field") !== undefined) {
         map.setPaintProperty(id, "text-color", "#ffffff");
         map.setPaintProperty(id, "text-halo-color", "rgba(0, 0, 0, 0.7)");
         map.setPaintProperty(id, "text-halo-width", 1.4);
@@ -88,8 +111,8 @@ function satelliteBasemap(map: maplibregl.Map) {
 }
 
 /** Recolour the positron basemap: light and quiet, so the risk dots carry the colour. */
-function restyleBasemap(map: maplibregl.Map) {
-  for (const layer of map.getStyle().layers ?? []) {
+function restyleBasemap(map: maplibregl.Map, base: maplibregl.LayerSpecification[]) {
+  for (const layer of base) {
     const id = layer.id;
     try {
       if (layer.type === "background") map.setPaintProperty(id, "background-color", MAP.base.background);
@@ -145,6 +168,7 @@ export default function HotspotMap(props: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const baseRef = useRef<maplibregl.LayerSpecification[]>([]);   // the basemap style's own layers
   const [loaded, setLoaded] = useState(false);
 
   // Closing a popup ourselves (to open another) must not count as the user closing it.
@@ -173,8 +197,11 @@ export default function HotspotMap(props: Props) {
     mapRef.current = map;
 
     map.on("load", () => {
-      if (BASEMAP === "satellite") satelliteBasemap(map);
-      else restyleBasemap(map);
+      // The basemap style's own layers, as loaded (the basemap switch only ever touches these).
+      const base = [...(map.getStyle().layers ?? [])];
+      baseRef.current = base;
+      restyleBasemap(map, base);
+      addSatellite(map, base);
       for (const id of ["rain", "hotspots", "storm", "critical", "sensors"]) map.addSource(id, { type: "geojson", data: EMPTY });
 
       map.addLayer({ id: "rain-grid", type: "circle", source: "rain", layout: { visibility: "none" },
@@ -227,6 +254,39 @@ export default function HotspotMap(props: Props) {
 
       addDrainageLayers(map, "hotspot-halo");
 
+      // Extra layers for the layer box, hidden until switched on. Static files in web/public/layers/.
+      const vis = (on: boolean) => ({ visibility: on ? ("visible" as const) : ("none" as const) });
+      const ex = latest.current.extras ?? NO_EXTRAS;
+      map.addSource("osm-drains", { type: "geojson", data: `${LAYERS_URL}drains.geojson` });
+      map.addSource("lost-water", { type: "geojson", data: `${LAYERS_URL}lost_water.geojson` });
+      map.addSource("underpasses", { type: "geojson", data: `${LAYERS_URL}underpasses.geojson` });
+      map.addLayer({ id: "lost-water-fill", type: "fill", source: "lost-water", layout: vis(ex.lostWater),
+        paint: { "fill-color": LAYER_COLORS.lostWater, "fill-opacity": 0.5 } }, "catchments-fill");
+      map.addLayer({ id: "lost-water-line", type: "line", source: "lost-water", layout: vis(ex.lostWater),
+        paint: { "line-color": LAYER_COLORS.lostWater, "line-width": 1.5 } }, "catchments-fill");
+      map.addLayer({ id: "osm-drains", type: "line", source: "osm-drains", layout: vis(ex.drains),
+        paint: { "line-color": LAYER_COLORS.osmDrain, "line-width": 1.6,
+          "line-dasharray": ["case", ["get", "culvert"], ["literal", [1, 1.2]], ["literal", [1, 0]]] } }, "hotspot-halo");
+      map.addLayer({ id: "underpasses", type: "circle", source: "underpasses", layout: vis(ex.underpasses),
+        paint: { "circle-radius": 5.5, "circle-color": LAYER_COLORS.underpass, "circle-stroke-color": MAP.ink,
+          "circle-stroke-width": 2.2 } }, "hotspot-halo");
+      // The X-factor heatmap is an image on the 100 m grid, under everything else we draw.
+      fetch(`${LAYERS_URL}x_factor.json`).then((r) => r.json()).then((j: { coordinates: [number, number][] }) => {
+        if (!mapRef.current || map.getSource("xfactor")) return;
+        map.addSource("xfactor", { type: "image", url: `${LAYERS_URL}x_factor.png`,
+          coordinates: j.coordinates as [[number, number], [number, number], [number, number], [number, number]] });
+        map.addLayer({ id: "xfactor", type: "raster", source: "xfactor", layout: vis((latest.current.extras ?? NO_EXTRAS).xFactor),
+          paint: { "raster-opacity": 0.85, "raster-resampling": "nearest", "raster-fade-duration": 0 } }, "lost-water-fill");
+      }).catch(() => { /* the heatmap is optional */ });
+      map.on("click", "underpasses", (e) => {
+        const name = String(e.features?.[0]?.properties?.name ?? "");
+        closePopup();
+        popupRef.current = new maplibregl.Popup({ maxWidth: "240px" }).setLngLat(e.lngLat)
+          .setHTML(`<div class="text-[14px] font-semibold">Underpass</div>${name ? `<div class="text-[13px]">${esc(name)}</div>` : ""}
+            <div class="mt-1 text-[12px] text-muted">From OpenStreetMap</div>`)
+          .addTo(map);
+      });
+
       // Proposed sensors (illustrative) and critical outfalls sit just under the hotspots.
       map.addLayer({ id: "sensors", type: "circle", source: "sensors", layout: { visibility: "none" },
         paint: {
@@ -263,7 +323,7 @@ export default function HotspotMap(props: Props) {
             <div class="mt-1 text-[13px] text-ink-2">${esc(String(p.why))}</div>`)
           .addTo(map);
       });
-      for (const id of ["critical-circle", "sensors"]) {
+      for (const id of ["critical-circle", "sensors", "underpasses"]) {
         map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", id, () => (map.getCanvas().style.cursor = latest.current.onMapClick ? "crosshair" : ""));
       }
@@ -276,7 +336,7 @@ export default function HotspotMap(props: Props) {
       map.on("mouseleave", "hotspots", () => (map.getCanvas().style.cursor = latest.current.onMapClick ? "crosshair" : ""));
 
       map.on("click", (e) => {
-        const hit = ["hotspots", "critical-circle", "sensors"].filter((l) => map.getLayer(l) && map.getLayoutProperty(l, "visibility") !== "none");
+        const hit = ["hotspots", "critical-circle", "sensors", "underpasses"].filter((l) => map.getLayer(l) && map.getLayoutProperty(l, "visibility") !== "none");
         if (map.queryRenderedFeatures(e.point, { layers: hit }).length) return;
         const { onMapClick, pinMode: pin } = latest.current;
         if (onMapClick) {
@@ -364,6 +424,31 @@ export default function HotspotMap(props: Props) {
       [">=", ["get", "n_hotspots"], 2], ["to-string", ["get", "n_hotspots"]], ""]);
     map.setPaintProperty("critical-label", "text-halo-color", ["case", isBlocked, LEVEL_COLOR.red, MAP.water]);
   }, [map, props.criticalVisible, props.showSensors, props.blockedIds]);
+
+  // Basemap: satellite or the pale street map; labels, ring and drainage lines follow it.
+  useEffect(() => {
+    if (!map) return;
+    const kind = props.basemap ?? BASEMAP;
+    applyBasemap(map, kind, baseRef.current);
+    setDrainagePalette(map, kind);
+    const L = linesFor(kind);
+    for (const id of ["labels-risk", "labels-other"]) {
+      map.setLayoutProperty(id, "text-font", [L.label.font]);
+      map.setPaintProperty(id, "text-color", L.label.text);
+      map.setPaintProperty(id, "text-halo-color", L.label.halo);
+    }
+    map.setPaintProperty("hotspot-selected", "circle-stroke-color", L.ring.colour);
+    map.setPaintProperty("hotspot-selected", "circle-stroke-width", L.ring.width);
+  }, [map, props.basemap]);
+
+  // Extra layers from the layer box.
+  useEffect(() => {
+    if (!map) return;
+    const ex = props.extras ?? NO_EXTRAS;
+    for (const k of Object.keys(EXTRA_LAYERS) as (keyof MapExtras)[]) {
+      for (const id of EXTRA_LAYERS[k]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", ex[k] ? "visible" : "none");
+    }
+  }, [map, props.extras]);
 
   // 3) Which layers show in which view.
   useEffect(() => {
