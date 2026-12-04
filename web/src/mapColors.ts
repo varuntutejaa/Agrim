@@ -59,5 +59,8 @@ export const LAYER_COLORS = {
   osmDrain: "#00e5ff",       // OpenStreetMap drains and culverts
   lostWater: "#d500f9",      // water bodies of 1984 built over by 2021
   underpass: "#ffffff",      // marker fill; ring in ink
+  squadRoute: "#ffd600",     // simulator: pump-squad routes (dark casing underneath)
+  squadCasing: "#1a1f29",
+  squadBase: "#0b3d91",      // navy, as the site's accent
   xFactor: ["#ffeda0", "#feb24c", "#f03b20", "#a50026"],   // same ramp as model/x_factor.py
 } as const;

@@ -63,6 +63,7 @@ type Props = {
   noPopup?: boolean;                              // details show in a side panel instead; an empty-map click deselects
   basemap?: Basemap;                              // satellite (default) or the pale street map
   extras?: MapExtras;                             // X-factor heatmap, drains, lost water bodies, underpasses
+  squads?: GeoJSON.FeatureCollection | null;      // simulator mode: squad routes, bases, numbered targets
 };
 
 const SENSOR_COLOR: ExpressionSpecification = ["match", ["get", "kind"],
@@ -278,6 +279,32 @@ export default function HotspotMap(props: Props) {
         map.addLayer({ id: "xfactor", type: "raster", source: "xfactor", layout: vis((latest.current.extras ?? NO_EXTRAS).xFactor),
           paint: { "raster-opacity": 0.85, "raster-resampling": "nearest", "raster-fade-duration": 0 } }, "lost-water-fill");
       }).catch(() => { /* the heatmap is optional */ });
+      // Simulator mode: pump-squad routes (under the hotspots), bases and numbered targets.
+      map.addSource("squads", { type: "geojson", data: EMPTY });
+      const isKind = (k: string): maplibregl.FilterSpecification => ["==", ["get", "kind"], k];
+      map.addLayer({ id: "squad-casing", type: "line", source: "squads", filter: isKind("route"),
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": LAYER_COLORS.squadCasing, "line-width": 7, "line-opacity": 0.85 } }, "hotspot-halo");
+      map.addLayer({ id: "squad-route", type: "line", source: "squads", filter: isKind("route"),
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": LAYER_COLORS.squadRoute, "line-width": 3.5 } }, "hotspot-halo");
+      map.addLayer({ id: "squad-base", type: "circle", source: "squads", filter: isKind("base"),
+        paint: { "circle-radius": ["case", ["get", "used"], 9, 6], "circle-color": LAYER_COLORS.squadBase,
+          "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5,
+          "circle-opacity": ["case", ["get", "used"], 1, 0.6] } });
+      map.addLayer({ id: "squad-base-label", type: "symbol", source: "squads", filter: isKind("base"), minzoom: 11,
+        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 11.5,
+          "text-offset": [0, -1.4], "text-anchor": "bottom" },
+        paint: { "text-color": "#ffffff", "text-halo-color": LAYER_COLORS.squadBase, "text-halo-width": 2 } });
+      // Squad number: a dark disc with a yellow ring (the route colour), up and right of the hotspot.
+      map.addLayer({ id: "squad-target-disc", type: "circle", source: "squads", filter: isKind("target"),
+        paint: { "circle-radius": 10, "circle-color": LAYER_COLORS.squadCasing, "circle-stroke-color": LAYER_COLORS.squadRoute,
+          "circle-stroke-width": 2.5, "circle-translate": [17, -17] } });
+      map.addLayer({ id: "squad-target", type: "symbol", source: "squads", filter: isKind("target"),
+        layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": 12.5,
+          "text-allow-overlap": true, "text-ignore-placement": true },
+        paint: { "text-color": "#ffffff", "text-translate": [17, -17] } });
+
       map.on("click", "underpasses", (e) => {
         const name = String(e.features?.[0]?.properties?.name ?? "");
         closePopup();
@@ -440,6 +467,11 @@ export default function HotspotMap(props: Props) {
     map.setPaintProperty("hotspot-selected", "circle-stroke-color", L.ring.colour);
     map.setPaintProperty("hotspot-selected", "circle-stroke-width", L.ring.width);
   }, [map, props.basemap]);
+
+  // Simulator mode: pump-squad routes.
+  useEffect(() => {
+    if (map) (map.getSource("squads") as GeoJSONSource).setData(props.squads ?? EMPTY);
+  }, [map, props.squads]);
 
   // Extra layers from the layer box.
   useEffect(() => {

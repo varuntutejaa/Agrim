@@ -81,8 +81,8 @@ Live rain from three weather models (ECMWF, GFS, ICON), turned into **High / Med
 <tr>
 <td valign="top">
 
-**Simulator**: for drills and the jury
-Design a storm (whole city, or a local storm placed by tapping the map) or replay any monsoon day since 2018. **Block a drain** and watch the hotspots that drain through it back up: blocking the Hero Honda Chowk outfall turns 6 hotspots Red at 40 mm. Flow paths turn red and move, showing **risk travelling downstream**. Always marked **EXERCISE / अभ्यास**.
+**Simulator** (a mode of the Map): for drills and the jury
+Design a storm (whole city, or a local storm placed by tapping the map) or replay any monsoon day since 2018. **Block a drain** and watch the hotspots that drain through it back up: blocking the Hero Honda Chowk outfall turns 6 hotspots Red at 40 mm. Flow paths turn red and move, showing **risk travelling downstream**. Then **pump squads are routed** along OpenStreetMap roads to the hotspots most likely to flood, each from the nearest base, with distance and time (bases are illustrative until MCG shares its depot list; one-way rules not applied; an assumed 20 km/h in monsoon traffic). Always marked **EXERCISE / अभ्यास**.
 
 </td>
 <td><img src="docs/screenshots/s4_local_storm.jpg" alt="Local storm in the simulator" /></td>
@@ -165,7 +165,7 @@ flowchart LR
 
   REST["FastAPI on Render<br/>28 endpoints"]
   DB[("Neon Postgres<br/>officer actions<br/>forecast snapshot")]
-  WEB["React app on Vercel<br/>Forecast · Simulator · Drainage<br/>MCG desk · Data"]
+  WEB["React app on Vercel<br/>Map: forecast · drainage · simulator<br/>MCG desk · Data"]
   MCG["MCG / GMDA data<br/>when released"]
 
   OM --> FC
@@ -623,7 +623,7 @@ Performance, measured on the live site with an emulated mid-range phone over 4G:
 1. Open `https://agrim-api.onrender.com/health` 2 minutes before.
 2. Open the app on the laptop and on a phone.
 3. MCG desk → officer name → **Exercise** → **Reset drill**.
-4. Simulator opens on **Once a monsoon** (40 mm), whole city; block the Hero Honda Chowk outfall to show 0 → 6 High.
+4. Map → Simulator opens on **Once a monsoon** (40 mm), whole city, 4 pump squads; block the Hero Honda Chowk outfall to show 0 → 6 High.
 5. Keep the backup video (recorded from [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)) or `docs/screenshots/` open as an offline fallback.
 
 The full 3-minute script is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
@@ -670,7 +670,7 @@ Agrim/
 ├── model/                rules, climatology, simulator, replay, backtest, orders, alerts, XGBoost + SHAP
 ├── pipeline/             data fetchers, drainage network, critical points, proposed sensors, geocoding, imports, label tools
 ├── web/                  React + Vite + TypeScript + MapLibre + Tailwind
-│   └── src/components/   Landing, Forecast, Simulator, Drainage + Critical points, MCG desk (ops/), About (about/)
+│   └── src/components/   Landing, Map (forecast, drainage + critical points, simulator + pump squads), MCG desk (ops/), About (about/)
 ├── data/
 │   ├── hotspots.csv      hotspots (MCG schema: id, name, zone, grade, lat, lon)
 │   ├── incidents.csv     sourced flood labels (empty until reviewed)

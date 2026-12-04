@@ -10,7 +10,7 @@ and Sources pages. Times are cumulative.
 - [ ] Open https://agrim-two.vercel.app in a clean browser window, 1440 px wide (or full-screen on a laptop). No banner should show; if "Connecting to the live server" shows, wait for it to go.
 - [ ] Check the top-right label. "Updated …" without "old" means the forecast is fresh. If it says "old", run **Actions → Forecast → Run workflow** on GitHub and wait 5 minutes.
 - [ ] MCG desk → **Exercise** → type an officer name → **Reset drill**. (Drills are logged separately and never touch live data.)
-- [ ] Simulator: it opens on **Once a monsoon** (40 mm), **Whole city**, nothing blocked.
+- [ ] Map → **Simulator** (Layers box): it opens on **Once a monsoon** (40 mm), **Whole city**, nothing blocked, 4 pump squads.
 - [ ] Screen recorder: full window, microphone on. Phone in reach if you want the Hindi shot.
 
 ## 0:00–0:20 · The problem (Home)
@@ -39,7 +39,7 @@ and Sources pages. Times are cumulative.
 
 ## 0:45–1:45 · The simulator (Exercise band on screen)
 
-**Click: Simulator.** It opens on **Once a monsoon**, 40 mm.
+**Click: Map → Simulator** (top of the Layers box). It opens on **Once a monsoon**, 40 mm.
 
 1. Point at the counts: **0 High, 12 Medium, 7 Low**.
    > "A normal heavy day: plenty of Medium, nothing High."
@@ -48,8 +48,12 @@ and Sources pages. Times are cumulative.
    > passes through it, Hero Honda Chowk plus Rajiv Chowk, Sushant Lok,
    > Sector 39, Islampur and Civil Lines, go to High. That's why the order of
    > desilting matters."
-3. Leave the outfall blocked (the desk drill uses this storm).
-4. **Click: Map → tick "Show drainage" → Critical points.**
+3. Point at **Pump squads** (top of the left panel) and the yellow routes on the map.
+   > "After the forecast, Agrim sends a squad to each of the spots most likely
+   > to flood, from the nearest base by road. The bases are stand-ins: MCG
+   > doesn't publish its pump depots yet, and that's one of our data asks."
+4. Leave the outfall blocked (the desk drill uses this storm).
+5. **Click: Live forecast, then tick "Show drainage" → Critical points.**
    > "Hero Honda Chowk outfall serves 6 of our 19 mapped hotspots. Four
    > outfalls serve 63% of them, eight serve 84%. Fix those first."
 
@@ -86,7 +90,7 @@ and Sources pages. Times are cumulative.
 
 ## After recording
 
-MCG desk → **Exercise** → **Reset drill**, and untick the blocked outfall in the Simulator.
+MCG desk → **Exercise** → **Reset drill**, and untick the blocked outfall in Map → Simulator.
 
 ## If something breaks live
 

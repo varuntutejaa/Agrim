@@ -15,6 +15,8 @@ import AboutSection from "./components/about/AboutSection";
 import DrainagePanel, { type DrainageMode } from "./components/DrainagePanel";
 import PlacePanel, { type XFactorEntry } from "./components/PlacePanel";
 import LayerBox from "./components/LayerBox";
+import SquadPanel from "./components/SquadPanel";
+import { type SquadData, assignSquads, squadGeoJSON } from "./squads";
 import { type MapExtras, NO_EXTRAS } from "./components/HotspotMap";
 import { BASEMAP, type Basemap } from "./mapColors";
 import GovFooter from "./components/GovFooter";
@@ -83,15 +85,33 @@ export default function App() {
       .then((j) => j && setXFactors(j.hotspots))
       .catch(() => { /* optional: the panel simply leaves the section out */ });
   }, [isMap, xFactors]);
+  // Simulator mode on the Map: a designed storm or a replayed day, and pump squads
+  // routed to the hotspots most likely to flood. (Replaces the old Simulator page.)
+  const [mapSim, setMapSim] = useState(() => /^#\/simulator/.test(window.location.hash));
+  const simOn = isMap && mapSim;
   const drainageOn = isMap && showDrainage;
-  const mapView: View = drainageOn ? "drainage" : view;   // what the map and its key draw
+  // What the map and its key draw.
+  const mapView: View = simOn ? "simulator" : drainageOn ? "drainage" : view;
   useEffect(() => {
-    // Old #/drainage links: drainage on, address tidied to #/map.
+    // Old #/drainage and #/simulator links: open the Map in that mode, address tidied to #/map.
     if (/^#\/drainage/.test(window.location.hash)) {
       setShowDrainage(true);
       window.history.replaceState(null, "", "#/map");
     }
+    if (/^#\/simulator/.test(window.location.hash)) {
+      setMapSim(true);
+      window.history.replaceState(null, "", "#/map");
+    }
   }, [route]);
+  const [squadCount, setSquadCount] = useState(4);
+  const [squadData, setSquadData] = useState<SquadData | null>(null);
+  useEffect(() => {
+    if (!simOn || squadData) return;
+    fetch(`${import.meta.env.BASE_URL}layers/squad_routes.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setSquadData(j))
+      .catch(() => { /* the squad section says it is loading; the simulation still works */ });
+  }, [simOn, squadData]);
 
   // Live data
   const [hotspots, setHotspots] = useState<HotspotCollection | null>(null);
@@ -137,13 +157,13 @@ export default function App() {
   const [showSensors, setShowSensors] = useState(false);
   const drainageRequested = useRef(false);
   useEffect(() => {
-    if ((!drainageOn && view !== "simulator") || drainageRequested.current) return;
+    if ((!drainageOn && !simOn) || drainageRequested.current) return;
     drainageRequested.current = true;
     setDrainageLoading(true);
     liveOrStored(fetchDrainage, "drainage", (d) => { setDrainage(d); setDrainageLoading(false); })
       .catch(() => {}).finally(() => setDrainageLoading(false));
     liveOrStored(fetchCritical, "critical", setCritical).catch(() => {});
-  }, [view, drainageOn]);
+  }, [simOn, drainageOn]);
   useEffect(() => {
     if (showSensors && !sensors) liveOrStored(fetchProposedSensors, "sensors", setSensors).catch(() => {});
   }, [showSensors, sensors]);
@@ -162,7 +182,7 @@ export default function App() {
   const [simNonce, setSimNonce] = useState(0); // bump to re-run after an exercise override
   const simListsRequested = useRef(false);
   const [opsSource, setOpsSource] = useState<OpsSource>("live");
-  const simActive = view === "simulator" || (view === "ops" && opsSource === "exercise");
+  const simActive = simOn || (view === "ops" && opsSource === "exercise");
   const simRequest: SimRequest = useMemo(
     () => ({ ...(simMode === "replay" && replayDate ? { mode: "replay" as const, date: replayDate } : { mode: "storm" as const, ...storm }), blocked }),
     [simMode, replayDate, storm, blocked],
@@ -170,11 +190,11 @@ export default function App() {
   const toggleBlock = useCallback((id: string) => setBlocked((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id])), []);
 
   useEffect(() => {
-    if (view !== "simulator" || simListsRequested.current) return;
+    if (!simOn || simListsRequested.current) return;
     simListsRequested.current = true;
     liveOrStored(fetchReplayEvents, "simulate_events", (r) => setEvents(r.events)).catch(() => {});
     liveOrStored(fetchReplayDates, "simulate_dates", (r) => setDates(r.dates)).catch(() => {});
-  }, [view]);
+  }, [simOn]);
 
   // Re-run the simulation whenever its inputs change (debounced; older requests cancelled).
   useEffect(() => {
@@ -225,9 +245,16 @@ export default function App() {
   };
   const onStorm = useCallback((patch: Partial<StormParams>) => setStorm((s) => ({ ...s, ...patch })), []);
 
-  // What the map and list show: the simulation in the simulator, the live forecast elsewhere.
-  const shown = view === "simulator" ? simResult : risk;
-  const windowKey: RiskWindowKey = view === "simulator" ? "next_24h" : riskWindow;
+  // What the map and list show: the simulation in simulator mode, the live forecast elsewhere.
+  const shown = simOn ? simResult : risk;
+  const windowKey: RiskWindowKey = simOn ? "next_24h" : riskWindow;
+  // Pump squads for the simulated storm: the riskiest hotspots, each from the nearest base by road.
+  const squadAssignments = useMemo(
+    () => (simOn && simResult && squadData ? assignSquads(simResult.hotspots, squadData, squadCount) : []),
+    [simOn, simResult, squadData, squadCount],
+  );
+  const squadLayer = useMemo(() => (simOn ? squadGeoJSON(squadAssignments, squadData) : null),
+    [simOn, squadAssignments, squadData]);
 
   const levels = useMemo(() => {
     const m = new Map<string, string>();
@@ -254,7 +281,7 @@ export default function App() {
     };
   }, [drainage, levels]);
 
-  const localStorm = view === "simulator" && simMode === "storm" && storm.centre !== null;
+  const localStorm = simOn && simMode === "storm" && storm.centre !== null;
   const mapStorm: Storm | null = localStorm ? { centre: storm.centre!, radius_km: storm.radius_km } : null;
   const onMapClick = useMemo(
     () => (localStorm ? (lonLat: [number, number]) => setStorm((s) => ({ ...s, centre: lonLat })) : undefined),
@@ -272,10 +299,14 @@ export default function App() {
       setDrainageMode("critical");
       setSelectedId(null);
     }
+    if (v === "simulator") {       // the simulator is a mode of the Map now
+      setMapSim(true);
+      setSelectedId(null);
+    }
     go(v, tab);
   };
   const masthead = <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored} />;
-  const storedNote = view === "simulator"
+  const storedNote = simOn
     ? (simStored ? "Showing a stored run of the opening storm." : null)
     : (riskStored && ageHours !== null && (view === "home" || view === "forecast") ? t(lang).storedNote(t(lang).ago(ageHours)) : null);
   const banner = <ServerBanner state={server} lang={lang} note={storedNote} />;
@@ -308,7 +339,7 @@ export default function App() {
               simResult={simResult}
               simRequest={simRequest}
               onChanged={() => (opsSource === "exercise" ? setSimNonce((n) => n + 1) : refreshRisk())}
-              onOpenSimulator={() => go("simulator")}
+              onOpenSimulator={() => goTo("simulator")}
             />
           )}
           </main>
@@ -349,17 +380,18 @@ export default function App() {
             pinMode={pinMode}
             lang={lang}
             critical={critical}
-            criticalVisible={(drainageOn && drainageMode === "critical") || view === "simulator"}
-            blockedIds={view === "simulator" ? blocked : NO_BLOCKS}
-            onNodeClick={view === "simulator" ? toggleBlock : undefined}
+            criticalVisible={(drainageOn && drainageMode === "critical") || simOn}
+            blockedIds={simOn ? blocked : NO_BLOCKS}
+            onNodeClick={simOn ? toggleBlock : undefined}
             sensors={sensors}
             showSensors={drainageOn && showSensors}
             noPopup={isMap}
             basemap={basemap}
             extras={isMap ? extras : NO_EXTRAS}
+            squads={squadLayer}
           />
           </Suspense>
-          {view === "simulator" && (
+          {simOn && (
             <>
               <div className="pointer-events-none absolute left-0 right-0 top-0">
                 <ExerciseBand compact label={simResult?.meta.exercise_label ?? "EXERCISE / अभ्यास"} note="Simulated rain" />
@@ -374,20 +406,21 @@ export default function App() {
           )}
           {isMap && (
             // The one control on the Map: which layers, and satellite or street map.
-            <LayerBox className={`absolute left-4 ${drainageOn && showSensors ? "top-14" : "top-4"}`} lang={lang}
+            <LayerBox className={`absolute left-4 ${simOn || (drainageOn && showSensors) ? "top-14" : "top-4"}`} lang={lang}
               drainage={showDrainage} onDrainage={setShowDrainage} extras={extras} onExtras={setExtras}
-              basemap={basemap} onBasemap={setBasemap} />
+              basemap={basemap} onBasemap={setBasemap}
+              sim={mapSim} onSim={(v) => { setMapSim(v); setSelectedId(null); }} />
           )}
-          {(!isMap || drainageOn) && <MapKey view={mapView} lang={lang} critical={drainageMode === "critical"} sensors={showSensors} basemap={basemap} />}
+          {(!isMap || drainageOn || simOn) && <MapKey view={mapView} lang={lang} critical={drainageMode === "critical"} sensors={showSensors} basemap={basemap} />}
         </div>
 
         {isMap && selectedId && (
-          <PlacePanel risk={risk} id={selectedId} windowKey={riskWindow} onWindow={setRiskWindow} onClose={closePlace} lang={lang}
-            drainage={drainage} xFactor={xFactors?.[selectedId] ?? null} />
+          <PlacePanel risk={shown} id={selectedId} windowKey={windowKey} onWindow={setRiskWindow} onClose={closePlace} lang={lang}
+            drainage={drainage} xFactor={xFactors?.[selectedId] ?? null} simulation={simOn} />
         )}
 
         {/* Map with drainage on and no place open: the drainage lists (hotspot links, critical points). */}
-        {isMap && !selectedId && drainageOn && (
+        {isMap && !selectedId && drainageOn && !simOn && (
           <aside aria-label={t(lang).tabs.drainage} className="text-scale order-1 w-[30rem] flex-none overflow-y-auto overflow-x-clip border-r border-rule bg-paper">
             <DrainagePanel
               drainage={drainage}
@@ -404,8 +437,13 @@ export default function App() {
           </aside>
         )}
 
-        {view === "simulator" && <aside className="text-scale min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-rule bg-paper md:order-1 md:w-[30rem] md:flex-none md:border-r md:border-t-0">
-          {view === "simulator" && (
+        {/* Simulator mode and no place open: where to send the pump squads, then the storm controls. */}
+        {isMap && !selectedId && simOn && <aside aria-label="Simulator" className="text-scale order-1 w-[30rem] flex-none overflow-y-auto overflow-x-clip border-r border-rule bg-paper">
+          <div className="border-b border-rule px-4 pb-5 pt-4 md:px-6">
+            <SquadPanel assignments={squadAssignments} data={squadData} squads={squadCount} onSquads={setSquadCount}
+              onSelect={setSelectedId} hasResult={!!simResult} />
+          </div>
+          {simOn && (
             <SimulatorPanel
               mode={simMode}
               onMode={onSimMode}

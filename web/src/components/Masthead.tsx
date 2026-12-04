@@ -9,8 +9,8 @@ import { type Lang, t } from "../i18n";
 import IndiaFlag from "./IndiaFlag";
 import { useActiveInView } from "./ui";
 
-// "forecast" is the Map page; drainage is a switch on it, not a page of its own.
-const VIEW_KEYS: View[] = ["home", "forecast", "simulator", "ops", "about"];
+// "forecast" is the Map page; drainage and the simulator are modes of it, not pages of their own.
+const VIEW_KEYS: View[] = ["home", "forecast", "ops", "about"];
 
 type Props = {
   view: View;

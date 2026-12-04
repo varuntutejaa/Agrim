@@ -1,13 +1,14 @@
 // Forecast (map only): the left panel for the place clicked on the map.
 // Opens on a click, closes with the button, Escape, or a click on empty map.
 import { useEffect } from "react";
-import type { DrainageLayers, NetworkNodeProps, RiskResult, RiskWindowKey } from "../types";
+import type { DrainageLayers, NetworkNodeProps, RiskResult, RiskWindowKey, SimResult } from "../types";
+import { ExerciseBand } from "./ui";
 import { Details } from "./RiskLedger";
 import { TextTabs } from "./ui";
 import { type Lang, locale, t } from "../i18n";
 
 type Props = {
-  risk: RiskResult | null;
+  risk: RiskResult | SimResult | null;   // the live forecast, or the simulation in simulator mode
   id: string;
   windowKey: RiskWindowKey;
   onWindow: (w: RiskWindowKey) => void;
@@ -15,11 +16,12 @@ type Props = {
   lang: Lang;
   drainage: DrainageLayers | null;   // loaded once drainage has been shown; adds the drainage facts
   xFactor?: XFactorEntry | null;     // ground-based proneness (model/x_factor.py), if computed
+  simulation?: boolean;              // simulator mode: one 24 h window, marked as an exercise
 };
 
 export type XFactorEntry = { x: number; pct: number | null; top3: string[] };
 
-export default function PlacePanel({ risk, id, windowKey, onWindow, onClose, lang, drainage, xFactor }: Props) {
+export default function PlacePanel({ risk, id, windowKey, onWindow, onClose, lang, drainage, xFactor, simulation = false }: Props) {
   const s = t(lang);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -29,7 +31,7 @@ export default function PlacePanel({ risk, id, windowKey, onWindow, onClose, lan
 
   const h = risk?.hotspots.find((x) => x.id === id);
   if (!h) return null;
-  const win = risk?.meta.windows[windowKey];
+  const win = risk && "windows" in risk.meta ? risk.meta.windows[windowKey] : undefined;
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale(lang), { weekday: "short", hour: "numeric", hour12: true });
   const nameOf = (hid: string) => risk?.hotspots.find((x) => x.id === hid)?.name ?? hid;
   const node = drainage?.network.nodes.features.find((f) => f.properties.id === id)?.properties as NetworkNodeProps | undefined;
@@ -50,15 +52,19 @@ export default function PlacePanel({ risk, id, windowKey, onWindow, onClose, lan
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
         {h.scored ? (
           <>
-            <div className="space-y-2">
-              <TextTabs
-                label="Forecast window"
-                options={[{ key: "next_24h" as const, label: s.next24 }, { key: "day_2" as const, label: s.day2 }]}
-                value={windowKey}
-                onChange={onWindow}
-              />
-              {win && <p className="text-[13px] text-muted">{fmt(win.start)} {lang === "hi" ? "से" : "to"} {fmt(win.end)}</p>}
-            </div>
+            {simulation ? (
+              <ExerciseBand compact label="EXERCISE / अभ्यास" note="Simulated storm, not a forecast" />
+            ) : (
+              <div className="space-y-2">
+                <TextTabs
+                  label="Forecast window"
+                  options={[{ key: "next_24h" as const, label: s.next24 }, { key: "day_2" as const, label: s.day2 }]}
+                  value={windowKey}
+                  onChange={onWindow}
+                />
+                {win && <p className="text-[13px] text-muted">{fmt(win.start)} {lang === "hi" ? "से" : "to"} {fmt(win.end)}</p>}
+              </div>
+            )}
 
             <div className="space-y-2">
               <span className={`status status--${h.windows[windowKey].level}`}>{s.levelLong[h.windows[windowKey].level]}</span>

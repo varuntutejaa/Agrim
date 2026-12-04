@@ -19,7 +19,7 @@ beside the Agrim name, drawn to the correct proportions and saffron side up.
    the pilot notice, A− A A+ text size, and English / हिन्दी.
 3. **Header:** the flag, "Agrim" in navy, the subtitle, and when the forecast
    was last updated (saffron when it is old or a stored copy).
-4. **Navigation band:** Home, Forecast, Simulator, Drainage, MCG desk, About,
+4. **Navigation band:** Home, Map, MCG desk, About,
    white on navy; the current page has a saffron underline. On phones the
    band scrolls sideways and keeps the current page in view.
 5. **Footer** (Home, MCG desk, About): what Agrim is, useful links, the
@@ -91,7 +91,12 @@ colours and the shared components. MapLibre can't read CSS variables, so
   Street map. Each row's swatch matches the map, so there is no separate key.
   The place panel adds the hotspot's X-factor and its top three reasons.
   Old `#/drainage` links open the Map with drainage on. Built for desktop.
-- The Simulator keeps its side panel and key.
+- **Simulator** is a mode of the Map (Live forecast / Simulator at the top of the
+  Layers box; old `#/simulator` links open it). The left panel shows **Pump
+  squads** first (2/4/6/8; each sent to one of the riskiest hotspots from the
+  nearest base by road, `SquadPanel.tsx`, `squads.ts`), then the storm controls.
+  Routes are yellow with a dark casing; bases navy; squad numbers are dark discs
+  with a yellow ring. Always under the Exercise band.
 - Language: the public Map page and the page frame switch between
   English and Hindi (`web/src/i18n.ts`); officer tools stay in English. Have a
   native speaker review the Hindi (docs/HINDI_REVIEW.md).

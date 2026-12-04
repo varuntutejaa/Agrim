@@ -32,6 +32,7 @@ const STR = {
     showDrainage: "Show drainage",
     layer: {
       title: "Layers", basemap: "Base map", satellite: "Satellite", street: "Street map",
+      mode: "Map mode", live: "Live forecast", simulator: "Simulator",
       xFactor: "X-factor (ground proneness)", xFactorNote: "Model output from terrain, drains and land use, 100 m cells. Only the city's top quarter is drawn: pale = top 25%, deep red = top 1%.",
       drains: "Drains and culverts (OSM)", lostWater: "Water bodies built over since 1984", underpasses: "Underpasses (OSM)",
     },
@@ -118,6 +119,7 @@ const STR = {
     showDrainage: "जल निकासी दिखाएँ",
     layer: {
       title: "परतें", basemap: "आधार नक्शा", satellite: "उपग्रह", street: "सड़क नक्शा",
+      mode: "नक्शे का मोड", live: "लाइव पूर्वानुमान", simulator: "सिम्युलेटर",
       xFactor: "X-फ़ैक्टर (ज़मीन का जोखिम)", xFactorNote: "ज़मीन, नालों और उपयोग से बना मॉडल, 100 मी. के खाने। सिर्फ़ शहर का सबसे ऊपर का चौथाई हिस्सा दिखाया है: हल्का = ऊपर के 25%, गहरा लाल = ऊपर के 1%।",
       drains: "नाले और पुलिया (OSM)", lostWater: "1984 के बाद पाटे गए जलाशय", underpasses: "अंडरपास (OSM)",
     },

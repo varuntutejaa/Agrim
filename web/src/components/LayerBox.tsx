@@ -13,6 +13,8 @@ type Props = {
   onExtras: (e: MapExtras) => void;
   basemap: Basemap;
   onBasemap: (b: Basemap) => void;
+  sim: boolean;                       // simulator mode: a designed storm, and pump squads routed to the riskiest spots
+  onSim: (v: boolean) => void;
   className?: string;
 };
 
@@ -37,6 +39,14 @@ export default function LayerBox(p: Props) {
   ];
   return (
     <div className={`plate w-[17.5rem] px-3.5 py-3 text-[14px] text-ink ${p.className ?? ""}`}>
+      <div className="mb-3 flex gap-1 border-b border-rule pb-3" role="group" aria-label={s.layer.mode}>
+        {[false, true].map((v) => (
+          <button key={String(v)} type="button" aria-pressed={p.sim === v} onClick={() => p.onSim(v)}
+            className={`btn btn--sm flex-1 ${p.sim === v ? "btn--primary" : ""}`}>
+            {v ? s.layer.simulator : s.layer.live}
+          </button>
+        ))}
+      </div>
       <div className="label mb-1.5">{s.layer.title}</div>
       <ul className="m-0 list-none space-y-1.5 p-0">
         {rows.map((r) => (
