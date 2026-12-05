@@ -6,8 +6,10 @@ import { searchPlaces } from "../live/places";
 import { type Place, setPlace } from "../live/store";
 
 const T = {
-  en: { label: "Search a place in Gurugram", ph: "Search a place, road or sector…", none: "No place found in Gurugram", fail: "Search isn't answering. Try again." },
-  hi: { label: "गुरुग्राम में जगह खोजें", ph: "जगह, सड़क या सेक्टर खोजें…", none: "गुरुग्राम में कोई जगह नहीं मिली", fail: "खोज जवाब नहीं दे रही। फिर कोशिश करें।" },
+  en: { label: "Search a place in Gurugram", ph: "Search a place, road, village or sector…",
+    none: "Not on OpenStreetMap. Try the nearby road, village or sector, or click the spot on the map.", fail: "Search isn't answering. Try again." },
+  hi: { label: "गुरुग्राम में जगह खोजें", ph: "जगह, सड़क, गाँव या सेक्टर खोजें…",
+    none: "OpenStreetMap में नहीं मिली। पास की सड़क, गाँव या सेक्टर खोजें, या नक्शे पर उस जगह क्लिक करें।", fail: "खोज जवाब नहीं दे रही। फिर कोशिश करें।" },
 };
 
 export default function PlaceSearch({ lang, onPicked }: { lang: Lang; onPicked: () => void }) {

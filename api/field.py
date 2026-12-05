@@ -50,7 +50,7 @@ NEAR_M = 300
 PHOTO_MAX_PX = 1600
 PHOTO_MAX_BYTES = 8 * 1024 * 1024
 PHOTO_OLD_H = 2
-REGION = (28.2, 76.7, 28.75, 77.45)        # south, west, north, east: Gurugram and surroundings
+REGION = (28.15, 76.6, 28.75, 77.45)       # south, west, north, east: all of Gurugram district and surroundings
 LEVEL_WORD = {"red": "Red", "amber": "Amber", "green": "Green"}
 DEPTH_WORD = {"ankle": "ankle-deep", "knee": "knee-deep", "waist": "waist-deep", "vehicles_stuck": "vehicles stuck"}
 

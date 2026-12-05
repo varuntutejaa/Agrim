@@ -108,3 +108,8 @@ def test_staff_see_contacts_and_can_hide_posts():
     community.moderate(out["post"]["id"], "hide", user=auth.require("field:review")(officer))
     assert community.list_posts()["posts"] == []
     assert community.staff_posts(user=viewer)["posts"][0]["status"] == "hidden"
+
+
+def test_reports_accepted_anywhere_in_gurugram_district():
+    out = post(lat=28.3014, lon=76.7500, place_name="Pataudi", client_id="test-pataudi-0001")   # far west of the district
+    assert out["created"]

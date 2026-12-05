@@ -62,6 +62,10 @@ HISTORY_MODELS = ["ecmwf_ifs", "era5"]
 # Najafgarh drain, so the DEM must extend well past the city box.
 DEM_BBOX = (28.28, 76.85, 28.62, 77.30)   # (south, west, north, east)
 
+# All of Gurugram district (OpenStreetMap relation 3577685: 28.2006-28.5409 N, 76.6510-77.2419 E)
+# plus about 3 km: where place search, trip checks and residents' reports are accepted.
+GURUGRAM_BBOX = (28.17, 76.62, 28.57, 77.27)   # (south, west, north, east)
+
 # Work in metres: UTM zone 43N covers 72-78 E. 30 m matches the DEM.
 UTM_CRS = "EPSG:32643"
 DEM_RES_M = 30

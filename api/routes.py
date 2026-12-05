@@ -2,7 +2,7 @@
 
 GET /routes/check?from=<place>&to=<place>   (or from_lat/from_lon/to_lat/to_lon)
 
-  places   found with Photon (OpenStreetMap search), inside the Gurugram study area
+  places   found with Photon (OpenStreetMap search), anywhere in Gurugram district
   routes   OSRM on OpenStreetMap roads, up to 3 alternatives; times are typical road
            speeds, NOT live traffic, and include no waterlogging delay
   risks    within BUFFER_M of each route: Agrim's Red/Amber places (latest forecast),
@@ -24,7 +24,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pyproj import Transformer
 from shapely.geometry import LineString, Point
 
-from pipeline.config import DEM_BBOX, ROOT, USER_AGENT
+from pipeline.config import GURUGRAM_BBOX, ROOT, USER_AGENT
 
 PHOTON = "https://photon.komoot.io/api/"
 OSRM = "https://router.project-osrm.org/route/v1/driving/"
@@ -53,8 +53,8 @@ def _get(url, params=None, timeout=20):
 
 
 def geocode(q: str) -> dict | None:
-    """The best Photon match inside the study area: {name, label, lat, lon}."""
-    s, w, n, e = DEM_BBOX
+    """The best Photon match inside Gurugram district: {name, label, lat, lon}."""
+    s, w, n, e = GURUGRAM_BBOX
     data = _get(PHOTON, {"q": q, "limit": 8, "lang": "en", "bbox": f"{w},{s},{e},{n}", "lat": 28.4595, "lon": 77.0266})
     want = q.split(",")[0].strip().lower()
     best, best_score = None, None

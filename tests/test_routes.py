@@ -55,3 +55,11 @@ def test_routes_go_on_the_data_sheet_with_times_and_flags():
     assert "Route 1: via NH48, 5.0 km, about 9 min." in sheet and "Low underpass" in sheet
     assert "Route 2 RECOMMENDED" in sheet and "no flagged place" in sheet
     assert sathi.routes_sheet({"error": "couldn't find \"X\""}) == ['ROUTES: couldn\'t find "X"']
+
+
+def test_search_covers_all_of_gurugram_district(monkeypatch):
+    # Pataudi (76.75 E) and Farrukhnagar (76.83 E) were outside the old box; Mumbai never counts.
+    monkeypatch.setattr(routes, "_get", lambda url, params=None, timeout=20: {"features": [
+        feature("Pataudi", 76.7500, 28.3014), feature("Pataudi", 72.8, 19.0)]})
+    got = routes.geocode("Pataudi")
+    assert (got["lat"], got["lon"]) == (28.3014, 76.75)

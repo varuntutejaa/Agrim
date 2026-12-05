@@ -5,6 +5,7 @@
 //   your live location (only in your browser, only if you allow it)
 //   a searched or clicked place, with live weather in the right-hand panel
 //   routes between two places with their times and the risks on each (from the form or Agrim Sathi)
+//   the outline of Gurugram district (OpenStreetMap); click any spot for its live details
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchHotspots, fetchRisk, liveOrStored } from "../api";
@@ -20,10 +21,13 @@ const SAT_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS U
 const COLOR = { red: "#e53935", amber: "#f59e0b", green: "#2e9e4f", none: "#9aa3af", mcg: "#22d3ee", post: "#d946ef", me: "#2563eb",
   best: "#22c55e", risky: "#ef4444" };
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+// Gurugram district (OpenStreetMap relation 3577685): the map opens on all of it.
+const DISTRICT: [[number, number], [number, number]] = [[76.651, 28.2006], [77.2419, 28.5409]];
+const INTERACTIVE = ["mcg", "agrim", "posts", "me"];
 
 const T = {
   en: {
-    title: "Live map", sub: "Real data only: Agrim's forecast, MCG's waterlogging points, residents' reports.",
+    title: "Live map", sub: "Real data only: Agrim's forecast, MCG's waterlogging points, residents' reports. All of Gurugram district (dashed line); click any spot for its weather.",
     made: "Agrim forecast made", old: "old", agrim: "Agrim forecast hotspots", mcg: "MCG waterlogging points",
     posts: "Residents' reports, last 48 h", approx: "white ring = approximate place", me: "Show my live location",
     meOn: "Your live location is on", meDenied: "Location permission was refused in this browser.",
@@ -33,7 +37,7 @@ const T = {
     detour: "detour", high: "High", medium: "Medium", low: "Low",
   },
   hi: {
-    title: "लाइव नक्शा", sub: "सिर्फ़ असली डेटा: अग्रिम पूर्वानुमान, MCG की जलभराव जगहें, लोगों की रिपोर्ट।",
+    title: "लाइव नक्शा", sub: "सिर्फ़ असली डेटा: अग्रिम पूर्वानुमान, MCG की जलभराव जगहें, लोगों की रिपोर्ट। पूरा गुरुग्राम ज़िला (डैश लाइन); किसी भी जगह क्लिक करें।",
     made: "अग्रिम पूर्वानुमान बना", old: "पुराना", agrim: "अग्रिम पूर्वानुमान हॉटस्पॉट", mcg: "MCG जलभराव जगहें",
     posts: "लोगों की रिपोर्ट, पिछले 48 घंटे", approx: "सफ़ेद घेरा = अनुमानित जगह", me: "मेरी लाइव लोकेशन दिखाएँ",
     meOn: "आपकी लाइव लोकेशन चालू है", meDenied: "इस ब्राउज़र में लोकेशन की अनुमति नहीं मिली।",
@@ -94,7 +98,8 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
   useEffect(() => {
     if (!box.current) return;
     const m = new maplibregl.Map({
-      container: box.current, attributionControl: false, center: [77.045, 28.45], zoom: 11.2,
+      container: box.current, attributionControl: false, bounds: DISTRICT,
+      fitBoundsOptions: { padding: { top: 30, bottom: 30, left: 380, right: 40 } },
       style: { version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
         sources: { sat: { type: "raster", tiles: [SAT], tileSize: 256, maxzoom: 19, attribution: SAT_CREDIT } },
         layers: [{ id: "sat", type: "raster", source: "sat" }] },
@@ -103,6 +108,9 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     m.on("load", () => {
       for (const id of ["routes", "flags", "mcg", "agrim", "posts", "me", "place"]) m.addSource(id, { type: "geojson", data: EMPTY });
+      m.addSource("district", { type: "geojson", data: `${import.meta.env.BASE_URL}layers/gurugram_district.geojson` });
+      m.addLayer({ id: "district-line", type: "line", source: "district",
+        paint: { "line-color": "#fde68a", "line-width": 2.2, "line-opacity": 0.9, "line-dasharray": [3, 2] } });
       m.addLayer({ id: "routes-casing", type: "line", source: "routes", layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": "#0b1f3a", "line-width": ["case", ["==", ["get", "best"], 1], 10, 7], "line-opacity": 0.55 } });
       m.addLayer({ id: "routes-alt", type: "line", source: "routes", filter: ["==", ["get", "best"], 0],
@@ -140,6 +148,14 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
       pick("agrim", (p, c) => ({ name: String(p.name), label: String(p.name), lon: c[0], lat: c[1], kind: "agrim", ref: String(p.id) }));
       pick("posts", (p, c) => ({ name: String(p.place || "Resident report"), label: String(p.place || ""), lon: c[0], lat: c[1], kind: "community", ref: String(p.id) }));
       pick("me", (_p, c) => ({ name: lang === "hi" ? "आपकी लोकेशन" : "Your location", label: "", lon: c[0], lat: c[1], kind: "gps" }));
+      // Any other spot: its live details, named after the nearest place OpenStreetMap knows.
+      m.on("click", (e) => {
+        if (m.queryRenderedFeatures(e.point, { layers: INTERACTIVE }).length) return;
+        const { lat, lng } = e.lngLat;
+        const spot = lang === "hi" ? "चुनी गई जगह" : "Selected spot";
+        setPlace({ name: spot, label: "", lat, lon: lng, kind: "map" });
+        nameOf(lat, lng).then((n) => { if (n) setPlace({ name: n.split(",")[0], label: n, lat, lon: lng, kind: "map" }); });
+      });
       setReady(true);
     });
     mapRef.current = m;
