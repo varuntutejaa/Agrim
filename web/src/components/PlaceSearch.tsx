@@ -12,7 +12,8 @@ const T = {
     none: "OpenStreetMap में नहीं मिली। पास की सड़क, गाँव या सेक्टर खोजें, या नक्शे पर उस जगह क्लिक करें।", fail: "खोज जवाब नहीं दे रही। फिर कोशिश करें।" },
 };
 
-export default function PlaceSearch({ lang, onPicked }: { lang: Lang; onPicked: () => void }) {
+export default function PlaceSearch({ lang, onPicked, size = "md" }: { lang: Lang; onPicked: () => void; size?: "md" | "lg" }) {
+  const big = size === "lg";
   const s = T[lang];
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Place[]>([]);
@@ -48,13 +49,13 @@ export default function PlaceSearch({ lang, onPicked }: { lang: Lang; onPicked: 
   };
 
   return (
-    <div ref={wrap} className="relative w-full max-w-[460px]" role="search">
-      <label className="sr-only" htmlFor="place-search">{s.label}</label>
-      <div className="flex items-center gap-2 rounded-full border border-rule bg-paper-2 px-3 focus-within:border-accent focus-within:bg-paper">
+    <div ref={wrap} className={`relative w-full ${big ? "max-w-[560px]" : "max-w-[460px]"}`} role="search">
+      <label className="sr-only" htmlFor={big ? "hero-search" : "place-search"}>{s.label}</label>
+      <div className={`flex items-center gap-2 rounded-full border px-3 focus-within:border-accent focus-within:bg-paper ${big ? "border-accent/40 bg-paper px-4 shadow-md" : "border-rule bg-paper-2"}`}>
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" />
         </svg>
-        <input id="place-search" type="search" value={q} placeholder={s.ph} autoComplete="off" role="combobox"
+        <input id={big ? "hero-search" : "place-search"} type="search" value={q} placeholder={s.ph} autoComplete="off" role="combobox"
           aria-expanded={open && hits.length > 0} aria-controls="place-search-list"
           onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
@@ -63,7 +64,7 @@ export default function PlaceSearch({ lang, onPicked }: { lang: Lang; onPicked: 
             else if (e.key === "Enter" && hits[active]) { e.preventDefault(); pick(hits[active]); }
             else if (e.key === "Escape") setOpen(false);
           }}
-          className="h-10 w-full bg-transparent text-[14px] outline-none" />
+          className={`w-full bg-transparent outline-none ${big ? "h-14 text-[17px]" : "h-10 text-[14px]"}`} />
         {state === "busy" && <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden />}
       </div>
       {open && (hits.length > 0 || state === "none" || state === "fail") && (

@@ -3,11 +3,13 @@
 // drawing of rain on the city. Below: the numbers (all live), a tour of the app with real
 // screenshots, and the ways in. Nothing simulated. Motion stops for "reduce motion" visitors.
 import { useEffect, useState } from "react";
-import { fetchMcgPoints } from "../live/api";
+import { fetchMcgPoints, fetchPosts } from "../live/api";
 import type { HotspotRisk, RiskLevel, RiskResult, View } from "../types";
 import { LEVEL_BG, LEVEL_LABEL } from "../risk";
 import { t } from "../i18n";
 import HeroScene from "./home/HeroScene";
+import LiveNow from "./home/LiveNow";
+import PlaceSearch from "./PlaceSearch";
 import Tour, { type TourStep } from "./home/Tour";
 import { CountUp, Reveal, useInView } from "./home/motion";
 
@@ -101,14 +103,18 @@ function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; a
 function Numbers({ risk }: { risk: RiskResult | null }) {
   const [ref, seen] = useInView<HTMLDListElement>();
   const [mcg, setMcg] = useState<number | null>(null);
-  useEffect(() => { fetchMcgPoints().then((f) => setMcg(f.points.length)).catch(() => {}); }, []);
+  const [reports, setReports] = useState<number | null>(null);
+  useEffect(() => {
+    fetchMcgPoints().then((f) => setMcg(f.points.length)).catch(() => {});
+    fetchPosts(168).then((p) => setReports(p.length)).catch(() => {});
+  }, []);
   const mapped = risk ? risk.hotspots.filter((h) => h.scored).length : 0;
   const models = risk?.meta.forecast_models.length ?? 0;
   const items: [number, string, string][] = [
     [mapped, "hotspots forecast", "Red, Amber or Green for the next 48 hours"],
     [mcg ?? 0, "MCG waterlogging points", "on the map, from MCG's monsoon list"],
     [models, "weather models", "ECMWF, GFS and ICON vote on every hotspot"],
-    [48, "hours ahead", "next 24 h and day 2, refreshed twice a day"],
+    [reports ?? 0, "residents' reports", "posted in the last 7 days (unverified)"],
   ];
   return (
     <dl ref={ref} className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-rule bg-rule md:grid-cols-4">
@@ -127,17 +133,17 @@ const ICONS = {
   map: (
     <path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3Zm0 0v15m6-12v15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
   ),
-  storm: (
-    <>
-      <path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 15H7Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="m8 18-1 3m5-3-1 3m5-3-1 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </>
-  ),
   people: (
     <>
       <circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <circle cx="17" cy="9.5" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2.2 0 3.8 1.5 4.3 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </>
+  ),
+  chat: (
+    <>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-8Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M8.5 9.5c1.2-1.6 2.4-1.6 3.5 0s2.3 1.6 3.5 0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </>
   ),
   desk: (
@@ -165,7 +171,7 @@ function Way({ icon, title, text, onClick }: { icon: keyof typeof ICONS; title: 
 export default function LandingPage({ risk, ageHours, stored, go, openMap }: Props) {
   const steps: TourStep[] = [
     { key: "live", title: "The live map", img: "map.jpg", cta: "Open the map",
-      text: "Agrim's forecast for its scored hotspots, MCG's waterlogging points, residents' reports and your own live location, on satellite imagery.",
+      text: "All of Gurugram district on satellite imagery: Agrim's forecast hotspots, MCG's waterlogging points, residents' reports and your own live location. Click any spot for its weather.",
       alt: "Agrim's live map: forecast hotspots, MCG's waterlogging points and residents' reports over satellite imagery", open: () => openMap({}) },
     { key: "place", title: "Any place, live", img: "place.jpg", cta: "Search on the map",
       text: "Search a road or a sector: the weather now and for three days, Agrim's forecast nearby and the nearest waterlogging points.",
@@ -182,23 +188,29 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
   ];
   return (
     <div>
-      {/* Hero: the promise and today's board, over an animated drawing of rain on the city. */}
+      {/* Hero: what Agrim is, a place search, and today's live board, over a decorative drawing of rain. */}
       <div className="relative overflow-hidden border-b border-rule bg-[linear-gradient(180deg,var(--color-accent-soft),var(--color-paper))]">
         <HeroScene className="pointer-events-none absolute inset-x-0 bottom-0 h-[140px] w-full md:h-[190px]" />
-        <section className="relative mx-auto grid w-full max-w-[1360px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-32 pt-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16 md:px-10 md:pb-32 md:pt-10">
+        <section className="relative mx-auto grid w-full max-w-[1360px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-32 pt-8 md:grid-cols-[minmax(0,6fr)_minmax(0,6fr)] md:gap-14 md:px-10 md:pb-32 md:pt-10">
           <div className="relative z-10">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-rule bg-paper/80 px-3 py-1 text-[13px] font-semibold text-accent backdrop-blur">
-              <span className="inline-block h-2 w-2 rounded-full bg-accent-2" aria-hidden /> Monsoon early warning for Gurugram
+              <span className="live-dot inline-block h-2 w-2 rounded-full bg-dot-green" aria-hidden /> Live waterlogging map for all of Gurugram
             </p>
-            <h1 className="max-w-[16ch] text-[clamp(2rem,2.6vw+0.75rem,3.25rem)] leading-[1.08] text-accent">
-              Agrim tells Gurugram which hotspots will flood.
+            <h1 className="max-w-[18ch] text-[clamp(2rem,2.6vw+0.75rem,3.25rem)] leading-[1.08] text-accent">
+              Know where Gurugram's roads will flood, before you go.
             </h1>
-            <p className="lead mt-6 max-w-[40ch] text-ink-2">
-              Waterlogging forecast for the next 24 to 48 hours, what MCG crews should do first, and where to send the pumps.
+            <p className="lead mt-5 max-w-[46ch] text-ink-2">
+              A 48-hour waterlogging forecast, live weather for any place, residents' reports, MCG's waterlogging points
+              and a safer way around, on one map.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <button type="button" className="btn btn--primary btn--lg" onClick={() => openMap({})}>See today's forecast</button>
+            <div className="mt-6">
+              <PlaceSearch lang="en" size="lg" onPicked={() => openMap({})} />
+              <p className="mt-2 pl-4 text-[12.5px] text-muted">Any road, sector, village or landmark in Gurugram district</p>
+            </div>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" className="btn btn--primary btn--lg" onClick={() => openMap({})}>Open the live map</button>
               <button type="button" className="btn btn--lg bg-paper" onClick={() => go("community")}>Report waterlogging</button>
+              <button type="button" className="btn btn--lg bg-paper" onClick={() => window.dispatchEvent(new Event("agrim:open-sathi"))}>Ask Agrim Sathi</button>
             </div>
           </div>
           <Board risk={risk} ageHours={ageHours} stored={stored} openMap={openMap} />
@@ -206,7 +218,10 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
       </div>
 
       <div className="mx-auto w-full max-w-[1360px] px-4 md:px-10">
-        <Reveal className="pt-10 md:pt-14"><Numbers risk={risk} /></Reveal>
+        <Reveal className="pt-10 md:pt-14">
+          <LiveNow risk={risk} ageHours={ageHours} openMap={() => openMap({})} openCommunity={() => go("community")} />
+        </Reveal>
+        <Reveal className="pt-10 md:pt-12"><Numbers risk={risk} /></Reveal>
 
         <Reveal as="section" className="mt-16 md:mt-24">
           <h2 className="mb-2 text-accent">See how it works</h2>
@@ -214,18 +229,22 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
           <Tour steps={steps} />
         </Reveal>
 
-        <section className="mt-16 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-24 md:grid-cols-3" aria-label="Ways in">
+        <section className="mt-16 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-24 md:grid-cols-2 xl:grid-cols-4" aria-label="Ways in">
           <Reveal delay={0}>
-            <Way icon="map" title="See today's forecast" onClick={() => openMap({})}
-              text="Red, Amber or Green for every mapped hotspot, the reasons, and roads to avoid. English and हिन्दी." />
+            <Way icon="map" title="Open the live map" onClick={() => openMap({})}
+              text="Forecast, MCG's waterlogging points and residents' reports for all of Gurugram. Search any place or check a trip." />
           </Reveal>
-          <Reveal delay={120}>
+          <Reveal delay={100}>
             <Way icon="people" title="Report waterlogging" onClick={() => go("community")}
               text="Post a photo, the exact spot and what's happening. It appears in Community and on the map at once." />
           </Reveal>
-          <Reveal delay={240}>
-            <Way icon="desk" title="MCG desk" onClick={() => go("ops")}
-              text="Orders per zone, the T-24 to T+24 checklist, officer overrides, citizen alerts and the scorecard." />
+          <Reveal delay={200}>
+            <Way icon="chat" title="Ask Agrim Sathi" onClick={() => window.dispatchEvent(new Event("agrim:open-sathi"))}
+              text="Which roads to avoid, or what is on your route, in English or हिन्दी. Answers from Agrim's live data." />
+          </Reveal>
+          <Reveal delay={300}>
+            <Way icon="desk" title="MCG staff" onClick={() => go("ops")}
+              text="Sign in for the desk: orders per zone, the SOP checklist, overrides, alerts and field reports." />
           </Reveal>
         </section>
 

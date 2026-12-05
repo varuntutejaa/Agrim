@@ -53,6 +53,12 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
   const field = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-20))); } catch { /* private mode */ } }, [msgs]);
+  // Other parts of the page (the home page's "Ask Agrim Sathi") open the chat with this event.
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("agrim:open-sathi", show);
+    return () => window.removeEventListener("agrim:open-sathi", show);
+  }, []);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [msgs, busy, open]);
   useEffect(() => {
     if (!open) return;

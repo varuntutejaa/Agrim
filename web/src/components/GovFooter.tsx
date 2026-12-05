@@ -20,7 +20,8 @@ export default function GovFooter({ go, updated }: { go: Go; updated?: string })
         <section>
           <h2 className="text-[16px] font-bold text-light">Agrim</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-light/85">
-            Waterlogging forecast for Gurugram's hotspots, 24 to 48 hours ahead, with what MCG crews should do first.
+            Live waterlogging map for all of Gurugram: a 48-hour forecast, live weather for any place, residents' reports,
+            MCG's waterlogging points and safer routes, with a desk for MCG crews.
           </p>
         </section>
         <section>
