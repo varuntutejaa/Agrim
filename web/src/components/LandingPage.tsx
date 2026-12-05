@@ -20,7 +20,7 @@ type Props = {
   openMap: (o: MapOpen) => void;
 };
 
-const BOARD_ROWS = 6;
+const BOARD_ROWS = 4;
 const MORE = "row-btn whitespace-nowrap border-b border-rule py-4 text-[15px] font-medium underline decoration-1 underline-offset-[0.2em] md:pr-4";
 
 function Status({ level }: { level: RiskLevel }) {
@@ -189,25 +189,25 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
   return (
     <div>
       {/* Hero: what Agrim is, a place search, and today's live board, over a decorative drawing of rain. */}
-      <div className="relative overflow-hidden border-b border-rule bg-[linear-gradient(180deg,var(--color-accent-soft),var(--color-paper))]">
-        <HeroScene className="pointer-events-none absolute inset-x-0 bottom-0 h-[140px] w-full md:h-[190px]" />
-        <section className="relative mx-auto grid w-full max-w-[1360px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-32 pt-8 md:grid-cols-[minmax(0,6fr)_minmax(0,6fr)] md:gap-14 md:px-10 md:pb-32 md:pt-10">
+      <div className="relative overflow-hidden border-b border-rule bg-[linear-gradient(180deg,#eaf3ff_0%,#dbe9fb_50%,#f6e3cc_100%)]">
+        <HeroScene className="pointer-events-none absolute inset-x-0 bottom-0 h-[170px] w-full md:h-[310px]" />
+        <section className="relative mx-auto grid w-full max-w-[1360px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-44 pt-8 md:grid-cols-[minmax(0,6fr)_minmax(0,6fr)] md:gap-14 md:px-10 md:pb-[215px] md:pt-8">
           <div className="relative z-10">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-rule bg-paper/80 px-3 py-1 text-[13px] font-semibold text-accent backdrop-blur">
               <span className="live-dot inline-block h-2 w-2 rounded-full bg-dot-green" aria-hidden /> Live waterlogging map for all of Gurugram
             </p>
-            <h1 className="max-w-[18ch] text-[clamp(2rem,2.6vw+0.75rem,3.25rem)] leading-[1.08] text-accent">
+            <h1 className="max-w-[24ch] text-[clamp(2rem,2.4vw+0.75rem,3.1rem)] leading-[1.08] text-accent">
               Know where Gurugram's roads will flood, before you go.
             </h1>
-            <p className="lead mt-5 max-w-[46ch] text-ink-2">
+            <p className="lead mt-4 max-w-[50ch] text-ink-2">
               A 48-hour waterlogging forecast, live weather for any place, residents' reports, MCG's waterlogging points
               and a safer way around, on one map.
             </p>
-            <div className="mt-6">
+            <div className="mt-5">
               <PlaceSearch lang="en" size="lg" onPicked={() => openMap({})} />
-              <p className="mt-2 pl-4 text-[12.5px] text-muted">Any road, sector, village or landmark in Gurugram district</p>
+              <p className="relative mt-2 inline-block rounded-full bg-paper/90 px-3 py-0.5 text-[12.5px] text-ink-2 shadow-sm">Any road, sector, village or landmark in Gurugram district</p>
             </div>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-3">
               <button type="button" className="btn btn--primary btn--lg" onClick={() => openMap({})}>Open the live map</button>
               <button type="button" className="btn btn--lg bg-paper" onClick={() => go("community")}>Report waterlogging</button>
               <button type="button" className="btn btn--lg bg-paper" onClick={() => window.dispatchEvent(new Event("agrim:open-sathi"))}>Ask Agrim Sathi</button>

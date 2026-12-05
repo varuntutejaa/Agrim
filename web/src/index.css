@@ -190,6 +190,17 @@ body { font-variant-numeric: tabular-nums; }
 .scene-water { transform-box: fill-box; transform-origin: 50% 100%; animation: agrim-water 6s ease-in-out infinite; }
 .scene-ping { transform-box: fill-box; transform-origin: center; animation: agrim-ping 2.4s ease-out infinite; }
 .scene-truck { animation: agrim-drive 16s linear infinite; }
+@keyframes agrim-drive-in { 0% { transform: translateX(-220px); } 100% { transform: translateX(1660px); } }
+@keyframes agrim-drive-out { 0% { transform: translateX(1660px); } 100% { transform: translateX(-220px); } }
+@keyframes agrim-train { 0% { transform: translateX(-260px); } 100% { transform: translateX(1720px); } }
+@keyframes agrim-cloud { from { transform: translateX(-30px); } to { transform: translateX(40px); } }
+@keyframes agrim-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+.scene-drive { animation: agrim-drive-in 16s linear infinite; }
+.scene-drive-back { animation: agrim-drive-out 16s linear infinite; }
+.scene-train { animation: agrim-train 24s linear infinite; }
+.scene-cloud { animation: agrim-cloud 22s ease-in-out infinite alternate; }
+.scene-cloud--slow { animation-duration: 34s; }
+.scene-blink { animation: agrim-blink 1.6s ease-in-out infinite; }
 .live-dot { animation: agrim-live 2s ease-out infinite; }
 .tour-progress { transform-origin: left; animation: agrim-progress var(--tour-ms, 7000ms) linear forwards; }
 .tour-progress.is-paused { animation-play-state: paused; }
