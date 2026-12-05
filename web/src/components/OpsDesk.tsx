@@ -3,13 +3,14 @@
 // demo, on the simulator's storm (clearly marked as an exercise).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ApiError, deskCode, fetchAlertLog, fetchChecklist, fetchExerciseOrders, fetchFeedback, fetchOrders, fetchOverrides,
+  fetchAlertLog, fetchChecklist, fetchExerciseOrders, fetchFeedback, fetchOrders, fetchOverrides,
   approveOverride, fetchScorecard, postCheck, postFeedback, postOverride, resetExercise, revokeOverride,
 } from "../api";
 import type {
   AlertRecord, CheckItem, CheckTick, FeedbackRecord, HotspotRisk, Orders, OpsSource, OverrideRecord, RiskResult,
   RiskWindowKey, Scorecard, SimRequest, SimResult,
 } from "../types";
+import { ROLE_LABEL, can, useStaff } from "../auth";
 import { plural } from "../risk";
 import ActionTable from "./ops/ActionTable";
 import AlertsPanel from "./ops/AlertsPanel";
@@ -29,7 +30,6 @@ type Props = {
   onOpenSimulator: () => void;
 };
 
-const OFFICER_KEY = "agrim.officer";
 const zoneOf = (h: HotspotRisk) => h.zone?.trim() || "Unassigned";
 const fmtDeadline = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { weekday: "short", hour: "numeric", hour12: true }).replace(",", "");
@@ -41,9 +41,9 @@ export default function OpsDesk(p: Props) {
   const runKey = exercise ? "exercise" : p.risk?.meta.run_id ?? "";
 
   const [zone, setZone] = useState("all");
-  const [officer, setOfficer] = useState(() => {
-    try { return localStorage.getItem(OFFICER_KEY) ?? ""; } catch { return ""; }
-  });
+  // The officer on every action is the signed-in MCG username (the server records it too).
+  const staff = useStaff();
+  const officer = staff?.username ?? "";
   const [orders, setOrders] = useState<Orders | null>(null);
   const [ticks, setTicks] = useState<CheckTick[]>([]);
   const [overrides, setOverrides] = useState<OverrideRecord[]>([]);
@@ -52,13 +52,6 @@ export default function OpsDesk(p: Props) {
   const [card, setCard] = useState<Scorecard | null>(null);
   const [dbAvailable, setDbAvailable] = useState(true);
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
-  const [needCode, setNeedCode] = useState(false);
-  const [codeInput, setCodeInput] = useState("");
-
-  const saveOfficer = (v: string) => {
-    setOfficer(v);
-    try { localStorage.setItem(OFFICER_KEY, v); } catch { /* private mode */ }
-  };
 
   // Orders for the chosen zone (live forecast or exercise storm).
   useEffect(() => {
@@ -83,7 +76,8 @@ export default function OpsDesk(p: Props) {
     fetchChecklist(runKey).then((r) => setTicks(r.ticks)).catch(() => {});
   }, [runKey]);
 
-  const canAct = dbAvailable && officer.trim().length >= 2;
+  // Live actions need an officer (ops:write); drills need any dashboard role.
+  const canAct = dbAvailable && can(staff, exercise ? "dashboard:view" : "ops:write");
 
   /** Run an officer action; show the server's message if it is refused. */
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -93,7 +87,6 @@ export default function OpsDesk(p: Props) {
       setMessage({ kind: "ok", text: ok });
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) setNeedCode(true);
       setMessage({ kind: "error", text: e instanceof Error ? e.message : String(e) });
       throw e;
     }
@@ -164,23 +157,15 @@ export default function OpsDesk(p: Props) {
 
         {/* Officer and status line */}
         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-rule py-3 text-[14px]">
-          <label className="flex items-center gap-2">
-            <span className="font-medium">Officer</span>
-            <input value={officer} onChange={(e) => saveOfficer(e.target.value)} placeholder="Your name" maxLength={80}
-              name="officer" autoComplete="name" className="field w-48" />
-          </label>
-          {needCode && (
-            <label className="flex items-center gap-2">
-              <span className="font-medium">Desk code</span>
-              <input type="password" value={codeInput} onChange={(e) => setCodeInput(e.target.value)} name="desk_code"
-                autoComplete="off" className="field w-32" />
-              <button type="button" className="btn btn--sm" onClick={() => { deskCode.set(codeInput); setNeedCode(false); setMessage(null); }}>Save</button>
-            </label>
+          {staff && (
+            <span>Signed in as <b>{staff.username}</b> · {ROLE_LABEL[staff.role]}{staff.zone ? ` · Zone ${staff.zone}` : ""}</span>
           )}
           {!dbAvailable && (
             <span className="font-medium text-ink">Officer actions are off until the database is connected (DATABASE_URL).</span>
           )}
-          {dbAvailable && officer.trim().length < 2 && <span className="text-muted">Enter your name to tick, override or report.</span>}
+          {dbAvailable && !exercise && !can(staff, "ops:write") && (
+            <span className="text-muted">Your role can see the live desk and run drills; live actions need an officer account.</span>
+          )}
           {message && (
             <span className={`font-semibold ${message.kind === "error" ? "text-risk-red" : "text-risk-green"}`} role="status">{message.text}</span>
           )}
@@ -248,7 +233,7 @@ export default function OpsDesk(p: Props) {
                 canAct={canAct}
                 officer={officer}
                 onSent={(text) => { setMessage({ kind: "ok", text }); loadLogs(); }}
-                onError={(text) => { setMessage({ kind: "error", text }); if (/desk code/i.test(text)) setNeedCode(true); }}
+                onError={(text) => setMessage({ kind: "error", text })}
               />
             </div>
           </section>

@@ -1,30 +1,31 @@
 // MCG desk, "Field reports" tab: newest first; approve with one tap, reject with a reason.
 // Only approved, non-demo reports ever reach the training data (pipeline/export_field_reports.py).
 import { useCallback, useEffect, useState } from "react";
+import { ROLE_LABEL, can, useStaff } from "../auth";
 import { LEVEL_BG } from "../risk";
 import { TextTabs } from "../components/ui";
 import { type FieldReport, fetchFieldLocations, fetchFieldReports, photoSrc, reviewFieldReport } from "./api";
 
-const OFFICER_KEY = "agrim.officer";       // same as the desk's officer name
 type StatusTab = "pending" | "approved" | "rejected" | "all";
 
 const DEPTH = { ankle: "ankle-deep", knee: "knee-deep", waist: "waist-deep", vehicles_stuck: "vehicles stuck" } as Record<string, string>;
 const DUR = { lt1h: "under 1 h", "1to3h": "1 to 3 h", gt3h: "over 3 h", unknown: "don't know" } as Record<string, string>;
 const fmt = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 
-function Card({ r, names, officer, onDone }: { r: FieldReport; names: Record<string, string>; officer: string; onDone: (msg: string) => void }) {
+function Card({ r, names, allowed, onDone }: { r: FieldReport; names: Record<string, string>; allowed: boolean; onDone: (msg: string) => void }) {
   const [reason, setReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [addPlace, setAddPlace] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const decide = async (decision: "approve" | "reject") => {
-    if (officer.trim().length < 2) { setError("Enter your name on the Operations tab first (Officer)."); return; }
+    if (!allowed) { setError("Your role can read reports; approving or rejecting real ones needs an officer account."); return; }
     if (decision === "reject" && reason.trim().length < 3) { setError("A reason is needed to reject."); return; }
     setBusy(true);
     setError("");
     try {
-      const out = await reviewFieldReport(r.id, { decision, reviewer: officer.trim(), note: reason.trim() || undefined,
+      // The server records the signed-in username as the reviewer.
+      const out = await reviewFieldReport(r.id, { decision, reviewer: "", note: reason.trim() || undefined,
         add_location: decision === "approve" && !!r.new_place_name && addPlace });
       onDone(decision === "approve" ? `Approved${out.added_location ? `; ${r.new_place_name} added to the places list` : ""}.` : "Rejected.");
     } catch (e) {
@@ -107,7 +108,8 @@ export default function FieldReviewTab() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const officer = (() => { try { return localStorage.getItem(OFFICER_KEY) ?? ""; } catch { return ""; } })();
+  const staff = useStaff();
+  const canReview = can(staff, "field:review"), canDemo = can(staff, "dashboard:view");
   const load = useCallback(() => {
     fetchFieldReports(tab).then((r) => { setReports(r.reports); setCounts(r.counts); setError(""); })
       .catch((e) => { setReports([]); setError(e instanceof Error ? e.message : "Couldn't load field reports."); });
@@ -121,7 +123,8 @@ export default function FieldReviewTab() {
           <h1 className="h-page">Field reports</h1>
           <p className="mt-2 max-w-[72ch] text-[15px] text-ink-2">
             Checks filed by crews from the spot. Approving one makes it a training label; demo reports never are.
-            {officer ? <> Reviewing as <b>{officer}</b>.</> : <> Enter your name on the Operations tab to review.</>}
+            {staff && <> Signed in as <b>{staff.username}</b> · {ROLE_LABEL[staff.role]}.</>}
+            {!canReview && <> Your role can read reports and practise on demo ones; approving real reports needs an officer account.</>}
           </p>
         </div>
         <TextTabs label="Status" value={tab} onChange={setTab}
@@ -134,7 +137,7 @@ export default function FieldReviewTab() {
         <p className="mt-8 text-muted">No {tab === "all" ? "" : `${tab} `}field reports.</p>
       ) : (
         <ul className="m-0 mt-6 list-none space-y-3 p-0">
-          {reports.map((r) => <Card key={r.id} r={r} names={names} officer={officer} onDone={(m) => { setMessage(m); load(); }} />)}
+          {reports.map((r) => <Card key={r.id} r={r} names={names} allowed={r.is_demo ? canDemo : canReview} onDone={(m) => { setMessage(m); load(); }} />)}
         </ul>
       )}
     </div>

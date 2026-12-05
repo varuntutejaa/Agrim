@@ -12,8 +12,10 @@ Endpoints
   POST /field-reports/{id}/review    approve / reject (reason required to reject)
   GET  /field-photos/{token}         a stored photo (the unguessable token is the only key)
 
-Crew login (pilot): non-demo reports need the header x-agrim-crew = CREW_TOKEN
-when that is set, as live desk actions need OPS_TOKEN. Reporter ids only, never
+Access (api/auth.py): sending a report needs a staff sign-in; a real (non-demo)
+report needs the 'field:submit' permission (crew, officer, admin), and the signed-in
+username is stored as reporter_id. Reading reports needs 'field:read'; approving or
+rejecting a real report needs 'field:review' (demo reports: any dashboard role). Reporter ids only, never
 names or phone numbers. EXIF is stripped from every stored photo; capture time
 and GPS (read on the phone before stripping) are kept as separate fields.
 Face and number-plate blurring is NOT done yet (follow-up).
@@ -32,10 +34,10 @@ from datetime import datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from api import field_store
+from api import auth, field_store
 from pipeline.config import DATA_DIR, RAIN_DIR, TIMEZONE
 
 IST = ZoneInfo(TIMEZONE)
@@ -286,11 +288,14 @@ def forecast_vs_reality(rep: dict) -> str:
     return f"Agrim said {said}, crew says {crew}" if said else f"Not a scored spot; crew says {crew}"
 
 
-def submit(body: FieldReportIn, crew_header: str | None) -> dict:
-    """Check, enrich and store one crew report. Returns {report, warnings, created}."""
-    token = os.getenv("CREW_TOKEN", "")
-    if not body.is_demo and token and crew_header != token:
-        raise HTTPException(401, "Crew code missing or wrong. (Demo reports don't need one.)")
+def submit(body: FieldReportIn, user: dict | None) -> dict:
+    """Check, enrich and store one crew report. Returns {report, warnings, created}.
+    The signed-in username is the reporter id, whatever the form sent."""
+    if user is None:
+        raise HTTPException(401, "Sign in to send field reports.")
+    if not body.is_demo:
+        auth.check(user, "field:submit")
+    body = body.model_copy(update={"reporter_id": user["username"]})
     if not _rate_ok(body.reporter_id):
         raise HTTPException(429, "Too many reports from this crew id in the last hour.")
     warnings = []
@@ -343,7 +348,7 @@ def submit(body: FieldReportIn, crew_header: str | None) -> dict:
 
 class ReviewIn(BaseModel):
     decision: Literal["approve", "reject"]
-    reviewer: str = Field(min_length=2, max_length=60)
+    reviewer: str = Field(default="", max_length=60)   # the route records the signed-in username
     note: str | None = Field(default=None, max_length=300)
     add_location: bool = False              # approving a new place: also add it to the places list
 
@@ -377,12 +382,6 @@ def review(report_id: str, body: ReviewIn) -> dict:
 router = APIRouter()
 
 
-def _desk(x_agrim_desk: str | None, live: bool = True):
-    token = os.getenv("OPS_TOKEN", "")
-    if live and token and x_agrim_desk != token:
-        raise HTTPException(401, "Desk code missing or wrong.")
-
-
 def _store_or_503():
     try:
         return field_store.store()
@@ -408,25 +407,24 @@ def get_context(lat: float, lon: float):
 
 
 @router.post("/field-reports")
-def post_report(body: FieldReportIn, x_agrim_crew: str | None = Header(default=None)):
-    return submit(body, x_agrim_crew)
+def post_report(body: FieldReportIn, user: dict | None = Depends(auth.optional_user)):
+    return submit(body, user)
 
 
 @router.get("/field-reports")
 def get_reports(status: Literal["pending", "approved", "rejected"] | None = None, include_demo: bool = True,
-                x_agrim_desk: str | None = Header(default=None)):
-    _desk(x_agrim_desk, live=True)
+                user: dict = Depends(auth.require("field:read"))):
     st = _store_or_503()
     rows = st.list_reports(status=status, include_demo=include_demo)
     return {"reports": [{**r, "forecast_vs_reality": forecast_vs_reality(r)} for r in rows], "counts": st.count()}
 
 
 @router.post("/field-reports/{report_id}/review")
-def post_review(report_id: str, body: ReviewIn, x_agrim_desk: str | None = Header(default=None)):
+def post_review(report_id: str, body: ReviewIn, user: dict | None = Depends(auth.optional_user)):
     st = _store_or_503()
     rep = st.get(report_id)
-    _desk(x_agrim_desk, live=not (rep and rep["is_demo"]))
-    return review(report_id, body)
+    auth.check(user, "dashboard:view" if (rep and rep["is_demo"]) else "field:review")
+    return review(report_id, body.model_copy(update={"reviewer": user["username"]}))
 
 
 @router.get("/field-photos/{token}")

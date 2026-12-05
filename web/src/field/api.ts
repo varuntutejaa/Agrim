@@ -1,5 +1,6 @@
 // Field Report API calls (api/field.py).
-import { API_URL, deskCode } from "../api";
+import { API_URL } from "../api";
+import { authHeaders, sessionEnded } from "../auth";
 import { tracked } from "../server";
 import type { Payload, Spot } from "./logic";
 import { SendError } from "./queue";
@@ -24,10 +25,9 @@ export type FieldReport = {
   reviewed_by: string | null; reviewed_at: string | null; review_note: string | null; forecast_vs_reality: string;
 };
 
-async function get<T>(path: string, desk = false): Promise<T> {
-  const res = await tracked(fetch(`${API_URL}${path}`, {
-    headers: desk && deskCode.get() ? { "x-agrim-desk": deskCode.get() } : {},
-  }));
+async function get<T>(path: string, staff = false): Promise<T> {
+  const res = await tracked(fetch(`${API_URL}${path}`, { headers: staff ? authHeaders() : {} }));
+  if (res.status === 401) sessionEnded();
   if (!res.ok) throw new SendError(res.status, await detail(res));
   return res.json() as Promise<T>;
 }
@@ -44,18 +44,20 @@ export const fetchFieldLocations = () => get<{ locations: FieldSpot[] }>("/field
 export const fetchFieldContext = (lat: number, lon: number) =>
   get<FieldContext>(`/field/context?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`);
 
-/** Send one report. Throws SendError: status 0 = no connection (keep it queued). */
-export async function sendFieldReport(p: Payload, crewCode: string): Promise<{ warnings: string[]; created: boolean }> {
+/** Send one report as the signed-in staff member. Throws SendError: status 0 = no connection,
+ *  401 = signed out (both keep it queued until it can go). */
+export async function sendFieldReport(p: Payload): Promise<{ warnings: string[]; created: boolean }> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}/field-reports`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(crewCode ? { "x-agrim-crew": crewCode } : {}) },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify(p),
     });
   } catch (e) {
     throw new SendError(0, e instanceof Error ? e.message : "no connection");
   }
+  if (res.status === 401) sessionEnded();
   if (!res.ok) throw new SendError(res.status, await detail(res));
   return res.json();
 }
@@ -66,9 +68,10 @@ export const fetchFieldReports = (status: "pending" | "approved" | "rejected" | 
 export async function reviewFieldReport(id: string, body: { decision: "approve" | "reject"; reviewer: string; note?: string; add_location?: boolean }) {
   const res = await tracked(fetch(`${API_URL}/field-reports/${id}/review`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(deskCode.get() ? { "x-agrim-desk": deskCode.get() } : {}) },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(body),
   }));
+  if (res.status === 401) sessionEnded();
   if (!res.ok) throw new SendError(res.status, await detail(res));
   return res.json() as Promise<{ report: FieldReport; added_location: string | null }>;
 }

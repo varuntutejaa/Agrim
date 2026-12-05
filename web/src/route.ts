@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { AboutTab, View } from "./types";
 
-const VIEWS: View[] = ["home", "forecast", "simulator", "drainage", "ops", "field", "about"];
+const VIEWS: View[] = ["home", "forecast", "simulator", "drainage", "ops", "field", "about", "login"];
 const ABOUT: AboutTab[] = ["about", "backtest", "overrides", "data", "sensors", "sources"];
 // The Map page is the "forecast" view (#/map). Drainage and the simulator are now modes of
 // it, so old #/drainage and #/simulator links land on the Map (App switches the mode on).

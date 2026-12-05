@@ -3,9 +3,13 @@
 //   the header with the flag and the name; a navy navigation band with icons, a
 //   sliding saffron marker under the current page, dropdowns for the Map's modes
 //   and the About pages, and the forecast's status on the right.
+// Public pages (Home, Map, About) are open to everyone. MCG staff sign in from the
+// button at the top right; their pages (desk, field check) appear only for the roles
+// that may use them (api/auth.py).
 // It says plainly on every page that Agrim is a pilot, not an official MCG or
 // Government of India website.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ROLE_LABEL, type StaffUser, can } from "../auth";
 import type { AboutTab, View } from "../types";
 import { type Lang, t } from "../i18n";
 import IndiaFlag from "./IndiaFlag";
@@ -13,7 +17,14 @@ import NavMenu, { type MenuItem } from "./NavMenu";
 import { useActiveInView } from "./ui";
 
 // "forecast" is the Map page; drainage and the simulator are modes of it, not pages of their own.
-const VIEW_KEYS: View[] = ["home", "forecast", "ops", "field", "about"];
+const PUBLIC_KEYS: View[] = ["home", "forecast", "about"];
+/** The staff pages a signed-in user's role may open. */
+export function staffViews(u: StaffUser | null): View[] {
+  const v: View[] = [];
+  if (can(u, "dashboard:view")) v.push("ops");
+  if (can(u, "field:submit") || can(u, "dashboard:view")) v.push("field");
+  return v;
+}
 
 export type MapMode = "live" | "drainage" | "sim" | "xfactor";
 export type MapState = { sim: boolean; drainage: boolean; xFactor: boolean };
@@ -30,6 +41,9 @@ type Props = {
   onMapMode?: (m: MapMode) => void;
   aboutTab?: AboutTab;
   onAbout?: (tab: AboutTab) => void;
+  staff?: StaffUser | null;
+  onSignIn?: () => void;
+  onSignOut?: () => void;
 };
 
 // A− A A+: scales the reading panels (see .text-scale in index.css), remembered in this browser.
@@ -81,11 +95,12 @@ function useMarker(dep: unknown) {
 }
 
 export default function Masthead({ view, onView, updated, lang, onLang, stale = false, stored = false,
-  mapState, onMapMode, aboutTab, onAbout }: Props) {
+  mapState, onMapMode, aboutTab, onAbout, staff = null, onSignIn, onSignOut }: Props) {
   const s = t(lang);
   const nav = useActiveInView<HTMLElement>(view);
   const [zoom, setZoom] = useTextZoom();
-  const [row, marker] = useMarker(`${view}-${lang}`);
+  const staffKeys = staffViews(staff);
+  const [row, marker] = useMarker(`${view}-${lang}-${staffKeys.join()}`);
 
   const mapItems: MenuItem[] | null = onMapMode ? [
     { key: "live", label: s.nav.live, note: s.nav.liveNote, checked: view === "forecast" && !!mapState && !mapState.sim,
@@ -145,9 +160,34 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
             <span className="mt-1 block truncate text-[13px] font-medium text-ink-2">{s.subtitle}</span>
           </span>
         </button>
+        {/* MCG staff: sign in, or who is signed in. */}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {staff ? (
+            <>
+              <span className="hidden items-center gap-2 rounded-full border border-rule bg-paper-2 py-1 pl-1 pr-3 text-[13px] sm:inline-flex">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-[12px] font-bold uppercase text-accent-ink" aria-hidden>
+                  {staff.username.slice(0, 2)}
+                </span>
+                <span className="leading-tight">
+                  <span className="block font-semibold">{staff.username}</span>
+                  <span className="block text-[11.5px] text-ink-2">{ROLE_LABEL[staff.role]}{staff.zone ? ` · Zone ${staff.zone}` : ""}</span>
+                </span>
+              </span>
+              <button type="button" className="btn btn--sm" onClick={onSignOut}>{s.staff.signOut}</button>
+            </>
+          ) : onSignIn && (
+            <button type="button" className={`btn btn--sm ${view === "login" ? "btn--primary" : "border-accent text-accent"}`} onClick={onSignIn}
+              aria-current={view === "login" ? "page" : undefined}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+              </svg>
+              {s.staff.login}
+            </button>
+          )}
+        </div>
         {/* On phones the status sits here; on wider screens it is in the navigation band. */}
         {updated && (
-          <span className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] md:hidden ${statusTone === "warn" ? "border-accent-2 bg-saffron-soft font-semibold text-saffron-ink" : "border-rule text-ink-2"}`}>
+          <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] md:hidden ${statusTone === "warn" ? "border-accent-2 bg-saffron-soft font-semibold text-saffron-ink" : "border-rule text-ink-2"}`}>
             <span className={`inline-block h-1.5 w-1.5 rounded-full ${statusTone === "warn" ? "bg-accent-2" : "bg-dot-green"}`} aria-hidden />
             {stored ? s.storedLabel : stale ? s.nav.old : s.nav.liveShort} · {updated.split(",")[0]}
           </span>
@@ -158,11 +198,17 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
       <nav ref={nav} aria-label="Main" className="navband overflow-x-auto md:overflow-visible">
         <div className="flex items-stretch px-2 md:px-4">
           <div ref={row} className="relative flex items-stretch">
-            {VIEW_KEYS.map((key) => {
+            {[...PUBLIC_KEYS, ...staffKeys].map((key) => {
               const current = view === key;
               const menu = key === "forecast" ? mapItems : key === "about" ? aboutItems : null;
               return (
-                <div key={key} data-current={current} className={`nav-item ${current ? "is-current" : ""}`}>
+                <Fragment key={key}>
+                {key === staffKeys[0] && (
+                  <span className="mx-2 my-2.5 flex items-center border-l border-white/30 pl-2 text-[11px] font-semibold uppercase tracking-wide text-white/70">
+                    {s.staff.area}
+                  </span>
+                )}
+                <div data-current={current} className={`nav-item ${current ? "is-current" : ""}`}>
                   <button type="button" onClick={() => onView(key)} aria-current={current ? "page" : undefined} className="nav-link">
                     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"
                       strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON[key]}</svg>
@@ -170,6 +216,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
                   </button>
                   {menu && <NavMenu label={key === "forecast" ? s.nav.mapMenu : s.nav.aboutMenu} items={menu} />}
                 </div>
+                </Fragment>
               );
             })}
             {marker && <span className="nav-marker" style={{ transform: `translateX(${marker.left}px)`, width: marker.width }} aria-hidden />}

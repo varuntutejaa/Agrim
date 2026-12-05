@@ -1,11 +1,14 @@
 // Agrim: several views, each with its own address (#/map ...).
 //   Home       what Agrim is, and where to go
 //   Map        the hotspot training table on a satellite map (one row per hotspot and hour)
+//   About      team, backtest, public overrides, data & assumptions, sources
+// MCG staff only (sign in at the top right; api/auth.py decides what each role may do):
 //   MCG desk   orders, SOP checklist, overrides, alerts, scorecard, field reports
 //   Field      the crew's field flood report
-//   About      team, backtest, public overrides, data & assumptions, sources
+//   Login      the preset sign-in page (credentials are issued by MCG)
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchRisk, fetchStored, liveOrStored, simulate } from "./api";
+import { ROLE_LABEL, can, refreshStaff, signOut, useStaff } from "./auth";
 import AboutSection from "./components/about/AboutSection";
 import FieldReportPage from "./field/FieldReportPage";
 import FieldReviewTab from "./field/FieldReviewTab";
@@ -15,7 +18,8 @@ import { fieldText } from "./field/strings";
 import type { MapOpen } from "./components/LandingPage";
 import GovFooter from "./components/GovFooter";
 import LandingPage from "./components/LandingPage";
-import Masthead from "./components/Masthead";
+import Masthead, { staffViews } from "./components/Masthead";
+import StaffLogin from "./components/StaffLogin";
 import OpsDesk from "./components/OpsDesk";
 import ServerBanner from "./components/ServerBanner";
 import { TextTabs } from "./components/ui";
@@ -41,7 +45,7 @@ export default function App() {
 
   // Hindi applies to the public views (home, map) and the masthead; officer tools stay in English.
   const [langChoice, setLangChoice] = useState<Lang>(savedLang);
-  const lang: Lang = view === "forecast" || view === "field" ? langChoice : "en";
+  const lang: Lang = view === "forecast" || view === "field" || view === "login" ? langChoice : "en";
   const onLang = (l: Lang) => {
     setLangChoice(l);
     saveLang(l);
@@ -50,6 +54,13 @@ export default function App() {
     document.documentElement.lang = lang;
   }, [lang]);
   const [error, setError] = useState<string | null>(null);
+  // MCG staff: who is signed in (null for the public). Re-checked with the server on load.
+  const staff = useStaff();
+  useEffect(() => { refreshStaff(); }, []);
+  // Signed in while on the sign-in page: go to the first page this role may open.
+  useEffect(() => {
+    if (view === "login" && staff) go(staffViews(staff)[0] ?? "home");
+  }, [view, staff]); // eslint-disable-line react-hooks/exhaustive-deps
   // Field Flood Reports: rain trigger (checked every 10 minutes), which form trigger, which desk tab.
   const [rainStatus, setRainStatus] = useState<RainStatus | null>(null);
   const [fieldTrigger, setFieldTrigger] = useState<Trigger>("manual");
@@ -147,7 +158,8 @@ export default function App() {
   };
   const masthead = (
     <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored}
-      aboutTab={route.tab} onAbout={(tab) => goTo("about", tab)} />
+      aboutTab={route.tab} onAbout={(tab) => goTo("about", tab)}
+      staff={staff} onSignIn={() => go("login")} onSignOut={() => { signOut(); go("home"); }} />
   );
   const storedNote = riskStored && ageHours !== null && view === "home" ? t(lang).storedNote(t(lang).ago(ageHours)) : null;
   const banner = <ServerBanner state={server} lang={lang} note={storedNote} />;
@@ -169,7 +181,27 @@ export default function App() {
   );
 
   // Full-page views (no map).
-  if (view === "home" || view === "about" || view === "ops" || view === "field") {
+  // Staff pages: the sign-in page for the public, a plain refusal for a role that may not open them.
+  const staffGate = (page: "ops" | "field") => {
+    const allowed = page === "ops" ? can(staff, "dashboard:view") : can(staff, "field:submit") || can(staff, "dashboard:view");
+    if (!staff) {
+      return <StaffLogin lang={lang} reason={page === "ops" ? "Sign in to open the MCG desk." : "Sign in to send a field report."} />;
+    }
+    if (!allowed) {
+      return (
+        <div className="mx-auto max-w-xl px-4 py-14">
+          <h1 className="text-[22px] font-bold text-accent">Not open to your role</h1>
+          <p className="mt-2 text-[15px] text-ink-2">
+            Signed in as <b>{staff.username}</b> ({ROLE_LABEL[staff.role]}), which can't open {page === "ops" ? "the MCG desk" : "field reports"}.
+            Ask MCG if you need it.
+          </p>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  if (view === "home" || view === "about" || view === "ops" || view === "field" || view === "login") {
     return (
       <div className="flex h-full flex-col">
         {masthead}
@@ -180,15 +212,17 @@ export default function App() {
           <main id="main" className={view === "field" ? "text-scale lg:h-full" : "text-scale"}>
           {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={goTo} openMap={openMap} />}
           {view === "about" && <AboutSection tab={route.tab} onTab={(t) => go("about", t)} />}
-          {view === "field" && <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />}
-          {view === "ops" && (
+          {view === "login" && !staff && <StaffLogin lang={lang} />}
+          {view === "field" && (staffGate("field") ?? <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />)}
+          {view === "ops" && staffGate("ops")}
+          {view === "ops" && !staffGate("ops") && can(staff, "field:read") && (
             <div className="mx-auto max-w-[1360px] px-4 pt-6 md:px-10">
               <TextTabs label="Desk" size="md" value={deskTab} onChange={setDeskTab}
                 options={[{ key: "ops" as const, label: "Operations" }, { key: "field" as const, label: "Field reports" }]} />
             </div>
           )}
-          {view === "ops" && deskTab === "field" && <FieldReviewTab />}
-          {view === "ops" && deskTab === "ops" && (
+          {view === "ops" && !staffGate("ops") && deskTab === "field" && can(staff, "field:read") && <FieldReviewTab />}
+          {view === "ops" && !staffGate("ops") && (deskTab === "ops" || !can(staff, "field:read")) && (
             <OpsDesk
               source={opsSource}
               onSource={setOpsSource}

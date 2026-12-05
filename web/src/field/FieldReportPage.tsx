@@ -12,16 +12,18 @@ import {
 } from "./logic";
 import { preparePhoto } from "./photo";
 import { type QueueStore, enqueue, flush, idbStore, memoryStore } from "./queue";
+import { can, useStaff } from "../auth";
 import { fieldText } from "./strings";
 
 const PinMap = lazy(() => import("./PinMap"));
 const CREW_KEY = "agrim.crew";
-type Crew = { id: string; zone: string; demo: boolean; code: string };
+// The crew id is the MCG sign-in (api/auth.py); this remembers only the zone and the demo switch.
+type Crew = { zone: string; demo: boolean };
 const ZONES = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 
 function loadCrew(): Crew {
-  try { return { id: "", zone: "", demo: true, code: "", ...JSON.parse(localStorage.getItem(CREW_KEY) ?? "{}") }; }
-  catch { return { id: "", zone: "", demo: true, code: "" }; }
+  try { const { zone = "", demo = true } = JSON.parse(localStorage.getItem(CREW_KEY) ?? "{}"); return { zone, demo }; }
+  catch { return { zone: "", demo: true }; }
 }
 
 /** A row of big answer buttons. */
@@ -68,6 +70,11 @@ const H = ({ children }: { children: ReactNode }) => <h2 className="text-[19px] 
 export default function FieldReportPage({ lang, rain, trigger: startTrigger }: { lang: Lang; rain: RainStatus | null; trigger: Trigger }) {
   const s = fieldText(lang);
   const [crew, setCrewState] = useState<Crew>(loadCrew);
+  const staff = useStaff();
+  const crewId = staff?.username ?? "";
+  const realAllowed = can(staff, "field:submit");     // viewers may only send demo reports
+  const demo = crew.demo || !realAllowed;
+  const zone = crew.zone || staff?.zone || "";
   const setCrew = (patch: Partial<Crew>) => setCrewState((c) => {
     const next = { ...c, ...patch };
     try { localStorage.setItem(CREW_KEY, JSON.stringify(next)); } catch { /* private mode */ }
@@ -100,10 +107,10 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
 
   const sync = useCallback(async () => {
     try {
-      const r = await flush(store.current, (p) => sendFieldReport(p, crew.code));
+      const r = await flush(store.current, (p) => sendFieldReport(p));
       setQueue({ waiting: r.waiting, failed: r.failed });
     } catch { /* storage unavailable */ }
-  }, [crew.code]);
+  }, []);
   useEffect(() => {
     sync();
     window.addEventListener("online", sync);
@@ -134,14 +141,14 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
   }, [gps, chosen?.location_id]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownRain = (gps ? ctx : spotCtx)?.rain ?? null;
 
-  const check = validate(form, { gps, spots, crewId: crew.id, now: observedAt });
+  const check = validate(form, { gps, spots, crewId, now: observedAt });
   const risky = useMemo(() => riskyFirst(spots), [spots]);
   const redAmber = risky.filter((x) => x.alert_level === "red" || x.alert_level === "amber");
 
   const submit = async () => {
     setShownErrors(true);
     if (check.errors.length) return;
-    const payload = buildPayload(form, { gps, crewId: crew.id, zone: crew.zone, demo: crew.demo, trigger, lang, observedAt, clientId: newClientId() });
+    const payload = buildPayload(form, { gps, crewId, zone, demo, trigger, lang, observedAt, clientId: newClientId() });
     setStatus("sending");
     setServerMsg("");
     const queueIt = async () => {
@@ -151,7 +158,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
     };
     if (!navigator.onLine) return queueIt();
     try {
-      await sendFieldReport(payload, crew.code);
+      await sendFieldReport(payload);
       setStatus("sent");
     } catch (e) {
       const err = e as { retry?: boolean; message?: string };
@@ -183,7 +190,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
       <div className="mx-auto max-w-xl px-4 pb-16 pt-8">
         <div role="status" className={`rounded-card border-2 p-6 text-center ${status === "sent" ? "border-dot-green bg-[#eef8f0]" : "border-accent-2 bg-saffron-soft"}`}>
           <p className="text-[20px] font-bold text-ink">{status === "sent" ? s.sent : s.queued}</p>
-          {crew.demo && <p className="mt-2 text-[14px] text-ink-2">{s.demo}</p>}
+          {demo && <p className="mt-2 text-[14px] text-ink-2">{s.demo}</p>}
         </div>
         <button type="button" className="btn btn--primary btn--lg mt-6 w-full" onClick={restart}>{s.another2}</button>
       </div>
@@ -198,22 +205,17 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_88px] gap-x-3 gap-y-2 lg:mt-2 short:mt-1 short:gap-y-1.5">
         <label>
           <span className="label">{s.crewId}</span>
-          <input className="field mt-1 w-full text-[17px] lg:text-[15px]" value={crew.id} onChange={(e) => setCrew({ id: e.target.value })}
-            placeholder="Z3-JE-07" autoCapitalize="characters" autoComplete="off" maxLength={32} />
+          <input className="field mt-1 w-full bg-paper-2 text-[17px] lg:text-[15px]" value={crewId} readOnly aria-readonly />
         </label>
         <label>
           <span className="label">{s.zone}</span>
-          <select className="field mt-1 w-full text-[17px] lg:text-[15px]" value={crew.zone} onChange={(e) => setCrew({ zone: e.target.value })}>
+          <select className="field mt-1 w-full text-[17px] lg:text-[15px]" value={zone} onChange={(e) => setCrew({ zone: e.target.value })}>
             <option value="">–</option>
             {ZONES.map((z) => <option key={z} value={z}>{z}</option>)}
           </select>
         </label>
-        <span className="col-span-2 -mt-1 block text-[12px] text-muted">{s.crewIdHelp}</span>
+        <span className="col-span-2 -mt-1 block text-[12px] text-muted">{s.crewIdSignedIn}</span>
         {shownErrors && check.errors.includes("crew") && <div className="col-span-2">{err("crew")}</div>}
-        <label className="col-span-2">
-          <span className="label">{s.crewCode}</span>
-          <input className="field mt-1 w-full" type="password" value={crew.code} onChange={(e) => setCrew({ code: e.target.value })} autoComplete="off" />
-        </label>
         <div className="col-span-2">
           <span className="label">{s.why}</span>
           <div className="mt-1">
@@ -222,8 +224,8 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
           </div>
         </div>
         <label className="col-span-2 flex items-center gap-3 rounded-inner bg-paper-2 px-3 py-2 text-[14px] font-semibold">
-          <input type="checkbox" className="check" checked={crew.demo} onChange={(e) => setCrew({ demo: e.target.checked })} />
-          {s.demo}
+          <input type="checkbox" className="check" checked={demo} disabled={!realAllowed} onChange={(e) => setCrew({ demo: e.target.checked })} />
+          <span>{s.demo}{!realAllowed && <span className="block text-[12px] font-normal text-muted">{s.demoOnly}</span>}</span>
         </label>
       </div>
     </section>
@@ -448,7 +450,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
           <h1 className="text-[26px] font-bold leading-tight text-accent lg:text-[22px] short:text-[20px]">{s.title}</h1>
           {/* The same point is made under question 2, so the subtitle is for phones only. */}
           <p className="mt-1 text-[15px] text-ink-2 lg:hidden">{s.subtitle}</p>
-          {crew.demo && <div className="mt-3 lg:mt-1"><ExerciseBand compact label="DEMO / अभ्यास" note={wide ? undefined : s.demo} className="lg:inline-flex lg:px-2 lg:py-0.5" /></div>}
+          {demo && <div className="mt-3 lg:mt-1"><ExerciseBand compact label="DEMO / अभ्यास" note={wide ? undefined : s.demo} className="lg:inline-flex lg:px-2 lg:py-0.5" /></div>}
         </div>
         {wide && <div className="min-w-0 flex-1">{autoCard}</div>}
       </div>

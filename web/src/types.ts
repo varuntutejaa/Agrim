@@ -107,7 +107,7 @@ export type DrainageLayers = {
   drains: GeoJSON.FeatureCollection;
 };
 
-export type View = "home" | "forecast" | "simulator" | "drainage" | "ops" | "field" | "about";
+export type View = "home" | "forecast" | "simulator" | "drainage" | "ops" | "field" | "about" | "login";
 export type AboutTab = "about" | "backtest" | "overrides" | "data" | "sensors" | "sources";
 
 // --- Risk forecast (milestone 3, see model/rules.py and docs/MODEL.md) ---

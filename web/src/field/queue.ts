@@ -19,7 +19,8 @@ export type Sender = (p: Payload) => Promise<unknown>;
 export class SendError extends Error {
   constructor(public status: number, message: string) { super(message); }
   /** No connection, a timeout or a server hiccup: try again later. A 4xx means the report itself needs fixing. */
-  get retry(): boolean { return this.status === 0 || this.status === 429 || this.status >= 500; }
+  // No connection, signed out, rate-limited or a server hiccup: keep the report and try again later.
+  get retry(): boolean { return this.status === 0 || this.status === 401 || this.status === 429 || this.status >= 500; }
 }
 
 export async function enqueue(store: QueueStore, payload: Payload): Promise<Queued> {

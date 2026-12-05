@@ -62,19 +62,21 @@ def test_feedback_and_checklist(ops_db):
     assert len(ticks) == 1 and ticks[0]["done"] is False and ticks[0]["officer"] == "Ravi"
 
 
-def test_desk_code_guards_live_writes_only(monkeypatch):
-    """With OPS_TOKEN set, live writes need the desk code; drills don't."""
+def test_live_writes_need_an_officer_drills_need_a_dashboard_role(monkeypatch):
+    """Live desk writes need 'ops:write'; drills need only 'dashboard:view'; the officer
+    recorded is the signed-in username. (SYNTHETIC test accounts.)"""
     from fastapi import HTTPException
-    from api import main
-    monkeypatch.setenv("OPS_TOKEN", "test-code")
+    from api import auth, main
     monkeypatch.setattr(main.db, "configured", lambda: True)
-    main._desk_guard(None, live=False)
-    main._desk_guard("test-code", live=True)
-    with pytest.raises(HTTPException) as e:
-        main._desk_guard(None, live=True)
-    assert e.value.status_code == 401
-    with pytest.raises(HTTPException):
-        main._desk_guard("wrong", live=True)
+    viewer = auth.public_user({"username": "t-viewer", "role": "viewer", "zone": None})
+    officer = auth.public_user({"username": "t-officer", "role": "officer", "zone": "III"})
+    crew = auth.public_user({"username": "t-crew", "role": "crew", "zone": "III"})
+    assert main._desk_guard(viewer, live=False) == "t-viewer"
+    assert main._desk_guard(officer, live=True) == "t-officer"
+    for who, live, code in [(None, False, 401), (viewer, True, 403), (crew, False, 403)]:
+        with pytest.raises(HTTPException) as e:
+            main._desk_guard(who, live=live)
+        assert e.value.status_code == code
 
 
 def test_red_to_green_needs_a_second_officer(ops_db):

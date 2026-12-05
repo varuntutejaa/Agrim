@@ -1,4 +1,5 @@
 // Thin wrappers around the Agrim API.
+import { authHeaders, sessionEnded } from "./auth";
 import { tracked } from "./server";
 import type {
   CheckItem, CheckTick, DrainageLayers, FeedbackRecord, HotspotCollection, Orders, OverrideRecord, RainCollection,
@@ -9,8 +10,9 @@ import type {
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 async function getJson<T>(path: string): Promise<T> {
-  const res = await tracked(fetch(`${API_URL}${path}`));
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  const res = await tracked(fetch(`${API_URL}${path}`, { headers: authHeaders() }));
+  if (res.status === 401) sessionEnded();
+  if (!res.ok) throw new ApiError(res.status, `${path} failed: ${res.status}`);
   return res.json() as Promise<T>;
 }
 
@@ -78,13 +80,6 @@ export async function simulate(req: SimRequest, signal?: AbortSignal): Promise<S
 
 // --- MCG operations desk ---
 
-/** Desk code (only needed when the server sets OPS_TOKEN). Kept in this browser only. */
-const DESK_KEY = "agrim.deskCode";
-export const deskCode = {
-  get: () => { try { return localStorage.getItem(DESK_KEY) ?? ""; } catch { return ""; } },
-  set: (v: string) => { try { localStorage.setItem(DESK_KEY, v); } catch { /* private mode */ } },
-};
-
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -92,9 +87,10 @@ export class ApiError extends Error {
 async function send<T>(path: string, body: unknown): Promise<T> {
   const res = await tracked(fetch(`${API_URL}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(deskCode.get() ? { "x-agrim-desk": deskCode.get() } : {}) },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(body),
   }));
+  if (res.status === 401) sessionEnded();
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
     const msg = typeof detail.detail === "string" ? detail.detail : `Request failed (${res.status})`;

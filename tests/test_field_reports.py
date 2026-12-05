@@ -14,17 +14,19 @@ from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
 
-from api import field, field_store
+from api import auth, field, field_store
 from pipeline import export_field_reports as ex
 
 IST = ZoneInfo("Asia/Kolkata")
 HHC = (28.436014, 77.010327)            # Hero Honda Chowk (H002) in data/field/locations.csv
+# Signed-in staff (SYNTHETIC test accounts; see api/auth.py for the roles).
+CREW = auth.public_user({"username": "t-crew-1", "role": "crew", "zone": "III"})
+CREW2 = auth.public_user({"username": "t-crew-2", "role": "crew", "zone": "III"})
+VIEWER = auth.public_user({"username": "t-viewer", "role": "viewer", "zone": None})
 
 
 @pytest.fixture(autouse=True)
 def memory_store(monkeypatch):
-    monkeypatch.delenv("CREW_TOKEN", raising=False)
-    monkeypatch.delenv("OPS_TOKEN", raising=False)
     field._rate.clear()
     yield field_store.reset_for_tests("sqlite::memory:")
 
@@ -92,21 +94,21 @@ def test_one_place_and_a_sane_time():
 def test_far_from_spot_needs_a_reason():
     far = (HHC[0] + 0.006, HHC[1])                         # ~670 m north
     with pytest.raises(HTTPException) as e:
-        field.submit(body(lat=far[0], lon=far[1]), None)
+        field.submit(body(lat=far[0], lon=far[1]), CREW)
     assert e.value.status_code == 422 and "give a reason" in e.value.detail
-    out = field.submit(body(lat=far[0], lon=far[1], distance_reason="pin is on the wrong side of the flyover"), None)
+    out = field.submit(body(lat=far[0], lon=far[1], distance_reason="pin is on the wrong side of the flyover"), CREW)
     assert "far_from_spot" in out["warnings"]
     assert 600 < out["report"]["distance_to_spot_m"] < 750
 
 
 def test_near_spot_has_no_warning():
-    out = field.submit(body(lat=HHC[0] + 0.001, lon=HHC[1]), None)       # ~110 m
+    out = field.submit(body(lat=HHC[0] + 0.001, lon=HHC[1]), CREW)       # ~110 m
     assert out["warnings"] == [] and out["report"]["distance_to_spot_m"] < 300
 
 
 # ---- photos: EXIF stripped, at most 1600 px, old photo warned ------------------------------------
 def test_photo_is_reencoded_without_exif():
-    out = field.submit(body(water=True, depth_class="knee", duration_class="1to3h", photo_b64=jpeg_b64()), None)
+    out = field.submit(body(water=True, depth_class="knee", duration_class="1to3h", photo_b64=jpeg_b64()), CREW)
     rep = out["report"]
     data = field_store.store().get_photo(rep["photo_url"].rsplit("/", 1)[-1])
     im = Image.open(io.BytesIO(data))
@@ -117,37 +119,40 @@ def test_photo_is_reencoded_without_exif():
 
 def test_old_photo_is_warned_not_blocked():
     out = field.submit(body(water=True, depth_class="ankle", duration_class="lt1h", photo_b64=jpeg_b64(with_exif=False),
-                            photo_taken_at=datetime.now(IST) - timedelta(hours=5)), None)
+                            photo_taken_at=datetime.now(IST) - timedelta(hours=5)), CREW)
     assert "photo_older_than_2h" in out["warnings"]
 
 
 # ---- offline queue: a resend of the same report is stored once ---------------------------------------
 def test_resend_of_the_same_report_is_stored_once():
     b = body(client_id="queued-0001-abcd")
-    first, again = field.submit(b, None), field.submit(b, None)
+    first, again = field.submit(b, CREW), field.submit(b, CREW)
     assert first["created"] and not again["created"]
     assert first["report"]["id"] == again["report"]["id"]
     assert len(field_store.store().list_reports()) == 1
 
 
-# ---- crew code and rate limit ---------------------------------------------------------------------------
-def test_crew_code_needed_for_real_reports_not_demo(monkeypatch):
-    monkeypatch.setenv("CREW_TOKEN", "crew-secret")
+# ---- sign-in, roles and rate limit -----------------------------------------------------------------------
+def test_reports_need_a_sign_in_and_real_ones_need_field_submit():
     with pytest.raises(HTTPException) as e:
-        field.submit(body(), None)
+        field.submit(body(), None)                                   # the public can't send reports
     assert e.value.status_code == 401
-    assert field.submit(body(is_demo=True), None)["created"]
-    assert field.submit(body(), "crew-secret")["created"]
+    with pytest.raises(HTTPException) as e:
+        field.submit(body(), VIEWER)                                 # viewer: demo only
+    assert e.value.status_code == 403
+    assert field.submit(body(is_demo=True), VIEWER)["created"]
+    out = field.submit(body(reporter_id="SOMEONE-ELSE"), CREW)
+    assert out["report"]["reporter_id"] == "t-crew-1"                # the signed-in id, not what the form says
 
 
 def test_rate_limit_per_reporter(monkeypatch):
     monkeypatch.setenv("FIELD_RATE_PER_HOUR", "2")
-    field.submit(body(), None)
-    field.submit(body(), None)
+    field.submit(body(), CREW)
+    field.submit(body(), CREW)
     with pytest.raises(HTTPException) as e:
-        field.submit(body(), None)
+        field.submit(body(), CREW)
     assert e.value.status_code == 429
-    assert field.submit(body(reporter_id="T-CREW-2"), None)["created"]
+    assert field.submit(body(), CREW2)["created"]
 
 
 # ---- review ------------------------------------------------------------------------------------------
@@ -158,7 +163,7 @@ def test_reject_needs_a_reason():
 
 
 def test_approving_a_new_place_can_add_it():
-    rep = field.submit(body(location_id=None, new_place_name="Sector 99 underpass", lat=28.45, lon=76.98), None)["report"]
+    rep = field.submit(body(location_id=None, new_place_name="Sector 99 underpass", lat=28.45, lon=76.98), CREW)["report"]
     out = field.review(rep["id"], field.ReviewIn(decision="approve", reviewer="Officer A", add_location=True))
     assert out["added_location"] and out["report"]["location_id"] == out["added_location"]
     assert any(x["location_id"] == out["added_location"] for x in field.locations())
@@ -208,7 +213,7 @@ def test_export_only_approved_non_demo_one_row_per_day(tmp_path):
     if t0 > datetime.now(IST):
         t0 -= timedelta(days=1)
     photo = jpeg_b64(size=(800, 600))
-    mk = lambda **kw: field.submit(body(observed_at=t0, **kw), None)["report"]["id"]  # noqa: E731
+    mk = lambda **kw: field.submit(body(observed_at=t0, **kw), CREW)["report"]["id"]  # noqa: E731
     # H002: two approved "yes" the same day (keep the deeper) plus an approved "no".
     a = mk(water=True, depth_class="ankle", duration_class="lt1h", photo_b64=photo)
     b = mk(water=True, depth_class="waist", duration_class="1to3h", photo_b64=photo)
@@ -245,13 +250,13 @@ def test_pin_is_stored_and_checked():
         body(pin_lat=28.4362)
     with pytest.raises(ValidationError, match="outside Gurugram"):
         body(pin_lat=19.07, pin_lon=72.87)
-    rep = field.submit(body(pin_lat=28.43611, pin_lon=77.01042), None)["report"]
+    rep = field.submit(body(pin_lat=28.43611, pin_lon=77.01042), CREW)["report"]
     assert (rep["pin_lat"], rep["pin_lon"]) == (28.43611, 77.01042)
 
 
 def test_new_place_uses_the_pin_when_approved(tmp_path):
     rep = field.submit(body(location_id=None, new_place_name="Pinned underpass", lat=28.4500, lon=76.9800,
-                            pin_lat=28.4504, pin_lon=76.9807), None)["report"]
+                            pin_lat=28.4504, pin_lon=76.9807), CREW)["report"]
     out = field.review(rep["id"], field.ReviewIn(decision="approve", reviewer="Officer A", add_location=True))
     place = next(x for x in field.locations() if x["location_id"] == out["added_location"])
     assert (place["lat"], place["lon"]) == (28.4504, 76.9807)
@@ -262,5 +267,5 @@ def test_new_place_uses_the_pin_when_approved(tmp_path):
 
 def test_a_new_place_can_be_given_by_pin_alone():
     rep = field.submit(body(location_id=None, new_place_name="Pin only", lat=None, lon=None,
-                            pin_lat=28.47, pin_lon=77.06), None)["report"]
+                            pin_lat=28.47, pin_lon=77.06), CREW)["report"]
     assert rep["lat"] is None and rep["pin_lat"] == 28.47

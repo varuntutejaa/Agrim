@@ -19,6 +19,11 @@ Endpoints so far:
   GET  /simulate/events     curated past days for one-tap replay
   GET  /simulate/dates      every monsoon day on record with rain
 
+  Access (api/auth.py): the public endpoints need no login. The MCG desk endpoints
+  need a staff sign-in (POST /auth/login) and a role that allows the action:
+  live writes need 'ops:write' (officer, admin); drills and desk reads need
+  'dashboard:view' (viewer, officer, admin).
+
   MCG operations (milestone 5; stored in Neon Postgres, see api/db.py):
   GET  /orders/{zone}       SMS-style orders per zone from the live forecast ("all" for every zone)
   POST /orders/exercise     the same, for a simulated storm (marked EXERCISE)
@@ -49,7 +54,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -85,6 +90,8 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 # Field Flood Reports (api/field.py): crew checks, desk review, photos.
 from api.field import router as field_router  # noqa: E402
 app.include_router(field_router)
+from api import auth  # noqa: E402
+app.include_router(auth.router)
 
 
 @app.get("/health")
@@ -214,15 +221,14 @@ def simulate_dates():
 
 # --- MCG operations (milestone 5) -------------------------------------------------------
 
-def _desk_guard(x_agrim_desk: str | None, live: bool = True):
-    """Writes need the database. Live writes also need the desk code when OPS_TOKEN
-    is set; exercise (drill) writes don't, so judges and trainees can run a drill.
-    Drills are logged separately and never change the live forecast or scorecard."""
+def _desk_guard(user: dict | None, live: bool = True) -> str:
+    """Writes need the database and a signed-in staff member (api/auth.py). Live writes
+    need the 'ops:write' permission (officer, admin); drills need only 'dashboard:view',
+    so viewers and trainees can practise. Drills are logged separately and never change
+    the live forecast or scorecard. Returns the username recorded as the officer."""
     if not db.configured():
         raise HTTPException(503, "Database not configured: add DATABASE_URL (Neon) to .env.")
-    token = os.getenv("OPS_TOKEN", "")
-    if live and token and x_agrim_desk != token:
-        raise HTTPException(401, "Desk code missing or wrong.")
+    return auth.check(user, "ops:write" if live else "dashboard:view")["username"]
 
 
 def _known_ids() -> set:
@@ -237,7 +243,7 @@ def _ops_call(fn, *args, **kwargs):
 
 
 @app.get("/orders/{zone}")
-def orders(zone: str, window: str = "next_24h"):
+def orders(zone: str, window: str = "next_24h", user: dict = Depends(auth.require("dashboard:view"))):
     from model.orders import build_orders
     if window not in ("next_24h", "day_2"):
         raise HTTPException(422, "window must be next_24h or day_2")
@@ -249,13 +255,13 @@ class ExerciseOrdersRequest(SimulateRequest):
 
 
 @app.post("/orders/exercise")
-def orders_exercise(body: ExerciseOrdersRequest):
+def orders_exercise(body: ExerciseOrdersRequest, user: dict = Depends(auth.require("dashboard:view"))):
     from model.orders import build_orders
     return build_orders(simulate(body), zone=body.zone, window="next_24h", exercise=True)
 
 
 class OverrideRequest(BaseModel):
-    officer: str
+    officer: str = ""   # ignored: the signed-in username is recorded
     hotspot_id: str
     new_level: str
     reason: str
@@ -277,41 +283,41 @@ def _live_model_level(hotspot_id: str) -> str | None:
 
 
 @app.post("/override")
-def create_override(body: OverrideRequest, x_agrim_desk: str | None = Header(default=None)):
-    _desk_guard(x_agrim_desk, live=not body.is_exercise)
+def create_override(body: OverrideRequest, user: dict | None = Depends(auth.optional_user)):
+    officer = _desk_guard(user, live=not body.is_exercise)
     model_level = body.model_level if body.is_exercise else (_live_model_level(body.hotspot_id) or body.model_level)
-    return _ops_call(ops.create_override, body.officer, body.hotspot_id, body.new_level, body.reason,
+    return _ops_call(ops.create_override, officer, body.hotspot_id, body.new_level, body.reason,
                      body.valid_hours, body.is_exercise, model_level, body.run_id, _known_ids(),
                      requested_by=body.requested_by)
 
 
 
 class RevokeRequest(BaseModel):
-    officer: str
+    officer: str = ""   # ignored: the signed-in username is recorded
 
 
 @app.post("/override/{override_id}/revoke")
-def revoke_override(override_id: int, body: RevokeRequest, x_agrim_desk: str | None = Header(default=None)):
-    _desk_guard(x_agrim_desk, live=not (db.configured() and ops.override_is_exercise(override_id)))
-    return _ops_call(ops.revoke_override, override_id, body.officer)
+def revoke_override(override_id: int, body: RevokeRequest, user: dict | None = Depends(auth.optional_user)):
+    officer = _desk_guard(user, live=not (db.configured() and ops.override_is_exercise(override_id)))
+    return _ops_call(ops.revoke_override, override_id, officer)
 
 
 @app.post("/override/{override_id}/approve")
-def approve_override(override_id: int, body: RevokeRequest, x_agrim_desk: str | None = Header(default=None)):
+def approve_override(override_id: int, body: RevokeRequest, user: dict | None = Depends(auth.optional_user)):
     """Second officer's sign-off on a Red-to-Green override."""
-    _desk_guard(x_agrim_desk, live=not (db.configured() and ops.override_is_exercise(override_id)))
-    return _ops_call(ops.approve_override, override_id, body.officer)
+    officer = _desk_guard(user, live=not (db.configured() and ops.override_is_exercise(override_id)))
+    return _ops_call(ops.approve_override, override_id, officer)
 
 
 @app.get("/overrides")
-def overrides(limit: int = 50):
+def overrides(limit: int = 50, user: dict = Depends(auth.require("dashboard:view"))):
     if not db.configured():
         return {"available": False, "overrides": []}
     return {"available": True, "overrides": ops.override_log(min(limit, 200))}
 
 
 class FeedbackRequest(BaseModel):
-    officer: str
+    officer: str = ""   # ignored: the signed-in username is recorded
     hotspot_id: str
     event_date: str
     flooded: bool
@@ -321,14 +327,14 @@ class FeedbackRequest(BaseModel):
 
 
 @app.post("/feedback")
-def create_feedback(body: FeedbackRequest, x_agrim_desk: str | None = Header(default=None)):
-    _desk_guard(x_agrim_desk)
-    return _ops_call(ops.create_feedback, body.officer, body.hotspot_id, body.event_date, body.flooded,
+def create_feedback(body: FeedbackRequest, user: dict | None = Depends(auth.optional_user)):
+    officer = _desk_guard(user)
+    return _ops_call(ops.create_feedback, officer, body.hotspot_id, body.event_date, body.flooded,
                      body.depth, body.duration_hours, body.notes, _known_ids())
 
 
 @app.get("/feedback")
-def feedback(limit: int = 50):
+def feedback(limit: int = 50, user: dict = Depends(auth.require("dashboard:view"))):
     if not db.configured():
         return {"available": False, "feedback": []}
     return {"available": True, "feedback": ops.feedback_log(min(limit, 200))}
@@ -340,25 +346,25 @@ class CheckRequest(BaseModel):
     hotspot_id: str = ""
     item: str
     done: bool
-    officer: str
+    officer: str = ""   # ignored: the signed-in username is recorded
 
 
 @app.get("/checklist")
-def get_checklist(run_key: str):
+def get_checklist(run_key: str, user: dict = Depends(auth.require("dashboard:view"))):
     if not db.configured():
         return {"available": False, "ticks": []}
     return {"available": True, "ticks": ops.checklist(run_key)}
 
 
 @app.post("/checklist")
-def set_checklist(body: CheckRequest, x_agrim_desk: str | None = Header(default=None)):
-    _desk_guard(x_agrim_desk, live=body.run_key != "exercise")
-    return _ops_call(ops.set_check, body.run_key, body.zone, body.hotspot_id, body.item, body.done, body.officer)
+def set_checklist(body: CheckRequest, user: dict | None = Depends(auth.optional_user)):
+    officer = _desk_guard(user, live=body.run_key != "exercise")
+    return _ops_call(ops.set_check, body.run_key, body.zone, body.hotspot_id, body.item, body.done, officer)
 
 
 @app.post("/exercise/reset")
-def exercise_reset(x_agrim_desk: str | None = Header(default=None)):
-    _desk_guard(x_agrim_desk, live=False)
+def exercise_reset(user: dict | None = Depends(auth.optional_user)):
+    _desk_guard(user, live=False)
     ops.reset_exercise()
     return {"ok": True}
 
@@ -402,7 +408,7 @@ def alerts_public(window: str = "next_24h"):
 
 
 @app.post("/alerts/draft")
-def alerts_draft(req: AlertRequest):
+def alerts_draft(req: AlertRequest, user: dict = Depends(auth.require("dashboard:view"))):
     from model.alerts import alert_for, citizen_items
     result, window, exercise = _result_for(req)
     items = [i for i in citizen_items(result, window, exercise) if i["level"] == "red"]
@@ -411,19 +417,16 @@ def alerts_draft(req: AlertRequest):
 
 
 class SendRequest(AlertRequest):
-    officer: str
+    officer: str = ""   # ignored: the signed-in username is recorded
     hotspot_ids: list[str] = Field(min_length=1, max_length=200)
 
 
 @app.post("/alerts/send")
-def alerts_send(req: SendRequest, x_agrim_desk: str | None = Header(default=None)):
+def alerts_send(req: SendRequest, user: dict | None = Depends(auth.optional_user)):
     """Re-creates the messages on the server (never sends text from the request) and sends them."""
     from api import notify
     from model.alerts import alert_for, citizen_items
-    _desk_guard(x_agrim_desk, live=req.source != "exercise")
-    officer = " ".join(req.officer.split())[:80]
-    if len(officer) < 2:
-        raise HTTPException(422, "Enter your name to approve alerts.")
+    officer = _desk_guard(user, live=req.source != "exercise")
     result, window, exercise = _result_for(req)
     chosen = set(req.hotspot_ids)
     alerts = [alert_for(i, exercise) for i in citizen_items(result, window, exercise)
@@ -440,7 +443,7 @@ def alerts_send(req: SendRequest, x_agrim_desk: str | None = Header(default=None
 
 
 @app.get("/alerts/log")
-def alerts_log(limit: int = 50):
+def alerts_log(limit: int = 50, user: dict = Depends(auth.require("dashboard:view"))):
     if not db.configured():
         return {"available": False, "alerts": []}
     return {"available": True, "alerts": ops.alert_log(min(limit, 200))}
