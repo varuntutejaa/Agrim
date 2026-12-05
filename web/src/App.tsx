@@ -14,6 +14,11 @@ import {
 import AboutSection from "./components/about/AboutSection";
 import DrainagePanel, { type DrainageMode } from "./components/DrainagePanel";
 import PlacePanel, { type XFactorEntry } from "./components/PlacePanel";
+import FieldReportPage from "./field/FieldReportPage";
+import FieldReviewTab from "./field/FieldReviewTab";
+import { type RainStatus, fetchRainStatus } from "./field/api";
+import type { Trigger } from "./field/logic";
+import { fieldText } from "./field/strings";
 import LayerBox from "./components/LayerBox";
 import type { MapOpen } from "./components/LandingPage";
 import SquadPanel from "./components/SquadPanel";
@@ -29,7 +34,7 @@ import Masthead, { type MapMode } from "./components/Masthead";
 import OpsDesk from "./components/OpsDesk";
 import ServerBanner from "./components/ServerBanner";
 import SimulatorPanel, { type SimMode } from "./components/SimulatorPanel";
-import { ExerciseBand } from "./components/ui";
+import { ExerciseBand, TextTabs } from "./components/ui";
 import { type Lang, savedLang, saveLang, t } from "./i18n";
 import { useRoute } from "./route";
 import { useServerState } from "./server";
@@ -60,7 +65,7 @@ export default function App() {
 
   // Hindi applies to the public views (home, forecast) and the masthead; officer tools stay in English.
   const [langChoice, setLangChoice] = useState<Lang>(savedLang);
-  const lang: Lang = view === "forecast" ? langChoice : "en";
+  const lang: Lang = view === "forecast" || view === "field" ? langChoice : "en";
   const onLang = (l: Lang) => {
     setLangChoice(l);
     saveLang(l);
@@ -70,6 +75,16 @@ export default function App() {
   }, [lang]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Field Flood Reports: rain trigger (checked every 10 minutes), which form trigger, which desk tab.
+  const [rainStatus, setRainStatus] = useState<RainStatus | null>(null);
+  const [fieldTrigger, setFieldTrigger] = useState<Trigger>("manual");
+  const [deskTab, setDeskTab] = useState<"ops" | "field">("ops");
+  useEffect(() => {
+    const check = () => fetchRainStatus().then(setRainStatus).catch(() => {});
+    check();
+    const t = setInterval(check, 10 * 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   // The Map page ("forecast" view): the map alone, full width. A click on a hotspot opens
   // its details on the left; "Show drainage" adds the drainage layers and their lists.
@@ -331,6 +346,15 @@ export default function App() {
     ? (simStored ? "Showing a stored run of the opening storm." : null)
     : (riskStored && ageHours !== null && (view === "home" || view === "forecast") ? t(lang).storedNote(t(lang).ago(ageHours)) : null);
   const banner = <ServerBanner state={server} lang={lang} note={storedNote} />;
+  // Rain trigger: while it rains in Gurugram, ask crews for field checks (not on the form itself).
+  const rainBanner = rainStatus?.rain_active && view !== "field" && (
+    <div role="status" className="flex flex-wrap items-center gap-3 border-b border-accent bg-accent-soft px-4 py-2.5 text-[14px] md:px-6">
+      <span className="font-semibold text-accent">🌧 {fieldText(lang).rainBanner}</span>
+      <button type="button" className="btn btn--sm btn--primary ml-auto" onClick={() => { setFieldTrigger("rain_banner"); go("field"); }}>
+        {fieldText(lang).openForm}
+      </button>
+    </div>
+  );
   const errorBar = error && (
     <div role="alert" className="flex items-center gap-3 border-b border-accent-2 bg-paper-2 px-4 py-2 text-[14px] font-medium text-ink md:px-6">
       <span className="h-2 w-2 shrink-0 rounded-full bg-accent-2" aria-hidden />
@@ -340,17 +364,26 @@ export default function App() {
   );
 
   // Full-page views (no map).
-  if (view === "home" || view === "about" || view === "ops") {
+  if (view === "home" || view === "about" || view === "ops" || view === "field") {
     return (
       <div className="flex h-full flex-col">
         {masthead}
         {banner}
+        {rainBanner}
         {errorBar}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip bg-paper">
           <main id="main" className="text-scale">
           {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={goTo} openMap={openMap} />}
           {view === "about" && <AboutSection tab={route.tab} onTab={(t) => go("about", t)} />}
+          {view === "field" && <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />}
           {view === "ops" && (
+            <div className="mx-auto max-w-[1360px] px-4 pt-6 md:px-10">
+              <TextTabs label="Desk" size="md" value={deskTab} onChange={setDeskTab}
+                options={[{ key: "ops" as const, label: "Operations" }, { key: "field" as const, label: "Field reports" }]} />
+            </div>
+          )}
+          {view === "ops" && deskTab === "field" && <FieldReviewTab />}
+          {view === "ops" && deskTab === "ops" && (
             <OpsDesk
               source={opsSource}
               onSource={setOpsSource}
@@ -374,6 +407,7 @@ export default function App() {
     <div className="flex h-full flex-col">
       {masthead}
       {banner}
+      {rainBanner}
       {errorBar}
       {pinMode && (
         <div className="border-b border-rule bg-paper-2 px-4 py-2 text-[13px] text-ink md:px-6">

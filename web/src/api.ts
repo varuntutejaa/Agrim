@@ -6,7 +6,7 @@ import type {
   SimResult,
 } from "./types";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await tracked(fetch(`${API_URL}${path}`));

@@ -13,7 +13,7 @@ import NavMenu, { type MenuItem } from "./NavMenu";
 import { useActiveInView } from "./ui";
 
 // "forecast" is the Map page; drainage and the simulator are modes of it, not pages of their own.
-const VIEW_KEYS: View[] = ["home", "forecast", "ops", "about"];
+const VIEW_KEYS: View[] = ["home", "forecast", "ops", "field", "about"];
 
 export type MapMode = "live" | "drainage" | "sim" | "xfactor";
 export type MapState = { sim: boolean; drainage: boolean; xFactor: boolean };
@@ -51,6 +51,7 @@ const ICON: Record<string, React.ReactNode> = {
   forecast: <path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3Zm0 0v15m6-12v15" />,
   ops: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4" /></>,
   about: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></>,
+  field: <><path d="M4 8h3l2-3h6l2 3h3v11H4V8Z" /><circle cx="12" cy="13" r="3.5" /></>,
 };
 
 const ABOUT_ITEMS: [AboutTab, string, string][] = [

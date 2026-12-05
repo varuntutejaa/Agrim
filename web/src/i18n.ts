@@ -28,7 +28,7 @@ const STR = {
     homeLabel: "Agrim home",
     flag: "Flag of India",
     storedLabel: "Stored copy",
-    tabs: { home: "Home", forecast: "Map", simulator: "Simulator", drainage: "Drainage", ops: "MCG desk", about: "About" },
+    tabs: { home: "Home", forecast: "Map", simulator: "Simulator", drainage: "Drainage", ops: "MCG desk", field: "Field check", about: "About" },
     showDrainage: "Show drainage",
     nav: {
       mapMenu: "Map views", aboutMenu: "About pages", live: "Live forecast", liveShort: "Live", old: "Old forecast",
@@ -122,7 +122,7 @@ const STR = {
     homeLabel: "Agrim होम",
     flag: "भारत का राष्ट्रीय ध्वज",
     storedLabel: "सहेजी गई प्रति",
-    tabs: { home: "होम", forecast: "नक्शा", simulator: "सिम्युलेटर", drainage: "जल निकासी", ops: "MCG डेस्क", about: "परिचय" },
+    tabs: { home: "होम", forecast: "नक्शा", simulator: "सिम्युलेटर", drainage: "जल निकासी", ops: "MCG डेस्क", field: "फ़ील्ड जाँच", about: "परिचय" },
     showDrainage: "जल निकासी दिखाएँ",
     nav: {
       mapMenu: "नक्शे के दृश्य", aboutMenu: "परिचय के पन्ने", live: "लाइव पूर्वानुमान", liveShort: "लाइव", old: "पुराना पूर्वानुमान",
