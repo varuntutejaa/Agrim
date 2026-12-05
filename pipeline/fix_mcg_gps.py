@@ -56,6 +56,10 @@ QUERY = {
     "MCG-142": "Sector 5, Gurugram",
     "MCG-152": "Shingha Chowk, Gurugram",
 }
+# Places OpenStreetMap lacks: their Wikidata entry (a village's coordinates), used only as an
+# approximate centre. Bandhwari: OSM has the landfill only, not the village.
+WIKIDATA = {"MCG-076": "Q4854574"}
+
 # Unnumbered lines of the list that carry a numbered entry's GPS: (line's name, entry it belongs to).
 MERGE = {"Opposite Sheeba Apartment GH-I sector 28": "MCG-096"}
 
@@ -77,6 +81,21 @@ def osm(query: str):
 
     hits = cached_get("nominatim-study-area:" + query, fetch, False)
     return hits[0] if hits else None
+
+
+def wikidata_place(qid: str):
+    """(lat, lon, label) of a Wikidata entry's coordinate location (P625), cached."""
+    def fetch():
+        import time
+        time.sleep(1.1)
+        r = requests.get(f"https://www.wikidata.org/wiki/Special:EntityData/{qid}.json",
+                         headers={"User-Agent": USER_AGENT}, timeout=30)
+        r.raise_for_status()
+        ent = r.json()["entities"][qid]
+        c = ent["claims"]["P625"][0]["mainsnak"]["datavalue"]["value"]
+        return {"lat": c["latitude"], "lon": c["longitude"], "label": ent["labels"]["en"]["value"],
+                "description": ent.get("descriptions", {}).get("en", {}).get("value", "")}
+    return cached_get("wikidata:" + qid, fetch, False)
 
 
 def one_char_fixes(text: str):
@@ -171,6 +190,11 @@ def main():
             row.update(status="corrected", lat=f"{c[0]:.7f}".rstrip("0").rstrip("."), lon=f"{c[1]:.7f}".rstrip("0").rstrip("."),
                        method="one-character fix", evidence=why,
                        osm_km=f"{tt._km((c[0], c[1]), here):.2f}" if here else "")
+        elif not here and pid in WIKIDATA:
+            wd = wikidata_place(WIKIDATA[pid])
+            row.update(status="approximate", lat=f"{wd['lat']:.6f}", lon=f"{wd['lon']:.6f}", method="Wikidata place",
+                       evidence=f"no usable GPS and no OpenStreetMap village; centre of {wd['label']} ({wd['description']}) "
+                                f"on Wikidata {WIKIDATA[pid]}, not the exact spot", osm_km="")
         elif here:
             row.update(status="approximate", lat=f"{here[0]:.6f}", lon=f"{here[1]:.6f}", method="OpenStreetMap place",
                        evidence=f"no usable GPS; centre of {hit['display_name'].split(',')[0]} on OpenStreetMap ({hit.get('type')}), "

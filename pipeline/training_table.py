@@ -1,4 +1,4 @@
-"""Build the hotspot training table that the Map page shows.
+"""Build the hotspot training table (a dataset for the model; the map no longer shows it).
 
 One row per hotspot and hour, with the 20 columns of the training-table spec
 (hotspot_id ... flood_reported). Every value comes from a public source or is
@@ -6,7 +6,7 @@ computed from one. Nothing is typed in by hand, and a value that can't be
 found stays blank.
 
 Run from the repo root:
-    python -m pipeline.training_table          # writes web/public/layers/training_table.json
+    python -m pipeline.training_table          # writes data/training_table.json
 
 Hotspots
   data/mcg_hotspots.csv: MCG's monsoon list of waterlogging hotspots ("Waterlogging
@@ -59,7 +59,7 @@ from shapely.strtree import STRtree
 from pipeline.config import BUILTUP_TIF, DATA_DIR, DEM_BBOX, DEM_TIF, NETWORK_DIR, ROOT, UTM_CRS, WATERWAYS_GEOJSON
 
 IST = ZoneInfo("Asia/Kolkata")
-OUT = ROOT / "web" / "public" / "layers" / "training_table.json"
+OUT = DATA_DIR / "training_table.json"       # a dataset for the model; not shown on the map
 HOTSPOT_LIST = DATA_DIR / "mcg_hotspots.csv"
 GPS_FIXES = DATA_DIR / "mcg_gps_fixes.csv"
 CACHE = DATA_DIR / "cache" / "training_table"
@@ -130,11 +130,22 @@ def read_list(path=HOTSPOT_LIST, apply_fixes=True, fixes_path=GPS_FIXES):
     With apply_fixes, broken GPS is replaced by data/mcg_gps_fixes.csv where it has a fix."""
     fixes = load_fixes(fixes_path) if apply_fixes else {}
     points, skipped, unnumbered = [], [], 0
-    for r in csv.DictReader(Path(path).open()):
+    rows = list(csv.DictReader(Path(path).open()))
+    # A serial shared by several lines (merged cells in the source, e.g. 117, 124): MCG-117a, MCG-117b ...
+    per_serial: dict[str, int] = {}
+    for r in rows:
+        if r["sr_no"].strip():
+            per_serial[r["sr_no"].strip()] = per_serial.get(r["sr_no"].strip(), 0) + 1
+    seen: dict[str, int] = {}
+    for r in rows:
         sr = r["sr_no"].strip()
         if not sr:
             unnumbered += 1
-        base = f"MCG-{int(sr):03d}" if sr else f"MCG-X{unnumbered}"
+        if sr and per_serial[sr] > 1:
+            seen[sr] = seen.get(sr, 0) + 1
+            base = f"MCG-{int(sr):03d}{'abcdefgh'[seen[sr] - 1]}"
+        else:
+            base = f"MCG-{int(sr):03d}" if sr else f"MCG-X{unnumbered}"
         name = r["hotspot_name"].strip()
         fix = fixes.get(base)
         if fix and fix["status"] == "merged":

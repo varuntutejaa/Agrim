@@ -30,8 +30,14 @@ def test_printed_gps_is_never_edited_and_every_fix_has_evidence():
 
 def test_entries_without_evidence_stay_off_the_map():
     fixes = {r["id"]: r for r in csv.DictReader(fx.OUT.open())}
-    assert fixes["MCG-076"]["status"] == "not_found"            # Bandhwari: both numbers off, no OSM village
-    assert fixes["MCG-078"]["status"] == fixes["MCG-079"]["status"] == "not_found"
+    assert fixes["MCG-076"]["status"] == "approximate"          # Bandhwari: village centre from Wikidata (OSM has no village)
+    assert "Wikidata Q4854574" in fixes["MCG-076"]["evidence"]
+    assert fixes["MCG-078"]["status"] == fixes["MCG-079"]["status"] == "not_found"   # no place name in the source
     points, skipped = tt.read_list()
     shown, bad = tt.check_points(points)
-    assert {x["id"] for x in skipped + bad} == {"MCG-076", "MCG-078", "MCG-079"}
+    assert {x["id"] for x in skipped + bad} == {"MCG-078", "MCG-079"}
+
+
+def test_serials_shared_by_several_lines_get_letters():
+    ids = {p["id"] for p in tt.read_list()[0]}
+    assert {"MCG-117a", "MCG-117b", "MCG-124a", "MCG-124b", "MCG-124c"} <= ids
