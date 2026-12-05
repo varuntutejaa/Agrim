@@ -48,6 +48,8 @@ def evidence(r: dict) -> str:
         parts += [f"depth={r['depth_class']}", f"duration={r['duration_class']}"]
     parts += [f"drains_blocked={r['drains_blocked']}", f"passable={r['passable']}",
               f"observed_at={r['observed_at']}", f"trigger={r['trigger']}"]
+    if r.get("pin_lat") is not None:
+        parts.append(f"pinned_at={r['pin_lat']:.6f},{r['pin_lon']:.6f}")
     if r.get("distance_to_spot_m") is not None:
         parts.append(f"gps_to_spot_m={r['distance_to_spot_m']:.0f}")
     if r.get("note"):

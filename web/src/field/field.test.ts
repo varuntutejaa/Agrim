@@ -76,6 +76,13 @@ describe("payload", () => {
     expect(p.depth_class).toBeNull();
     expect(p.reporter_id).toBe("Z3-JE-07");
     expect(p.is_demo).toBe(true);
+    expect(p.pin_lat).toBeNull();
+  });
+  it("sends the pinned spot's coordinates when the crew pins it on the satellite map", () => {
+    const p = buildPayload(ok({ pin: { lat: 28.43611, lon: 77.01042 } }), { gps: { lat: HHC.lat, lon: HHC.lon, accuracy: 8 },
+      crewId: "Z3-JE-07", zone: "", demo: true, trigger: "manual", lang: "en", observedAt: now, clientId: "test-client-0002" });
+    expect([p.pin_lat, p.pin_lon]).toEqual([28.43611, 77.01042]);
+    expect([p.lat, p.lon]).toEqual([HHC.lat, HHC.lon]);      // the phone's GPS stays separate
   });
 });
 

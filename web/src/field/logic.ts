@@ -20,7 +20,7 @@ export type FieldForm = {
   placeMode: PlaceMode;
   locationId: string | null;            // chosen or suggested spot
   newPlaceName: string;
-  pin: { lat: number; lon: number } | null;   // new place: dropped pin (else GPS)
+  pin: { lat: number; lon: number } | null;   // the exact spot, pinned on the satellite map (new place: else GPS)
   photo: Photo | null;
   water: boolean | null;
   depth: Depth | null;
@@ -110,6 +110,7 @@ export function buildPayload(form: FieldForm, ctx: {
     location_id: isNew ? null : form.locationId,
     new_place_name: isNew ? form.newPlaceName.trim() : null,
     lat: pos?.lat ?? null, lon: pos?.lon ?? null,
+    pin_lat: form.pin?.lat ?? null, pin_lon: form.pin?.lon ?? null,
     gps_accuracy_m: ctx.gps ? Math.round(ctx.gps.accuracy) : null,
     distance_reason: form.distanceReason.trim() || null,
     water: form.water,

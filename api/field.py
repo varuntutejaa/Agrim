@@ -178,6 +178,8 @@ class FieldReportIn(BaseModel):
     lat: float | None = None
     lon: float | None = None
     gps_accuracy_m: float | None = Field(default=None, ge=0, le=10_000)
+    pin_lat: float | None = None             # the exact spot, pinned on the satellite map
+    pin_lon: float | None = None
     distance_reason: str | None = Field(default=None, max_length=200)
     water: bool
     depth_class: Literal["ankle", "knee", "waist", "vehicles_stuck"] | None = None
@@ -221,9 +223,13 @@ class FieldReportIn(BaseModel):
             raise ValueError("send both lat and lon, or neither")
         if self.lat is not None and not (REGION[0] <= self.lat <= REGION[2] and REGION[1] <= self.lon <= REGION[3]):
             raise ValueError("the GPS position is outside Gurugram")
+        if (self.pin_lat is None) != (self.pin_lon is None):
+            raise ValueError("send both pin_lat and pin_lon, or neither")
+        if self.pin_lat is not None and not (REGION[0] <= self.pin_lat <= REGION[2] and REGION[1] <= self.pin_lon <= REGION[3]):
+            raise ValueError("the pinned spot is outside Gurugram")
         if bool(self.location_id) == bool(self.new_place_name):
             raise ValueError("choose a known spot or name a new place (one of the two)")
-        if self.new_place_name and self.lat is None:
+        if self.new_place_name and self.lat is None and self.pin_lat is None:
             raise ValueError("a new place needs a position: use GPS or drop a pin")
         if self.water:
             if not self.depth_class:
@@ -310,12 +316,14 @@ def submit(body: FieldReportIn, crew_header: str | None) -> dict:
             raise HTTPException(503, str(e))
         tok, photo_sha = st.put_photo(process_photo(body.photo_b64))
         photo_url = f"/field-photos/{tok}"
-    plat, plon = (body.lat, body.lon) if body.lat is not None else ((loc["lat"], loc["lon"]) if loc else (None, None))
+    plat, plon = ((body.pin_lat, body.pin_lon) if body.pin_lat is not None else (body.lat, body.lon) if body.lat is not None
+                  else ((loc["lat"], loc["lon"]) if loc else (None, None)))
     rain = rain_at(plat, plon) if plat is not None else {"last_1h_mm": None, "last_3h_mm": None}
     rec = {
         "client_id": body.client_id, "observed_at": body.observed_at.isoformat(), "trigger": body.trigger,
         "location_id": body.location_id, "new_place_name": body.new_place_name, "lat": body.lat, "lon": body.lon,
-        "gps_accuracy_m": body.gps_accuracy_m, "distance_to_spot_m": distance, "distance_reason": body.distance_reason,
+        "gps_accuracy_m": body.gps_accuracy_m, "pin_lat": body.pin_lat, "pin_lon": body.pin_lon,
+        "distance_to_spot_m": distance, "distance_reason": body.distance_reason,
         "water": body.water, "depth_class": body.depth_class,
         "depth_cm": DEPTH_CM.get(body.depth_class) if body.water else 0,
         "duration_class": body.duration_class, "drains_blocked": body.drains_blocked, "passable": body.passable,
@@ -355,10 +363,11 @@ def review(report_id: str, body: ReviewIn) -> dict:
         raise HTTPException(409, f"already {rep['status']}")
     out = st.review(report_id, body.decision, body.reviewer.strip(), (body.note or "").strip() or None)
     added = None
-    if body.decision == "approve" and body.add_location and rep["new_place_name"] and rep["lat"] is not None:
+    plat, plon = (rep["pin_lat"], rep["pin_lon"]) if rep.get("pin_lat") is not None else (rep["lat"], rep["lon"])
+    if body.decision == "approve" and body.add_location and rep["new_place_name"] and plat is not None:
         slug = re.sub(r"[^A-Z0-9]+", "-", rep["new_place_name"].upper()).strip("-")[:24]
         added = f"F-{slug}-{report_id[:4]}"
-        st.add_place(added, rep["new_place_name"], rep["lat"], rep["lon"], report_id, body.reviewer.strip())
+        st.add_place(added, rep["new_place_name"], plat, plon, report_id, body.reviewer.strip())
         st.set_location(report_id, added)
         out = st.get(report_id)
     return {"report": {**out, "forecast_vs_reality": forecast_vs_reality(out)}, "added_location": added}

@@ -8,7 +8,7 @@ import { LEVEL_BG } from "../risk";
 import { type FieldContext, type FieldSpot, type RainStatus, fetchFieldContext, fetchFieldLocations, sendFieldReport } from "./api";
 import {
   type Depth, type Duration, type FieldForm, type Gps, type Trigger, DEPTH_CM, buildPayload, emptyForm,
-  newClientId, riskyFirst, validate,
+  haversineM, newClientId, riskyFirst, validate,
 } from "./logic";
 import { preparePhoto } from "./photo";
 import { type QueueStore, enqueue, flush, idbStore, memoryStore } from "./queue";
@@ -82,6 +82,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "queued" | "error">("idle");
   const [serverMsg, setServerMsg] = useState("");
   const [shownErrors, setShownErrors] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
   const [queue, setQueue] = useState({ waiting: 0, failed: 0 });
   const store = useRef<QueueStore>(typeof indexedDB !== "undefined" ? idbStore() : memoryStore());
 
@@ -155,6 +156,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
     setStatus("idle");
     setShownErrors(false);
     setServerMsg("");
+    setPinOpen(false);
     if (gps && ctx?.nearest) setForm({ locationId: ctx.nearest.location_id });
   };
 
@@ -302,15 +304,39 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
               <input className="field mt-1 w-full text-[17px]" value={form.newPlaceName} maxLength={120}
                 onChange={(e) => setForm({ newPlaceName: e.target.value })} />
             </label>
-            <p className="text-[13px] text-muted">{s.dropPin}{form.pin ? ` · ${s.pinSet}` : ""}. {s.newPlaceNote}</p>
-            <Suspense fallback={<div className="h-56 rounded-card bg-paper-2" />}>
-              <PinMap label={s.dropPin} center={form.pin ?? (gps ? { lat: gps.lat, lon: gps.lon } : { lat: 28.4595, lon: 77.0266 })}
-                pin={form.pin} onPin={(p) => setForm({ pin: p })} />
-            </Suspense>
-            {err("pin")}
+            <p className="text-[13px] text-muted">{s.newPlaceNote}</p>
           </div>
         )}
         {err("place")}
+
+        {/* The exact spot, pinned on the satellite map: for any report (a new place opens it by itself). */}
+        <div className="mt-4 rounded-card border border-rule bg-paper p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[15px] font-semibold">📍 {s.pinTitle}</span>
+            {!(pinOpen || form.placeMode === "new") && (
+              <button type="button" className="btn btn--sm btn--primary" onClick={() => setPinOpen(true)}>{s.openPin}</button>
+            )}
+          </div>
+          {(pinOpen || form.placeMode === "new") && (
+            <div className="mt-3 space-y-2">
+              <p className="text-[13px] text-muted">{s.pinHelp}</p>
+              <Suspense fallback={<div className="h-72 rounded-card bg-paper-2" />}>
+                <PinMap label={s.pinTitle} satelliteLabel={s.satellite} streetLabel={s.street} gpsLabel={s.toMe}
+                  center={form.pin ?? (gps ? { lat: gps.lat, lon: gps.lon } : chosen ? { lat: chosen.lat, lon: chosen.lon } : { lat: 28.4595, lon: 77.0266 })}
+                  gps={gps ? { lat: gps.lat, lon: gps.lon } : null} pin={form.pin} onPin={(p) => setForm({ pin: p })} />
+              </Suspense>
+            </div>
+          )}
+          {form.pin && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+              <span><b>{s.pinned}:</b> <span className="font-mono">{form.pin.lat.toFixed(6)}, {form.pin.lon.toFixed(6)}</span></span>
+              {gps && <span className="text-muted">{s.pinFromYou(haversineM(gps.lat, gps.lon, form.pin.lat, form.pin.lon))}</span>}
+              <button type="button" className="btn btn--sm" onClick={() => setForm({ pin: null })}>{s.clearPin}</button>
+              {pinOpen && form.placeMode !== "new" && <button type="button" className="btn btn--sm" onClick={() => setPinOpen(false)}>{s.closePin}</button>}
+            </div>
+          )}
+          {form.placeMode === "new" && err("pin")}
+        </div>
         {check.distance !== null && check.distance > 300 && chosen && (
           <div className="mt-3 rounded-card border-2 border-accent-2 bg-saffron-soft p-3">
             <p className="text-[15px] font-semibold text-saffron-ink">{s.far(check.distance, chosen.name)}</p>

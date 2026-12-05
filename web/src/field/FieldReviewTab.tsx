@@ -60,6 +60,13 @@ function Card({ r, names, officer, onDone }: { r: FieldReport; names: Record<str
           {" · "}model rain {r.model_rain_1h_mm ?? "–"} mm in 1 h, {r.model_rain_3h_mm ?? "–"} mm in 3 h
           {r.alert_level && <> · Agrim level then: <span className={`ml-1 inline-block h-2 w-2 rounded-full ${LEVEL_BG[r.alert_level as "red" | "amber" | "green"]}`} /> {r.alert_level}</>}
         </p>
+        {r.pin_lat !== null && r.pin_lon !== null && (
+          <p className="text-ink-2">
+            📍 Pinned spot: <span className="font-mono">{r.pin_lat.toFixed(6)}, {r.pin_lon.toFixed(6)}</span>{" "}
+            <a className="link" target="_blank" rel="noreferrer"
+              href={`https://www.openstreetmap.org/?mlat=${r.pin_lat}&mlon=${r.pin_lon}#map=18/${r.pin_lat}/${r.pin_lon}`}>check on a map</a>
+          </p>
+        )}
         {r.note && <p className="rounded-inner bg-paper-2 px-3 py-2 text-ink">“{r.note}”</p>}
         {r.status !== "pending" && (
           <p className="text-muted">{r.status} by {r.reviewed_by}{r.review_note ? `: ${r.review_note}` : ""}</p>
@@ -69,7 +76,7 @@ function Card({ r, names, officer, onDone }: { r: FieldReport; names: Record<str
             {r.new_place_name && (
               <label className="flex items-center gap-2 text-[13px]">
                 <input type="checkbox" className="check" checked={addPlace} onChange={(e) => setAddPlace(e.target.checked)} />
-                Also add “{r.new_place_name}” to the places list (at the reported GPS)
+                Also add “{r.new_place_name}” to the places list (at the {r.pin_lat !== null ? "pinned spot" : "reported GPS"})
               </label>
             )}
             <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => decide("approve")}>Approve</button>

@@ -16,6 +16,7 @@ export type FieldContext = {
 export type FieldReport = {
   id: string; created_at: string; observed_at: string; trigger: string; location_id: string | null;
   new_place_name: string | null; lat: number | null; lon: number | null; gps_accuracy_m: number | null;
+  pin_lat: number | null; pin_lon: number | null;
   distance_to_spot_m: number | null; distance_reason: string | null; water: boolean; depth_class: string | null;
   depth_cm: number | null; duration_class: string | null; drains_blocked: string; passable: string; note: string | null;
   photo_url: string | null; photo_taken_at: string | null; model_rain_1h_mm: number | null; model_rain_3h_mm: number | null;

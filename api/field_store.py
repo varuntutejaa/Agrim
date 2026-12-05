@@ -25,7 +25,7 @@ from pipeline.config import ROOT
 
 COLUMNS = [
     "id", "client_id", "created_at", "observed_at", "trigger", "location_id", "new_place_name", "lat", "lon",
-    "gps_accuracy_m", "distance_to_spot_m", "distance_reason", "water", "depth_class", "depth_cm", "duration_class",
+    "gps_accuracy_m", "pin_lat", "pin_lon", "distance_to_spot_m", "distance_reason", "water", "depth_class", "depth_cm", "duration_class",
     "drains_blocked", "passable", "note", "photo_url", "photo_sha256", "photo_taken_at", "photo_lat", "photo_lon",
     "model_rain_1h_mm", "model_rain_3h_mm", "alert_level", "reporter_id", "zone", "is_demo", "lang", "status",
     "reviewed_by", "reviewed_at", "review_note",
@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS {s}.field_reports (
     reviewed_by TEXT, reviewed_at TIMESTAMPTZ, review_note TEXT
 );
 CREATE INDEX IF NOT EXISTS field_reports_status ON {s}.field_reports (status, created_at DESC);
+-- Added Dec 2026: the exact spot, pinned on the satellite map.
+ALTER TABLE {s}.field_reports ADD COLUMN IF NOT EXISTS pin_lat DOUBLE PRECISION;
+ALTER TABLE {s}.field_reports ADD COLUMN IF NOT EXISTS pin_lon DOUBLE PRECISION;
 CREATE TABLE IF NOT EXISTS {s}.field_photos (
     token TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     content_type TEXT NOT NULL, sha256 TEXT NOT NULL, bytes BYTEA NOT NULL
@@ -66,7 +69,8 @@ SQLITE_DDL = """
 CREATE TABLE IF NOT EXISTS field_reports (
     id TEXT PRIMARY KEY, client_id TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL, observed_at TEXT NOT NULL,
     trigger TEXT NOT NULL CHECK (trigger IN ('rain_banner', 'daily_check', 'manual')),
-    location_id TEXT, new_place_name TEXT, lat REAL, lon REAL, gps_accuracy_m REAL, distance_to_spot_m REAL,
+    location_id TEXT, new_place_name TEXT, lat REAL, lon REAL, gps_accuracy_m REAL, pin_lat REAL, pin_lon REAL,
+    distance_to_spot_m REAL,
     distance_reason TEXT, water INTEGER NOT NULL,
     depth_class TEXT CHECK (depth_class IN ('ankle', 'knee', 'waist', 'vehicles_stuck')), depth_cm REAL,
     duration_class TEXT CHECK (duration_class IN ('lt1h', '1to3h', 'gt3h', 'unknown')),
@@ -147,6 +151,11 @@ class Store:
         if self.kind == "sqlite":
             with self._lock:
                 self._con.executescript(SQLITE_DDL)
+                have = {r[1] for r in self._con.execute("PRAGMA table_info(field_reports)")}
+                for col in ("pin_lat", "pin_lon"):
+                    if col not in have:
+                        self._con.execute(f"ALTER TABLE field_reports ADD COLUMN {col} REAL")
+                self._con.commit()
         else:
             with self._db.connect() as con:
                 for stmt in [s for s in PG_DDL.format(s=self._schema).split(";") if s.strip()]:

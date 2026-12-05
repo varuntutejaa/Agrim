@@ -237,3 +237,30 @@ def test_export_only_approved_non_demo_one_row_per_day(tmp_path):
     assert {m["class"] for m in manifest} == {"ankle", "waist"}  # the demo photo is not exported
     assert all((tmp_path / m["path"]).exists() for m in manifest)
     assert e not in {m["report_id"] for m in manifest}
+
+
+# ---- the exact spot, pinned on the satellite map -----------------------------------------------------
+def test_pin_is_stored_and_checked():
+    with pytest.raises(ValidationError, match="pin_lat and pin_lon"):
+        body(pin_lat=28.4362)
+    with pytest.raises(ValidationError, match="outside Gurugram"):
+        body(pin_lat=19.07, pin_lon=72.87)
+    rep = field.submit(body(pin_lat=28.43611, pin_lon=77.01042), None)["report"]
+    assert (rep["pin_lat"], rep["pin_lon"]) == (28.43611, 77.01042)
+
+
+def test_new_place_uses_the_pin_when_approved(tmp_path):
+    rep = field.submit(body(location_id=None, new_place_name="Pinned underpass", lat=28.4500, lon=76.9800,
+                            pin_lat=28.4504, pin_lon=76.9807), None)["report"]
+    out = field.review(rep["id"], field.ReviewIn(decision="approve", reviewer="Officer A", add_location=True))
+    place = next(x for x in field.locations() if x["location_id"] == out["added_location"])
+    assert (place["lat"], place["lon"]) == (28.4504, 76.9807)
+    ex.export(tmp_path)
+    row = next(csv.DictReader(open(tmp_path / "field_labels.csv")))
+    assert "pinned_at=28.450400,76.980700" in row["evidence"]
+
+
+def test_a_new_place_can_be_given_by_pin_alone():
+    rep = field.submit(body(location_id=None, new_place_name="Pin only", lat=None, lon=None,
+                            pin_lat=28.47, pin_lon=77.06), None)["report"]
+    assert rep["lat"] is None and rep["pin_lat"] == 28.47
