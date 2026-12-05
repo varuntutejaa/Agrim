@@ -1,7 +1,9 @@
 // One screen that tells a first-time visitor (or a judge) what Agrim is and where to go.
-// The hero carries the product itself: today's live forecast as a board, over an
-// animated drawing of rain on the city. Below: the numbers, a tour of the app with
-// real screenshots, and the ways in. Motion stops for "reduce motion" visitors.
+// The hero carries the product itself: today's live forecast as a board, over a decorative
+// drawing of rain on the city. Below: the numbers (all live), a tour of the app with real
+// screenshots, and the ways in. Nothing simulated. Motion stops for "reduce motion" visitors.
+import { useEffect, useState } from "react";
+import { fetchMcgPoints } from "../live/api";
 import type { HotspotRisk, RiskLevel, RiskResult, View } from "../types";
 import { LEVEL_BG, LEVEL_LABEL } from "../risk";
 import { t } from "../i18n";
@@ -9,7 +11,7 @@ import HeroScene from "./home/HeroScene";
 import Tour, { type TourStep } from "./home/Tour";
 import { CountUp, Reveal, useInView } from "./home/motion";
 
-export type MapOpen = { hotspot?: string; sim?: boolean; drainage?: boolean; xFactor?: boolean };
+export type MapOpen = { hotspot?: string };
 type Props = {
   risk: RiskResult | null; ageHours: number | null; stored: boolean;
   go: (v: View, tab?: "backtest" | "data" | "sources") => void;
@@ -98,12 +100,14 @@ function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; a
 /** The numbers behind the forecast, counting up as they scroll into view. */
 function Numbers({ risk }: { risk: RiskResult | null }) {
   const [ref, seen] = useInView<HTMLDListElement>();
-  const mapped = risk ? risk.hotspots.filter((h) => h.scored).length : 19;
-  const models = risk?.meta.forecast_models.length ?? 3;
+  const [mcg, setMcg] = useState<number | null>(null);
+  useEffect(() => { fetchMcgPoints().then((f) => setMcg(f.points.length)).catch(() => {}); }, []);
+  const mapped = risk ? risk.hotspots.filter((h) => h.scored).length : 0;
+  const models = risk?.meta.forecast_models.length ?? 0;
   const items: [number, string, string][] = [
-    [mapped, "hotspots on the map", "of 21 listed from public reports; MCG lists 159"],
+    [mapped, "hotspots forecast", "Red, Amber or Green for the next 48 hours"],
+    [mcg ?? 0, "MCG waterlogging points", "on the map, from MCG's monsoon list"],
     [models, "weather models", "ECMWF, GFS and ICON vote on every hotspot"],
-    [9, "monsoons of rain history", "2018 to 2026, each hotspot judged against its own"],
     [48, "hours ahead", "next 24 h and day 2, refreshed twice a day"],
   ];
   return (
@@ -127,6 +131,13 @@ const ICONS = {
     <>
       <path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 15H7Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
       <path d="m8 18-1 3m5-3-1 3m5-3-1 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="17" cy="9.5" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2.2 0 3.8 1.5 4.3 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </>
   ),
   desk: (
@@ -153,21 +164,21 @@ function Way({ icon, title, text, onClick }: { icon: keyof typeof ICONS; title: 
 
 export default function LandingPage({ risk, ageHours, stored, go, openMap }: Props) {
   const steps: TourStep[] = [
-    { key: "hotspot", title: "Every hotspot, scored", img: "hotspot.jpg", cta: "Open the map",
-      text: "Red, Amber or Green for the next 24 and 48 hours, with the reasons: the rain, how low the spot sits, how much land drains to it.",
-      alt: "A hotspot's panel on Agrim's satellite map: its risk level, the reasons, and its X-factor", open: () => openMap({ hotspot: "H002" }) },
-    { key: "drainage", title: "Where the water goes", img: "drainage.jpg", cta: "Show drainage",
-      text: "Flow paths from the ground's shape and the mapped drains show which hotspots feed which, and which outfalls to clear first.",
-      alt: "Agrim's drainage view: flow lines and hotspot-to-hotspot links over satellite imagery", open: () => openMap({ drainage: true }) },
-    { key: "xfactor", title: "Ground that floods", img: "xfactor.jpg", cta: "Show the X-factor",
-      text: "The X-factor rates every 100 m of the city by how prone its ground is, and suggests places to check that aren't on the list yet.",
-      alt: "Agrim's X-factor heatmap: the city's most flood-prone quarter shaded from yellow to deep red", open: () => openMap({ xFactor: true }) },
-    { key: "squads", title: "Squads where they're needed", img: "squads.jpg", cta: "Run a storm",
-      text: "In a simulated storm, pump squads are routed by road to the hotspots most likely to flood, each from the nearest base.",
-      alt: "Agrim's simulator: a once-a-decade storm, with four pump squads routed by road to the riskiest hotspots", open: () => openMap({ sim: true }) },
-    { key: "desk", title: "Orders for MCG", img: "desk.jpg", cta: "Open the MCG desk",
-      text: "Orders per zone, the T-24 to T+24 checklist, officer overrides and citizen alerts, with drills kept apart from live operations.",
-      alt: "Agrim's MCG desk in a drill: hotspots to prepare, the checklist timeline, and the order sheet", open: () => go("ops") },
+    { key: "live", title: "The live map", img: "map.jpg", cta: "Open the map",
+      text: "Agrim's forecast for its scored hotspots, MCG's waterlogging points, residents' reports and your own live location, on satellite imagery.",
+      alt: "Agrim's live map: forecast hotspots, MCG's waterlogging points and residents' reports over satellite imagery", open: () => openMap({}) },
+    { key: "place", title: "Any place, live", img: "place.jpg", cta: "Search on the map",
+      text: "Search a road or a sector: the weather now and for three days, Agrim's forecast nearby and the nearest waterlogging points.",
+      alt: "A searched place on Agrim's map, with live weather, Agrim's forecast nearby and the nearest waterlogging points", open: () => openMap({}) },
+    { key: "routes", title: "A safer way", img: "routes.jpg", cta: "Check a trip",
+      text: "Real road routes between two places, the time each takes, the flagged places on each, and the one Agrim recommends.",
+      alt: "Routes on Agrim's map: the recommended one in green, with their times and flagged places", open: () => openMap({}) },
+    { key: "community", title: "Report what you see", img: "community.jpg", cta: "Report waterlogging",
+      text: "Residents post a photo, the exact spot and what's happening. Everyone sees it in Community and on the map.",
+      alt: "Agrim's Community page: the report form and the latest residents' reports", open: () => go("community") },
+    { key: "sathi", title: "Ask Agrim Sathi", img: "sathi.jpg", cta: "Ask on the map",
+      text: "Ask which roads to avoid or what is on your route, in English or Hindi. Answers come from Agrim's live data only.",
+      alt: "Agrim Sathi, the chat helper, answering a question about a trip", open: () => openMap({}) },
   ];
   return (
     <div>
@@ -187,7 +198,7 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <button type="button" className="btn btn--primary btn--lg" onClick={() => openMap({})}>See today's forecast</button>
-              <button type="button" className="btn btn--lg bg-paper" onClick={() => openMap({ sim: true })}>Run a storm</button>
+              <button type="button" className="btn btn--lg bg-paper" onClick={() => go("community")}>Report waterlogging</button>
             </div>
           </div>
           <Board risk={risk} ageHours={ageHours} stored={stored} openMap={openMap} />
@@ -199,7 +210,7 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
 
         <Reveal as="section" className="mt-16 md:mt-24">
           <h2 className="mb-2 text-accent">See how it works</h2>
-          <p className="mb-8 max-w-[60ch] text-[16px] text-ink-2">Five screens, from the forecast to the pumps. Pick one, or let it play.</p>
+          <p className="mb-8 max-w-[60ch] text-[16px] text-ink-2">Five screens of the live app. Pick one, or let it play.</p>
           <Tour steps={steps} />
         </Reveal>
 
@@ -209,8 +220,8 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
               text="Red, Amber or Green for every mapped hotspot, the reasons, and roads to avoid. English and हिन्दी." />
           </Reveal>
           <Reveal delay={120}>
-            <Way icon="storm" title="Run a storm" onClick={() => openMap({ sim: true })}
-              text="Design a storm or replay a past monsoon day, block a drain, and route pump squads to the riskiest spots." />
+            <Way icon="people" title="Report waterlogging" onClick={() => go("community")}
+              text="Post a photo, the exact spot and what's happening. It appears in Community and on the map at once." />
           </Reveal>
           <Reveal delay={240}>
             <Way icon="desk" title="MCG desk" onClick={() => go("ops")}
@@ -219,7 +230,7 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
         </section>
 
         <nav aria-label="More about Agrim" className="mt-16 grid grid-cols-[minmax(0,1fr)] border-t border-rule md:mt-24 md:grid-cols-2 xl:grid-cols-4">
-          <button type="button" className={MORE} onClick={() => go("drainage")}>Critical drain points</button>
+          <button type="button" className={MORE} onClick={() => go("community")}>Residents' reports</button>
           <button type="button" className={MORE} onClick={() => go("about", "backtest")}>Backtest on past floods</button>
           <button type="button" className={MORE} onClick={() => go("about", "data")}>Data & assumptions</button>
           <button type="button" className={MORE} onClick={() => go("about", "sources")}>Sources & credits</button>
@@ -227,10 +238,11 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
 
         <section aria-label="About the data" className="mt-12 border-t border-rule pt-8 md:mt-16">
           <p className="max-w-[72ch] text-[14px] leading-relaxed text-muted">
-            21 listed, 19 on the map, out of MCG's 159 hotspots, from public reports; the full list needs MCG data. Rain comes from three
-            global weather models, judged against each hotspot's own 2018 to 2026 record, plus terrain and drains. Everything
-            simulated is marked as an exercise, and the squad bases in the simulator are illustrative. The pictures are screenshots
-            of Agrim; the drawing at the top is illustrative. Gurugram, a SustainX 2026 prototype.
+            Everything on Agrim is real data, each with its source and time. The forecast scores Agrim's hotspots from three global
+            weather models plus terrain and drains; MCG's waterlogging points come from MCG's monsoon list (GPS as printed, a few
+            typos fixed with evidence); weather is live from Open-Meteo; routes and times come from OpenStreetMap roads (OSRM).
+            Residents' reports are unverified. The simulator is switched off. The pictures are screenshots of Agrim; the drawing at
+            the top is decoration. Gurugram, a SustainX 2026 prototype.
           </p>
         </section>
       </div>

@@ -13,11 +13,12 @@ import { ROLE_LABEL, type StaffUser, can } from "../auth";
 import type { AboutTab, View } from "../types";
 import { type Lang, t } from "../i18n";
 import IndiaFlag from "./IndiaFlag";
+import PlaceSearch from "./PlaceSearch";
 import NavMenu, { type MenuItem } from "./NavMenu";
 import { useActiveInView } from "./ui";
 
 // "forecast" is the Map page; drainage and the simulator are modes of it, not pages of their own.
-const PUBLIC_KEYS: View[] = ["home", "forecast", "about"];
+const PUBLIC_KEYS: View[] = ["home", "forecast", "community", "about"];
 /** The staff pages a signed-in user's role may open. */
 export function staffViews(u: StaffUser | null): View[] {
   const v: View[] = [];
@@ -44,6 +45,7 @@ type Props = {
   staff?: StaffUser | null;
   onSignIn?: () => void;
   onSignOut?: () => void;
+  onSearch?: () => void;   // a place was picked in the top search
 };
 
 // A− A A+: scales the reading panels (see .text-scale in index.css), remembered in this browser.
@@ -66,6 +68,8 @@ const ICON: Record<string, React.ReactNode> = {
   ops: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4" /></>,
   about: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></>,
   field: <><path d="M4 8h3l2-3h6l2 3h3v11H4V8Z" /><circle cx="12" cy="13" r="3.5" /></>,
+  community: <><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9.5" r="2.4" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2.2 0 3.8 1.5 4.3 4.5" /></>,
+  simulator: <><path d="M7 15a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8a3.5 3.5 0 0 1 .5 6.97" /><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" /></>,
 };
 
 const ABOUT_ITEMS: [AboutTab, string, string][] = [
@@ -95,7 +99,7 @@ function useMarker(dep: unknown) {
 }
 
 export default function Masthead({ view, onView, updated, lang, onLang, stale = false, stored = false,
-  mapState, onMapMode, aboutTab, onAbout, staff = null, onSignIn, onSignOut }: Props) {
+  mapState, onMapMode, aboutTab, onAbout, staff = null, onSignIn, onSignOut, onSearch }: Props) {
   const s = t(lang);
   const nav = useActiveInView<HTMLElement>(view);
   const [zoom, setZoom] = useTextZoom();
@@ -160,8 +164,12 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
             <span className="mt-1 block truncate text-[13px] font-medium text-ink-2">{s.subtitle}</span>
           </span>
         </button>
+        {/* Search a place: opens the Map with its live details. */}
+        <div className="ml-auto hidden min-w-0 flex-1 justify-center px-4 md:flex">
+          <PlaceSearch lang={lang} onPicked={() => onSearch?.()} />
+        </div>
         {/* MCG staff: sign in, or who is signed in. */}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 md:ml-0 ml-auto">
           {staff ? (
             <>
               <span className="hidden items-center gap-2 rounded-full border border-rule bg-paper-2 py-1 pl-1 pr-3 text-[13px] sm:inline-flex">
@@ -216,6 +224,19 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
                   </button>
                   {menu && <NavMenu label={key === "forecast" ? s.nav.mapMenu : s.nav.aboutMenu} items={menu} />}
                 </div>
+                {key === "about" && (
+                  <>
+              {/* The simulator: shown, but switched off for now (no simulated data anywhere on the site). */}
+              <div className="nav-item" title={s.staff.simOffNote}>
+                <span className="nav-link cursor-not-allowed opacity-50" aria-disabled="true" role="link" aria-label={`${s.tabs.simulator}: ${s.staff.simOffNote}`}>
+                  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"
+                    strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON.simulator}</svg>
+                  <span>{s.tabs.simulator}</span>
+                  <span className="rounded-full border border-white/40 px-1.5 text-[10px] font-bold uppercase tracking-wide">{s.staff.simOff}</span>
+                </span>
+              </div>
+                  </>
+                )}
                 </Fragment>
               );
             })}

@@ -4,8 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { API_URL } from "../api";
 import type { Lang } from "../i18n";
+import { type Trip, setTrip } from "../live/store";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = { role: "user" | "assistant"; content: string; trip?: Trip };
 const KEY = "agrim.sathi";
 
 const TEXT = {
@@ -13,23 +14,23 @@ const TEXT = {
     open: "Agrim Sathi", openLabel: "Open Agrim Sathi, the waterlogging helper", close: "Close", title: "Agrim Sathi",
     sub: "Ask about waterlogging and roads to avoid",
     hello: "Namaste! I'm Agrim Sathi. Ask me which roads to avoid, or whether a place usually waterlogs. I answer from Agrim's forecast and MCG's list of waterlogging points.",
-    try: ["Which roads should I avoid today?", "Any underpasses to stay away from?", "Is Sector 15 a waterlogging spot?", "Is it raining in Gurugram now?"],
+    try: ["Which roads should I avoid today?", "From Rajiv Chowk to Sohna Road: any problems?", "Is Sector 15 a waterlogging spot?", "Is it raining in Gurugram now?"],
     placeholder: "Type your question…", send: "Send", typing: "Sathi is typing…", clear: "New chat",
     note: "AI answers from Agrim's forecast and MCG's hotspot list; they can be wrong. Not an official MCG service. Emergency: 112.",
     privacy: "Your question is sent to an AI service (Groq) to write the answer. Don't type names or phone numbers.",
     off: "Agrim Sathi isn't switched on yet: the server needs its AI key.",
-    failed: "Couldn't get an answer. Please try again.", forecast: "Forecast of",
+    failed: "Couldn't get an answer. Please try again.", forecast: "Forecast of", showRoutes: "Show routes on map",
   },
   hi: {
     open: "अग्रिम साथी", openLabel: "अग्रिम साथी खोलें, जलभराव सहायक", close: "बंद करें", title: "अग्रिम साथी",
     sub: "जलभराव और किन सड़कों से बचें, पूछें",
     hello: "नमस्ते! मैं अग्रिम साथी हूँ। पूछिए किन सड़कों से बचना है, या कोई जगह आमतौर पर जलभराव वाली है या नहीं। मैं अग्रिम के पूर्वानुमान और MCG की जलभराव सूची से जवाब देता हूँ।",
-    try: ["आज किन सड़कों से बचूँ?", "किन अंडरपास से दूर रहूँ?", "क्या सेक्टर 15 जलभराव वाली जगह है?", "क्या अभी गुरुग्राम में बारिश हो रही है?"],
+    try: ["आज किन सड़कों से बचूँ?", "राजीव चौक से सोहना रोड तक जाना है, कोई दिक्कत?", "क्या सेक्टर 15 जलभराव वाली जगह है?", "क्या अभी गुरुग्राम में बारिश हो रही है?"],
     placeholder: "अपना सवाल लिखें…", send: "भेजें", typing: "साथी लिख रहा है…", clear: "नई बातचीत",
     note: "जवाब AI से, अग्रिम के पूर्वानुमान और MCG की सूची के आधार पर; गलत भी हो सकते हैं। यह MCG की आधिकारिक सेवा नहीं है। आपातकाल: 112।",
     privacy: "जवाब लिखने के लिए आपका सवाल एक AI सेवा (Groq) को भेजा जाता है। नाम या फ़ोन नंबर न लिखें।",
     off: "अग्रिम साथी अभी चालू नहीं है: सर्वर को AI कुंजी चाहिए।",
-    failed: "जवाब नहीं मिला। फिर से कोशिश करें।", forecast: "पूर्वानुमान:",
+    failed: "जवाब नहीं मिला। फिर से कोशिश करें।", forecast: "पूर्वानुमान:", showRoutes: "नक्शे पर रास्ते देखें",
   },
 };
 
@@ -39,7 +40,7 @@ function load(): Msg[] {
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 
-export default function SathiChat({ lang }: { lang: Lang }) {
+export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRoutes?: () => void }) {
   const s = TEXT[lang];
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>(load);
@@ -75,11 +76,11 @@ export default function SathiChat({ lang }: { lang: Lang }) {
     try {
       const res = await fetch(`${API_URL}/sathi/chat`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.slice(-13), lang }),
+        body: JSON.stringify({ messages: next.slice(-13).map(({ role, content }) => ({ role, content })), lang }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : s.failed);
-      setMsgs((m) => [...m, { role: "assistant", content: body.reply }]);
+      setMsgs((m) => [...m, { role: "assistant", content: body.reply, ...(body.trip ? { trip: body.trip as Trip } : {}) }]);
       if (body.forecast_time) setForecastAt(body.forecast_time);
     } catch (e) {
       setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : s.failed);
@@ -119,7 +120,17 @@ export default function SathiChat({ lang }: { lang: Lang }) {
                 ))}
               </div>
             )}
-            {msgs.map((m, i) => <Bubble key={i} role={m.role} text={m.content} />)}
+            {msgs.map((m, i) => (
+              <div key={i}>
+                <Bubble role={m.role} text={m.content} />
+                {m.trip && (
+                  <button type="button" onClick={() => { setTrip(m.trip!); onShowRoutes?.(); }}
+                    className="ml-1 mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#16a34a] px-3 py-1.5 text-[12.5px] font-bold text-white shadow hover:bg-[#15803d]">
+                    🗺 {s.showRoutes} ({m.trip.routes.length})
+                  </button>
+                )}
+              </div>
+            ))}
             {busy && <p className="pl-2 text-[12.5px] italic text-muted">{s.typing}</p>}
             {available === false && <p role="status" className="rounded-inner border border-accent-2 bg-saffron-soft px-3 py-2 text-[13px] text-saffron-ink">{s.off}</p>}
             {error && <p role="alert" className="rounded-inner border border-risk-red bg-paper px-3 py-2 text-[13px] font-semibold text-risk-red">{error}</p>}

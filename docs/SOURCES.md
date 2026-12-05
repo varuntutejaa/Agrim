@@ -58,6 +58,18 @@ Method and limits: [NETWORK.md](NETWORK.md).
 Derived from the network by `pipeline/critical_nodes.py`: outfalls ranked by
 hotspots served and the 80% priority set (`data/network/critical_nodes.geojson`).
 
+## Live map, community and Agrim Sathi (December 2026)
+
+| What | Source | Licence / note |
+|---|---|---|
+| Waterlogging points on the map (157) | MCG, Monsoon Preparedness: Waterlogging Hotspot Identification and Point of Contacts (`data/mcg_hotspots.csv`; contact names and numbers left out) | Public MCG notice. GPS as printed; typos fixed only with evidence in `data/mcg_gps_fixes.csv` (another row of the list, OpenStreetMap, or Wikidata) |
+| Live weather in the place panel | Open-Meteo forecast API, fetched in the visitor's browser | CC BY 4.0 |
+| Place search (top bar, community form, trips) | Photon (komoot), OpenStreetMap | © OpenStreetMap contributors, ODbL |
+| Routes and travel times | OSRM public demo server on OpenStreetMap roads | © OpenStreetMap contributors, ODbL. Typical speeds, not live traffic |
+| Bandhwari village centre | Wikidata Q4854574 | CC0 |
+| Agrim Sathi answers | openai/gpt-oss-120b on Groq, grounded in Agrim's data per question | Questions go to Groq; nothing typed is stored by Agrim |
+| Residents' reports | Agrim's Community page | Unverified; never part of the training data |
+
 ## Illustrative (marked in the UI, `is_synthetic = true`)
 
 | Data | File | How it was made |

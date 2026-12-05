@@ -36,7 +36,7 @@ from pipeline.config import ROOT
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 IST = ZoneInfo("Asia/Kolkata")
-MCG_TABLE = ROOT / "web" / "public" / "layers" / "training_table.json"
+MCG_POINTS = ROOT / "web" / "public" / "layers" / "mcg_points.json"
 HISTORY_TURNS = 6           # earlier messages sent along with the new question
 MAX_MCG = 8                 # MCG points put on the data sheet per question
 STALE_H = 12
@@ -48,7 +48,8 @@ RULES = """You are Agrim Sathi, the help assistant of Agrim, a waterlogging earl
 Answer only from the DATA below.
 - Places and roads to avoid: name only places that DATA lists as Red or Amber, or underpasses DATA lists near a Red place, with the time DATA gives. If nothing is Red or Amber, say Agrim's forecast expects no waterlogging, and still ask people to take care in heavy rain.
 - MCG's list in DATA gives places known to waterlog in past monsoons; it is not today's forecast. Use it to say whether a place is a known problem spot. DATA shows only the MCG points whose names match the question: if none is shown, say you found no match in MCG's list, never that the place isn't on it or is safe.
-- Agrim does not plan routes. If asked for a route from one place to another, list any flagged places or known MCG spots in or near the places named, and suggest a navigation app for live traffic.
+- If DATA has ROUTES, answer for that trip: for each route give its main roads, ETA and distance from DATA, and the flagged places on it (Agrim Red/Amber, MCG known points, resident reports). Recommend the route DATA marks RECOMMENDED and say why (fewer flagged places), and give the ETA of the riskier route too. Say that the times use typical road speeds, not live traffic, and include no waterlogging delay, and that the person can tap "Show routes on map". Never describe roads or turns that DATA doesn't list.
+- If DATA says the places of a trip couldn't be found, ask the person to name them more exactly (e.g. "Rajiv Chowk to Sohna Road").
 - Never invent places, roads, times, depths or numbers. If DATA doesn't cover the question, say you don't know and suggest checking the Agrim map.
 - If DATA says the forecast is OLD, start the answer by saying when it was made (e.g. "Agrim's latest forecast is from 5 Dec, 14:19").
 - Safety you may always give: don't drive or walk through water when you can't see the bottom, keep away from open drains and fallen electric wires, call 112 in an emergency.
@@ -66,7 +67,7 @@ def mcg_points() -> list[dict]:
     """MCG's waterlogging-prone points (from the map's table file), loaded once."""
     if "pts" not in _mcg_cache:
         try:
-            _mcg_cache["pts"] = json.loads(MCG_TABLE.read_text())["hotspots"]
+            _mcg_cache["pts"] = json.loads(MCG_POINTS.read_text())["points"]
         except (OSError, ValueError, KeyError):
             _mcg_cache["pts"] = []
     return _mcg_cache["pts"]
@@ -109,7 +110,7 @@ def match_mcg(question: str, points: list[dict] | None = None, k: int = MAX_MCG)
     sectors = set(re.findall(r"sec(?:tor)?[\s.-]*(\d{1,3})", q))
     scored = []
     for p in points:
-        text = f"{p.get('hotspot_name', '')} {p.get('landmark', '')}".lower()
+        text = f"{p.get('name', '')} {p.get('landmark', '')}".lower()
         score = sum(1 for w in words if re.search(rf"\b{re.escape(w)}", text))
         score += 2 * sum(1 for s in sectors if re.search(rf"sec(?:tor)?[\s.-]*{s}\b", text))
         if score:
@@ -127,7 +128,47 @@ def _fmt_time(iso: str | None) -> str:
         return iso
 
 
-def data_sheet(question: str, result: dict | None, rain: dict | None, now: datetime | None = None) -> tuple[str, str | None]:
+def routes_sheet(trip: dict | None) -> list[str]:
+    """ROUTES section of the data sheet (or why there is none)."""
+    if not trip:
+        return []
+    if trip.get("error"):
+        return [f"ROUTES: {trip['error']}"]
+    lines = [f"ROUTES from {trip['from']['label']} to {trip['to']['label']} ({trip['note']})"]
+    for r in trip["routes"]:
+        tag = " RECOMMENDED" if r["recommended"] else ""
+        lines.append(f"- Route {r['id']}{tag}: via {r['summary']}, {r['distance_km']} km, about {r['eta_min']} min.")
+        if r["flagged"]:
+            lines += [f"    on it: {p['name']} ({p['detail']}, {p['distance_m']} m from the road)" for p in r["flagged"][:6]]
+            if len(r["flagged"]) > 6:
+                lines.append(f"    and {len(r['flagged']) - 6} more flagged places")
+        else:
+            lines.append("    on it: no flagged place")
+    return lines
+
+
+ROUTE_PATTERNS = [
+    re.compile(r"\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s+(?:via|and|today|tonight|tomorrow|now)\b|[?.!,]|$)", re.I),
+    re.compile(r"\bbetween\s+(.+?)\s+and\s+(.+?)(?:\s+(?:today|tonight|tomorrow|now)\b|[?.!,]|$)", re.I),
+    re.compile(r"(?:^|\s)(\S.+?)\s+से\s+(.+?)\s+(?:तक|जाना|जा\s|जाने|जाऊं|जाऊँ|का\s+रास्ता)"),
+]
+ROUTE_WORDS = re.compile(r"\b(route|way|reach|go(?:ing)? to|drive to|travel|commute|stops?)\b|रास्ता|जाना|पहुँच|से .* तक", re.I)
+
+
+def find_trip(question: str) -> tuple[str, str] | None:
+    """(from, to) when the question names a trip, by pattern; None otherwise."""
+    for pat in ROUTE_PATTERNS:
+        m = pat.search(question)
+        if m:
+            a, b = (x.strip(" .,?!'\"") for x in m.groups())
+            a = re.sub(r"^(?:मुझे|मैं|हमें|हम|क्या|आज|कल)\s+", "", a)
+            if a and b and a.lower() != b.lower():
+                return a, b
+    return None
+
+
+def data_sheet(question: str, result: dict | None, rain: dict | None, now: datetime | None = None,
+               trip: dict | None = None) -> tuple[str, str | None]:
     """The facts the model may use, as plain text. Returns (sheet, forecast time)."""
     from model.alerts import citizen_items, underpasses_near_red
     lines: list[str] = []
@@ -165,6 +206,7 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
             lines.append(f"RAIN NOW: yes, up to {rain.get('max_mm_per_h')} mm/h around {_fmt_time(rain.get('at_time'))}.")
         else:
             lines.append("RAIN NOW: no heavy rain in Gurugram in the model data around now.")
+    lines += routes_sheet(trip)
     matches = match_mcg(question)
     if not matches:
         lines.append(f"MCG's list of waterlogging-prone points ({len(mcg_points())} points): no point's name matched the "
@@ -174,7 +216,7 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
         for p in matches:
             where = ", ".join(x for x in (f"ward {p['ward']}" if p.get("ward") else "", f"zone {p['zone']}" if p.get("zone") else "") if x)
             cause = f" Cause given by MCG: {p['cause']}." if p.get("cause") else ""
-            lines.append(f"- {p['hotspot_name']}" + (f" ({where})" if where else "") + f".{cause}")
+            lines.append(f"- {p['name']}" + (f" ({where})" if where else "") + f".{cause}")
     return "\n".join(lines), gen
 
 
@@ -228,6 +270,31 @@ class ChatIn(BaseModel):
     lang: Literal["en", "hi"] = "en"
 
 
+def _groq(key: str, body: dict, timeout: int = 30):
+    return requests.post(GROQ_URL, json=body, timeout=timeout,
+                         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+
+
+def extract_trip(key: str, model: str, question: str) -> tuple[str, str] | None:
+    """Ask the model for the two places of a trip question (only when the pattern missed)."""
+    body = _body(model, [
+        {"role": "system", "content": 'Find the start and end places of a trip in Gurugram in the message. Reply with JSON only: '
+                                      '{"from": "<place or null>", "to": "<place or null>"}. Use the place names as written; '
+                                      'translate Hindi place names to English spelling.'},
+        {"role": "user", "content": question}])
+    body["response_format"] = {"type": "json_object"}
+    body["max_completion_tokens"] = 120
+    try:
+        r = _groq(key, body, timeout=20)
+        if r.status_code != 200:
+            return None
+        got = json.loads(r.json()["choices"][0]["message"]["content"] or "{}")
+    except (requests.RequestException, ValueError, KeyError, IndexError):
+        return None
+    a, b = got.get("from"), got.get("to")
+    return (a.strip(), b.strip()) if isinstance(a, str) and isinstance(b, str) and a.strip() and b.strip() else None
+
+
 def _body(model: str, messages: list[dict]) -> dict:
     body = {"model": model, "messages": messages, "temperature": 0.2, "max_completion_tokens": 600}
     if model.startswith("openai/gpt-oss"):
@@ -255,14 +322,26 @@ def chat(body: ChatIn, request: Request):
         rain = field.rain_status()
     except Exception:
         rain = None
-    sheet, gen = data_sheet(question, result, rain)
+    model = _model()
+    trip = None
+    if re.search("[\u0900-\u097f]", question):         # Hindi: the model gives English place names for the search
+        places = (extract_trip(key, model, question) or find_trip(question)) if (find_trip(question) or ROUTE_WORDS.search(question)) else None
+    else:
+        places = find_trip(question) or (extract_trip(key, model, question) if ROUTE_WORDS.search(question) else None)
+    if places:
+        from api import routes
+        try:
+            trip = routes.check(*_found(routes, places), result, routes.recent_posts())
+        except routes.RouteError as e:
+            trip = {"error": str(e)}
+        except requests.RequestException:
+            trip = {"error": "the routing service didn't answer just now"}
+    sheet, gen = data_sheet(question, result, rain, trip=trip)
     lang_note = "The page is in Hindi." if body.lang == "hi" else "The page is in English."
     messages = [{"role": "system", "content": f"{RULES}\n{lang_note}\n\nDATA:\n{sheet}"}]
     messages += [m.model_dump() for m in body.messages[-(HISTORY_TURNS + 1):]]
-    model = _model()
     try:
-        r = requests.post(GROQ_URL, json=_body(model, messages), timeout=30,
-                          headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        r = _groq(key, _body(model, messages))
     except requests.RequestException:
         raise HTTPException(504, "Agrim Sathi couldn't reach the AI service. Please try again.")
     if r.status_code in (401, 403):
@@ -279,4 +358,13 @@ def chat(body: ChatIn, request: Request):
         raise HTTPException(502, "Agrim Sathi got an unreadable answer. Please try again.")
     if not reply:
         raise HTTPException(502, "Agrim Sathi got an empty answer. Please try again.")
-    return {"reply": reply, "forecast_time": gen, "model": model}
+    return {"reply": reply, "forecast_time": gen, "model": model,
+            "trip": trip if trip and not trip.get("error") else None}
+
+
+def _found(routes_mod, places: tuple[str, str]) -> tuple[dict, dict]:
+    a, b = routes_mod.geocode(places[0]), routes_mod.geocode(places[1])
+    if not a or not b:
+        missing = " and ".join(f'"{q}"' for q, x in zip(places, (a, b)) if not x)
+        raise routes_mod.RouteError(f"couldn't find {missing} in Gurugram on the map")
+    return a, b

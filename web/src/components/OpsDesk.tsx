@@ -1,10 +1,9 @@
 // MCG operations desk: who needs a pump, by when, what's done, and what
-// officers changed. Works on the live forecast or, for drills and the jury
-// demo, on the simulator's storm (clearly marked as an exercise).
+// officers changed. Live forecast only (the simulator is off for now).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fetchAlertLog, fetchChecklist, fetchExerciseOrders, fetchFeedback, fetchOrders, fetchOverrides,
-  approveOverride, fetchScorecard, postCheck, postFeedback, postOverride, resetExercise, revokeOverride,
+  approveOverride, fetchScorecard, postCheck, postFeedback, postOverride, revokeOverride,
 } from "../api";
 import type {
   AlertRecord, CheckItem, CheckTick, FeedbackRecord, HotspotRisk, Orders, OpsSource, OverrideRecord, RiskResult,
@@ -16,7 +15,7 @@ import ActionTable from "./ops/ActionTable";
 import AlertsPanel from "./ops/AlertsPanel";
 import { AlertLog, FeedbackLog, OrdersCard, OverrideLog, ScorecardCard } from "./ops/Sidebar";
 import SopTimeline from "./ops/SopTimeline";
-import { ExerciseBand, TextTabs } from "./ui";
+import { TextTabs } from "./ui";
 
 type Props = {
   source: OpsSource;
@@ -27,7 +26,6 @@ type Props = {
   simResult: SimResult | null;
   simRequest: SimRequest;
   onChanged: () => void; // re-fetch the forecast / re-run the exercise after an override
-  onOpenSimulator: () => void;
 };
 
 const zoneOf = (h: HotspotRisk) => h.zone?.trim() || "Unassigned";
@@ -126,7 +124,6 @@ export default function OpsDesk(p: Props) {
 
   return (
     <div className="min-h-full">
-      {exercise && <ExerciseBand label="EXERCISE / अभ्यास" note="Drill on the simulator's storm. Logged separately from live operations." />}
       <div className="mx-auto max-w-[1360px] px-4 pb-20 pt-8 md:px-10">
         {/* Header: the one line an officer needs, then the controls. */}
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
@@ -140,8 +137,6 @@ export default function OpsDesk(p: Props) {
             )}
           </div>
           <div className="flex flex-col items-start gap-3 lg:items-end">
-            <TextTabs label="Source" size="md" value={p.source} onChange={p.onSource}
-              options={[{ key: "live" as const, label: "Live forecast" }, { key: "exercise" as const, label: "Exercise" }]} />
             <div className="flex max-w-full flex-wrap items-center gap-3 lg:justify-end">
               {!exercise && (
                 <TextTabs label="Window" value={p.riskWindow} onChange={p.onRiskWindow}
@@ -164,19 +159,10 @@ export default function OpsDesk(p: Props) {
             <span className="font-medium text-ink">Officer actions are off until the database is connected (DATABASE_URL).</span>
           )}
           {dbAvailable && !exercise && !can(staff, "ops:write") && (
-            <span className="text-muted">Your role can see the live desk and run drills; live actions need an officer account.</span>
+            <span className="text-muted">Your role can see the live desk; live actions need an officer account.</span>
           )}
           {message && (
             <span className={`font-semibold ${message.kind === "error" ? "text-risk-red" : "text-risk-green"}`} role="status">{message.text}</span>
-          )}
-          {exercise && (
-            <div className="ml-auto flex items-center gap-3">
-              <button type="button" className="btn btn--sm" onClick={p.onOpenSimulator}>Change the storm</button>
-              <button type="button" className="btn btn--sm" disabled={!dbAvailable}
-                onClick={() => act(resetExercise, "Exercise reset.").then(() => { setTicks([]); loadLogs(); p.onChanged(); }).catch(() => {})}>
-                Reset drill
-              </button>
-            </div>
           )}
         </div>
 
@@ -220,9 +206,6 @@ export default function OpsDesk(p: Props) {
               />
             ) : (
               <div className="h-72 bg-paper-2" aria-label="Loading" />
-            )}
-            {exercise && !p.simResult && (
-              <p className="mt-3 text-[14px] text-muted">Running the exercise storm…</p>
             )}
             <div className="mt-14">
               <AlertsPanel

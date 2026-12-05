@@ -1,13 +1,15 @@
 // Agrim: several views, each with its own address (#/map ...).
 //   Home       what Agrim is, and where to go
-//   Map        the hotspot training table on a satellite map (one row per hotspot and hour)
+//   Map        live: Agrim's forecast, MCG's waterlogging points, residents' reports, your location,
+//              place search with live weather, and routes with their risks
+//   Community  residents report waterlogging (photo, place, note) and see each other's reports
 //   About      team, backtest, public overrides, data & assumptions, sources
 // MCG staff only (sign in at the top right; api/auth.py decides what each role may do):
 //   MCG desk   orders, SOP checklist, overrides, alerts, scorecard, field reports
 //   Field      the crew's field flood report
 //   Login      the preset sign-in page (credentials are issued by MCG)
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchRisk, fetchStored, liveOrStored, simulate } from "./api";
+import { fetchRisk, liveOrStored } from "./api";
 import { ROLE_LABEL, can, refreshStaff, signOut, useStaff } from "./auth";
 import AboutSection from "./components/about/AboutSection";
 import FieldReportPage from "./field/FieldReportPage";
@@ -21,6 +23,7 @@ import LandingPage from "./components/LandingPage";
 import Masthead, { staffViews } from "./components/Masthead";
 import StaffLogin from "./components/StaffLogin";
 import SathiChat from "./components/SathiChat";
+import CommunityPage from "./community/CommunityPage";
 import OpsDesk from "./components/OpsDesk";
 import ServerBanner from "./components/ServerBanner";
 import { TextTabs } from "./components/ui";
@@ -28,16 +31,15 @@ import { type Lang, savedLang, saveLang, t } from "./i18n";
 import { useRoute } from "./route";
 import { useServerState } from "./server";
 import SIM_DEFAULTS from "./simDefaults.json";
-import type { AboutTab, OpsSource, RiskResult, RiskWindowKey, SimRequest, SimResult, StormParams, View } from "./types";
+import type { AboutTab, RiskResult, RiskWindowKey, SimRequest, StormParams, View } from "./types";
 
 // The map (MapLibre) is most of the code, so it loads as its own file: Home, About and
 // the desk open without it, and it is fetched in the background a moment later.
-const loadMap = () => import("./components/TrainingMap");
-const TrainingMap = lazy(loadMap);
+const loadMap = () => import("./live/LiveMap");
+const LiveMap = lazy(loadMap);
 
-const SIM_DEBOUNCE_MS = 120;
 const STALE_HOURS = 12;
-// The desk's exercise drills run this storm; scripts/web_snapshot.py stores a run of it for when the server is asleep.
+// The simulator is off for now; the desk's alerts panel still takes a (never used) storm request.
 const DEFAULT_STORM = SIM_DEFAULTS.storm as StormParams;
 
 export default function App() {
@@ -46,7 +48,7 @@ export default function App() {
 
   // Hindi applies to the public views (home, map) and the masthead; officer tools stay in English.
   const [langChoice, setLangChoice] = useState<Lang>(savedLang);
-  const lang: Lang = view === "forecast" || view === "field" || view === "login" ? langChoice : "en";
+  const lang: Lang = view === "forecast" || view === "field" || view === "login" || view === "community" ? langChoice : "en";
   const onLang = (l: Lang) => {
     setLangChoice(l);
     saveLang(l);
@@ -104,44 +106,8 @@ export default function App() {
   const ageHours = risk ? (Date.now() - new Date(risk.meta.generated_at).getTime()) / 3.6e6 : null;
   const stale = ageHours !== null && ageHours > STALE_HOURS;
 
-  // The desk's exercise drills: the opening storm, simulated (always marked as an exercise).
-  const [simResult, setSimResult] = useState<SimResult | null>(null);
-  const simLive = useRef(false);
-  const [simNonce, setSimNonce] = useState(0); // bump to re-run after an exercise override
-  const [opsSource, setOpsSource] = useState<OpsSource>("live");
-  const simActive = view === "ops" && opsSource === "exercise";
+  // The simulator is off for now: the desk runs on the live forecast only.
   const simRequest: SimRequest = useMemo(() => ({ mode: "storm" as const, ...DEFAULT_STORM, blocked: [] }), []);
-
-  // Re-run the simulation when the drill starts or after an override (debounced; older requests cancelled).
-  useEffect(() => {
-    if (!simActive) return;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => {
-      simulate(simRequest, ctrl.signal)
-        .then((r) => {
-          simLive.current = true;
-          setSimResult(r);
-        })
-        .catch((e) => {
-          if (e.name !== "AbortError" && !(e instanceof TypeError)) setError("The simulator couldn't run that storm. Try again.");
-        });
-    }, SIM_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      ctrl.abort();
-    };
-  }, [simActive, simRequest, simNonce]);
-
-  // While the server wakes, show the stored run of the opening storm.
-  useEffect(() => {
-    if (!simActive || simResult) return;
-    const timer = setTimeout(() => {
-      fetchStored<SimResult>("simulate_default")
-        .then((r) => { if (!simLive.current) setSimResult(r); })
-        .catch(() => {});
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [simActive, simResult]);
 
   const updated = risk
     ? new Date(risk.meta.generated_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST"
@@ -160,7 +126,8 @@ export default function App() {
   const masthead = (
     <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored}
       aboutTab={route.tab} onAbout={(tab) => goTo("about", tab)}
-      staff={staff} onSignIn={() => go("login")} onSignOut={() => { signOut(); go("home"); }} />
+      staff={staff} onSignIn={() => go("login")} onSignOut={() => { signOut(); go("home"); }}
+      onSearch={() => { if (view !== "forecast") go("forecast"); }} />
   );
   const storedNote = riskStored && ageHours !== null && view === "home" ? t(lang).storedNote(t(lang).ago(ageHours)) : null;
   const banner = <ServerBanner state={server} lang={lang} note={storedNote} />;
@@ -183,7 +150,8 @@ export default function App() {
 
   // Full-page views (no map).
   // Agrim Sathi, the chat helper, sits at the bottom right of the public pages.
-  const sathi = (view === "home" || view === "about" || view === "forecast") && <SathiChat lang={langChoice} />;
+  const sathi = (view === "home" || view === "about" || view === "forecast" || view === "community") &&
+    <SathiChat lang={langChoice} onShowRoutes={() => { if (view !== "forecast") go("forecast"); }} />;
 
   // Staff pages: the sign-in page for the public, a plain refusal for a role that may not open them.
   const staffGate = (page: "ops" | "field") => {
@@ -205,7 +173,7 @@ export default function App() {
     return null;
   };
 
-  if (view === "home" || view === "about" || view === "ops" || view === "field" || view === "login") {
+  if (view === "home" || view === "about" || view === "ops" || view === "field" || view === "login" || view === "community") {
     return (
       <div className="flex h-full flex-col">
         {masthead}
@@ -217,6 +185,7 @@ export default function App() {
           {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={goTo} openMap={openMap} />}
           {view === "about" && <AboutSection tab={route.tab} onTab={(t) => go("about", t)} />}
           {view === "login" && !staff && <StaffLogin lang={lang} />}
+          {view === "community" && <CommunityPage lang={lang} openMap={() => go("forecast")} />}
           {view === "field" && (staffGate("field") ?? <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />)}
           {view === "ops" && staffGate("ops")}
           {view === "ops" && !staffGate("ops") && can(staff, "field:read") && (
@@ -228,15 +197,14 @@ export default function App() {
           {view === "ops" && !staffGate("ops") && deskTab === "field" && can(staff, "field:read") && <FieldReviewTab />}
           {view === "ops" && !staffGate("ops") && (deskTab === "ops" || !can(staff, "field:read")) && (
             <OpsDesk
-              source={opsSource}
-              onSource={setOpsSource}
+              source="live"
+              onSource={() => {}}
               risk={risk}
               riskWindow={riskWindow}
               onRiskWindow={setRiskWindow}
-              simResult={simResult}
+              simResult={null}
               simRequest={simRequest}
-              onChanged={() => (opsSource === "exercise" ? setSimNonce((n) => n + 1) : refreshRisk())}
-              onOpenSimulator={() => goTo("simulator")}
+              onChanged={refreshRisk}
             />
           )}
           </main>
@@ -248,7 +216,7 @@ export default function App() {
     );
   }
 
-  // The Map: the training table on the satellite map, full width, nothing else.
+  // The Map: live data on the satellite map, full width.
   return (
     <div className="flex h-full flex-col">
       {masthead}
@@ -257,7 +225,7 @@ export default function App() {
       {errorBar}
       <main id="main" className="relative min-h-0 flex-1">
         <Suspense fallback={<div className="h-full w-full bg-paper-2" aria-label="Loading map" />}>
-          <TrainingMap key={mapFocus ?? "map"} lang={lang} focus={mapFocus} />
+          <LiveMap lang={lang} focus={mapFocus} />
         </Suspense>
       </main>
       {sathi}

@@ -19,3 +19,6 @@ xgboost-cpu>=2.1; sys_platform == "linux"
 xgboost>=2.1; sys_platform != "linux"
 # Field reports: re-encode crew photos (strips EXIF, max 1600 px).
 Pillow>=11.0
+# Route check (api/routes.py): distances from routes to flagged places, in metres.
+shapely>=2.0
+pyproj>=3.6

@@ -1,0 +1,295 @@
+// The Map page: live data only, on satellite imagery.
+//   Agrim's forecast hotspots (Red / Amber / Green, latest forecast run, with its time)
+//   MCG's waterlogging-prone points (from MCG's list; approximate places ringed in white)
+//   residents' reports from the last 48 hours (unverified)
+//   your live location (only in your browser, only if you allow it)
+//   a searched or clicked place, with live weather in the right-hand panel
+//   routes between two places with their times and the risks on each (from the form or Agrim Sathi)
+import maplibregl from "maplibre-gl";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchHotspots, fetchRisk, liveOrStored } from "../api";
+import type { Lang } from "../i18n";
+import type { HotspotCollection, RiskResult } from "../types";
+import { type McgPoint, type Post, checkRoute, fetchMcgPoints, fetchPosts } from "./api";
+import PlacePanel from "./PlacePanel";
+import { nameOf } from "./places";
+import { type Place, setPlace, setTrip, usePlace, useTrip } from "./store";
+
+const SAT = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const SAT_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+const COLOR = { red: "#e53935", amber: "#f59e0b", green: "#2e9e4f", none: "#9aa3af", mcg: "#22d3ee", post: "#d946ef", me: "#2563eb",
+  best: "#22c55e", risky: "#ef4444" };
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+
+const T = {
+  en: {
+    title: "Live map", sub: "Real data only: Agrim's forecast, MCG's waterlogging points, residents' reports.",
+    made: "Agrim forecast made", old: "old", agrim: "Agrim forecast hotspots", mcg: "MCG waterlogging points",
+    posts: "Residents' reports, last 48 h", approx: "white ring = approximate place", me: "Show my live location",
+    meOn: "Your live location is on", meDenied: "Location permission was refused in this browser.",
+    trip: "Check a trip", from: "From", to: "To", useMe: "Use my location", go: "Show routes", busy: "Checking…",
+    clear: "Clear routes", rec: "Recommended", min: "min", km: "km", flagged: (n: number) => `${n} flagged place${n === 1 ? "" : "s"} on the way`,
+    none: "No flagged place on the way", tripNote: "Times: typical road speeds (OSRM, OpenStreetMap), not live traffic; no waterlogging delay included.",
+    detour: "detour", high: "High", medium: "Medium", low: "Low",
+  },
+  hi: {
+    title: "लाइव नक्शा", sub: "सिर्फ़ असली डेटा: अग्रिम पूर्वानुमान, MCG की जलभराव जगहें, लोगों की रिपोर्ट।",
+    made: "अग्रिम पूर्वानुमान बना", old: "पुराना", agrim: "अग्रिम पूर्वानुमान हॉटस्पॉट", mcg: "MCG जलभराव जगहें",
+    posts: "लोगों की रिपोर्ट, पिछले 48 घंटे", approx: "सफ़ेद घेरा = अनुमानित जगह", me: "मेरी लाइव लोकेशन दिखाएँ",
+    meOn: "आपकी लाइव लोकेशन चालू है", meDenied: "इस ब्राउज़र में लोकेशन की अनुमति नहीं मिली।",
+    trip: "यात्रा जाँचें", from: "कहाँ से", to: "कहाँ तक", useMe: "मेरी लोकेशन", go: "रास्ते दिखाएँ", busy: "जाँच हो रही है…",
+    clear: "रास्ते हटाएँ", rec: "सुझाया गया", min: "मिनट", km: "किमी", flagged: (n: number) => `रास्ते में ${n} चिह्नित जगह`,
+    none: "रास्ते में कोई चिह्नित जगह नहीं", tripNote: "समय: सामान्य सड़क गति (OSRM, OpenStreetMap), लाइव ट्रैफ़िक नहीं; जलभराव की देरी शामिल नहीं।",
+    detour: "घुमाव", high: "ज़्यादा", medium: "मध्यम", low: "कम",
+  },
+};
+
+const fmtIst = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | null }) {
+  const s = T[lang];
+  const box = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [ready, setReady] = useState(false);
+  const [risk, setRisk] = useState<RiskResult | null>(null);
+  const [hotspots, setHotspots] = useState<HotspotCollection | null>(null);
+  const [mcg, setMcg] = useState<McgPoint[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [show, setShow] = useState({ agrim: true, mcg: true, posts: true });
+  const [me, setMe] = useState<{ lat: number; lon: number; acc: number } | null>(null);
+  const [meState, setMeState] = useState<"off" | "on" | "denied">("off");
+  const watch = useRef<number | null>(null);
+  const place = usePlace();
+  const trip = useTrip();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [tripBusy, setTripBusy] = useState(false);
+  const [tripErr, setTripErr] = useState<string | null>(null);
+
+  // Data: the live forecast (stored copy while the server wakes), MCG points, residents' reports.
+  useEffect(() => {
+    liveOrStored(fetchRisk, "forecast", (r) => setRisk(r)).catch(() => {});
+    liveOrStored(fetchHotspots, "hotspots", setHotspots).catch(() => {});
+    fetchMcgPoints().then((f) => setMcg(f.points)).catch(() => {});
+    const load = () => fetchPosts(48).then(setPosts).catch(() => {});
+    load();
+    const t = setInterval(load, 2 * 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Live location: starts by itself only if this browser already allowed it.
+  const startWatch = () => {
+    if (!navigator.geolocation || watch.current !== null) return;
+    watch.current = navigator.geolocation.watchPosition(
+      (p) => { setMe({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); setMeState("on"); },
+      () => { setMeState("denied"); if (watch.current !== null) navigator.geolocation.clearWatch(watch.current); watch.current = null; },
+      { enableHighAccuracy: true, maximumAge: 15_000 });
+  };
+  useEffect(() => {
+    navigator.permissions?.query({ name: "geolocation" as PermissionName }).then((r) => { if (r.state === "granted") startWatch(); }).catch(() => {});
+    return () => { if (watch.current !== null) navigator.geolocation.clearWatch(watch.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The map.
+  useEffect(() => {
+    if (!box.current) return;
+    const m = new maplibregl.Map({
+      container: box.current, attributionControl: false, center: [77.045, 28.45], zoom: 11.2,
+      style: { version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+        sources: { sat: { type: "raster", tiles: [SAT], tileSize: 256, maxzoom: 19, attribution: SAT_CREDIT } },
+        layers: [{ id: "sat", type: "raster", source: "sat" }] },
+    });
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    m.on("load", () => {
+      for (const id of ["routes", "flags", "mcg", "agrim", "posts", "me", "place"]) m.addSource(id, { type: "geojson", data: EMPTY });
+      m.addLayer({ id: "routes-casing", type: "line", source: "routes", layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#0b1f3a", "line-width": ["case", ["==", ["get", "best"], 1], 10, 7], "line-opacity": 0.55 } });
+      m.addLayer({ id: "routes-alt", type: "line", source: "routes", filter: ["==", ["get", "best"], 0],
+        layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR.risky, "line-width": 4, "line-dasharray": [2, 1.5] } });
+      m.addLayer({ id: "routes-best", type: "line", source: "routes", filter: ["==", ["get", "best"], 1],
+        layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR.best, "line-width": 6 } });
+      m.addLayer({ id: "mcg", type: "circle", source: "mcg", paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 15, 7], "circle-color": COLOR.mcg,
+        "circle-stroke-color": ["case", ["==", ["get", "approx"], 1], "#ffffff", "#083344"],
+        "circle-stroke-width": ["case", ["==", ["get", "approx"], 1], 2.5, 1.2] } });
+      m.addLayer({ id: "agrim", type: "circle", source: "agrim", paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 6.5, 15, 11], "circle-color": ["get", "color"],
+        "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } });
+      m.addLayer({ id: "agrim-label", type: "symbol", source: "agrim", minzoom: 11.5,
+        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top" },
+        paint: { "text-color": "#ffffff", "text-halo-color": "#111111", "text-halo-width": 1.6 } });
+      m.addLayer({ id: "posts", type: "circle", source: "posts", paint: {
+        "circle-radius": 8, "circle-color": COLOR.post, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } });
+      m.addLayer({ id: "flags", type: "circle", source: "flags", paint: {
+        "circle-radius": 9, "circle-color": "transparent", "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } });
+      m.addLayer({ id: "me-halo", type: "circle", source: "me", paint: { "circle-radius": 18, "circle-color": COLOR.me, "circle-opacity": 0.18 } });
+      m.addLayer({ id: "me", type: "circle", source: "me", paint: {
+        "circle-radius": 7, "circle-color": COLOR.me, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
+      m.addLayer({ id: "place", type: "circle", source: "place", paint: {
+        "circle-radius": 11, "circle-color": "transparent", "circle-stroke-color": "#ffffff", "circle-stroke-width": 4 } });
+      const pick = (layer: string, toPlace: (p: Record<string, unknown>, c: [number, number]) => Place) => {
+        m.on("click", layer, (e) => {
+          const f = e.features?.[0];
+          if (f && f.geometry.type === "Point") setPlace(toPlace(f.properties as Record<string, unknown>, f.geometry.coordinates as [number, number]));
+        });
+        m.on("mouseenter", layer, () => { m.getCanvas().style.cursor = "pointer"; });
+        m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = ""; });
+      };
+      pick("mcg", (p, c) => ({ name: String(p.name), label: String(p.landmark || p.name), lon: c[0], lat: c[1], kind: "mcg", ref: String(p.id) }));
+      pick("agrim", (p, c) => ({ name: String(p.name), label: String(p.name), lon: c[0], lat: c[1], kind: "agrim", ref: String(p.id) }));
+      pick("posts", (p, c) => ({ name: String(p.place || "Resident report"), label: String(p.place || ""), lon: c[0], lat: c[1], kind: "community", ref: String(p.id) }));
+      pick("me", (_p, c) => ({ name: lang === "hi" ? "आपकी लोकेशन" : "Your location", label: "", lon: c[0], lat: c[1], kind: "gps" }));
+      setReady(true);
+    });
+    mapRef.current = m;
+    return () => { m.remove(); mapRef.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const src = (id: string) => mapRef.current?.getSource(id) as maplibregl.GeoJSONSource | undefined;
+  const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
+  const pt = (lon: number, lat: number, props: Record<string, unknown>): GeoJSON.Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: props });
+
+  const agrimFeatures = useMemo(() => {
+    if (!hotspots) return [];
+    const lvl = new Map((risk?.hotspots ?? []).map((h) => [h.id, h.scored ? h.windows.next_24h.level : "none"]));
+    return hotspots.features.map((f) => pt(f.geometry.coordinates[0], f.geometry.coordinates[1],
+      { id: f.properties.id, name: f.properties.name, color: COLOR[(lvl.get(f.properties.id) ?? "none") as keyof typeof COLOR] }));
+  }, [hotspots, risk]);
+
+  useEffect(() => { if (ready) src("agrim")?.setData(fc(show.agrim ? agrimFeatures : [])); }, [ready, agrimFeatures, show.agrim]);
+  useEffect(() => {
+    if (ready) src("mcg")?.setData(fc(show.mcg ? mcg.map((p) => pt(p.lon, p.lat, { id: p.id, name: p.name, landmark: p.landmark, approx: p.gps_status === "approximate" ? 1 : 0 })) : []));
+  }, [ready, mcg, show.mcg]);
+  useEffect(() => {
+    if (ready) src("posts")?.setData(fc(show.posts ? posts.map((p) => pt(p.lon, p.lat, { id: p.id, place: p.place_name ?? "" })) : []));
+  }, [ready, posts, show.posts]);
+  useEffect(() => { if (ready) src("me")?.setData(fc(me ? [pt(me.lon, me.lat, {})] : [])); }, [ready, me]);
+  useEffect(() => {
+    if (!ready) return;
+    src("place")?.setData(fc(place ? [pt(place.lon, place.lat, {})] : []));
+    if (place) mapRef.current?.flyTo({ center: [place.lon, place.lat], zoom: Math.max(mapRef.current.getZoom(), 14), padding: { right: 420, left: 0, top: 0, bottom: 0 } });
+  }, [ready, place]);
+  useEffect(() => {
+    if (!ready) return;
+    src("routes")?.setData(fc((trip?.routes ?? []).slice().sort((a, b) => Number(a.recommended) - Number(b.recommended)).map((r) => ({
+      type: "Feature", geometry: { type: "LineString", coordinates: r.geometry }, properties: { id: r.id, best: r.recommended ? 1 : 0 } }))));
+    src("flags")?.setData(fc((trip?.routes ?? []).flatMap((r) => r.flagged.map((f) => pt(f.lon, f.lat, { name: f.name })))));
+    if (trip?.routes.length) {
+      const xs = trip.routes.flatMap((r) => r.geometry.map((c) => c[0])), ys = trip.routes.flatMap((r) => r.geometry.map((c) => c[1]));
+      mapRef.current?.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 60, bottom: 60, left: 380, right: 80 } });
+    }
+  }, [ready, trip]);
+
+  // A hotspot picked on the home page opens its panel.
+  useEffect(() => {
+    if (!focus || !hotspots) return;
+    const f = hotspots.features.find((x) => x.properties.id === focus);
+    if (f) setPlace({ name: f.properties.name, label: f.properties.name, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], kind: "agrim", ref: focus });
+  }, [focus, hotspots]);
+
+  const runTrip = async (useMe: boolean) => {
+    setTripBusy(true); setTripErr(null);
+    try {
+      const t = useMe && me
+        ? await checkRoute({ from_lat: me.lat, from_lon: me.lon, ...(await coordsOf(to)) })
+        : await checkRoute({ from, to });
+      if (useMe && me) t.from.label = (await nameOf(me.lat, me.lon)) ?? t.from.label;
+      setTrip(t);
+    } catch (e) {
+      setTripErr(e instanceof Error ? e.message : "Couldn't check the routes.");
+    } finally {
+      setTripBusy(false);
+    }
+  };
+  const coordsOf = async (q: string) => {
+    const { searchPlaces } = await import("./places");
+    const hit = (await searchPlaces(q))[0];
+    if (!hit) throw new Error(`Couldn't find "${q}" in Gurugram.`);
+    return { to_lat: hit.lat, to_lon: hit.lon };
+  };
+  const ageH = risk ? (Date.now() - new Date(risk.meta.generated_at).getTime()) / 3.6e6 : null;
+  const counts = { agrim: hotspots?.features.length ?? 0, mcg: mcg.length, posts: posts.length };
+
+  return (
+    <div className="relative h-full w-full">
+      <div className="absolute inset-0"><div ref={box} className="h-full w-full" role="application" aria-label={s.title} /></div>
+
+      <section aria-label={s.title} className="absolute left-4 top-4 z-10 max-h-[calc(100%-170px)] w-[340px] overflow-y-auto rounded-card border border-rule bg-paper/95 p-4 shadow-lg backdrop-blur">
+        <h2 className="text-[17px] font-bold text-accent">{s.title}</h2>
+        <p className="mt-0.5 text-[12.5px] text-ink-2">{s.sub}</p>
+        {risk && (
+          <p className={`mt-2 text-[12.5px] ${ageH !== null && ageH > 12 ? "font-semibold text-saffron-ink" : "text-ink-2"}`}>
+            {s.made} {fmtIst(risk.meta.generated_at)} IST{ageH !== null && ageH > 12 ? ` (${Math.round(ageH)} h ${s.old})` : ""}
+          </p>
+        )}
+        <ul className="mt-3 space-y-1.5 text-[13.5px]">
+          <li><label className="flex items-center gap-2">
+            <input type="checkbox" className="check" checked={show.agrim} onChange={(e) => setShow({ ...show, agrim: e.target.checked })} />
+            <span className="flex gap-0.5" aria-hidden>{(["red", "amber", "green"] as const).map((c) => <i key={c} className="inline-block h-3 w-3 rounded-full border border-white" style={{ background: COLOR[c] }} />)}</span>
+            {s.agrim} <span className="text-muted">({counts.agrim})</span></label>
+            <p className="ml-6 text-[11.5px] text-muted">{s.high} · {s.medium} · {s.low}</p></li>
+          <li><label className="flex items-center gap-2">
+            <input type="checkbox" className="check" checked={show.mcg} onChange={(e) => setShow({ ...show, mcg: e.target.checked })} />
+            <i className="inline-block h-3 w-3 rounded-full border border-[#083344]" style={{ background: COLOR.mcg }} aria-hidden />
+            {s.mcg} <span className="text-muted">({counts.mcg})</span></label>
+            <p className="ml-6 text-[11.5px] text-muted">{s.approx}</p></li>
+          <li><label className="flex items-center gap-2">
+            <input type="checkbox" className="check" checked={show.posts} onChange={(e) => setShow({ ...show, posts: e.target.checked })} />
+            <i className="inline-block h-3 w-3 rounded-full border border-white" style={{ background: COLOR.post }} aria-hidden />
+            {s.posts} <span className="text-muted">({counts.posts})</span></label></li>
+        </ul>
+        <div className="mt-3">
+          {meState === "on" && me ? (
+            <button type="button" className="btn btn--sm w-full" onClick={() => mapRef.current?.flyTo({ center: [me.lon, me.lat], zoom: 15 })}>
+              <i className="mr-1 inline-block h-3 w-3 rounded-full border-2 border-white" style={{ background: COLOR.me }} aria-hidden />{s.meOn}
+            </button>
+          ) : (
+            <button type="button" className="btn btn--sm w-full" onClick={startWatch}>
+              <i className="mr-1 inline-block h-3 w-3 rounded-full border-2 border-white" style={{ background: COLOR.me }} aria-hidden />{s.me}
+            </button>
+          )}
+          {meState === "denied" && <p className="mt-1 text-[12px] text-risk-red">{s.meDenied}</p>}
+        </div>
+
+        <div className="mt-4 border-t border-rule pt-3">
+          <h3 className="text-[14px] font-bold">{s.trip}</h3>
+          <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); if (from.trim() && to.trim()) runTrip(false); }}>
+            <input className="field w-full text-[13.5px]" placeholder={s.from} value={from} onChange={(e) => setFrom(e.target.value)} aria-label={s.from} />
+            <input className="field w-full text-[13.5px]" placeholder={s.to} value={to} onChange={(e) => setTo(e.target.value)} aria-label={s.to} />
+            <div className="flex gap-2">
+              <button type="submit" className="btn btn--sm btn--primary flex-1" disabled={tripBusy || !from.trim() || !to.trim()}>{tripBusy ? s.busy : s.go}</button>
+              {me && <button type="button" className="btn btn--sm" disabled={tripBusy || !to.trim()} onClick={() => runTrip(true)}>{s.useMe}</button>}
+            </div>
+          </form>
+          {tripErr && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-risk-red">{tripErr}</p>}
+          {trip && (
+            <div className="mt-3 space-y-2">
+              <p className="text-[12.5px] font-semibold">{trip.from.label} → {trip.to.label}</p>
+              {trip.routes.map((r) => (
+                <div key={r.id} className={`rounded-inner border px-2.5 py-2 text-[12.5px] ${r.recommended ? "border-[#22c55e] bg-[#f0fdf4]" : "border-rule"}`}>
+                  <div className="flex items-center gap-2">
+                    <i className="inline-block h-1.5 w-5 rounded-full" style={{ background: r.recommended ? COLOR.best : COLOR.risky }} aria-hidden />
+                    <b className="tabular-nums">{r.eta_min} {s.min}</b><span className="tabular-nums text-ink-2">· {r.distance_km} {s.km}</span>
+                    {r.recommended && <span className="ml-auto rounded-full bg-[#22c55e] px-2 py-0.5 text-[11px] font-bold text-white">{s.rec}</span>}
+                    {!r.recommended && r.detour && <span className="ml-auto text-[11px] text-muted">{s.detour}</span>}
+                  </div>
+                  <p className="mt-0.5 text-ink-2">{r.summary}</p>
+                  <p className={r.flagged.length ? "mt-0.5 font-semibold text-saffron-ink" : "mt-0.5 text-risk-green"}>
+                    {r.flagged.length ? s.flagged(r.flagged.length) : s.none}
+                  </p>
+                  {r.flagged.length > 0 && <p className="text-[11.5px] text-ink-2">{r.flagged.slice(0, 3).map((f) => f.name).join(" · ")}</p>}
+                </div>
+              ))}
+              <p className="text-[11px] text-muted">{s.tripNote}</p>
+              <button type="button" className="btn btn--sm w-full" onClick={() => setTrip(null)}>{s.clear}</button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {place && <PlacePanel place={place} lang={lang} risk={risk} hotspots={hotspots} mcg={mcg} posts={posts}
+        onClose={() => setPlace(null)} onPick={setPlace} />}
+    </div>
+  );
+}

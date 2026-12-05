@@ -1,0 +1,82 @@
+// Live-map data: MCG's waterlogging points (static file), resident reports and route checks (Agrim API).
+import { API_URL } from "../api";
+import { authHeaders, sessionEnded } from "../auth";
+import type { Trip } from "./store";
+
+export type McgPoint = {
+  id: string; name: string; lat: number; lon: number; ward: string | null; zone: string | null; landmark: string;
+  cause: string; source_gps: string; gps_status: "as printed" | "corrected" | "approximate"; gps_note: string; note: string;
+};
+export type McgFile = { meta: { source: string; points: number; serials_in_list: number; serials_absent_from_list: number[];
+  skipped: { id: string; name: string; why: string }[] }; points: McgPoint[] };
+
+export type Post = {
+  id: string; created_at: string; lat: number; lon: number; accuracy_m: number | null;
+  location_source: "gps" | "search" | "map" | "photo"; place_name: string | null;
+  kind: "waterlogging" | "drain_blocked" | "road_blocked" | "other"; depth: "ankle" | "knee" | "waist" | "vehicles_stuck" | null;
+  note: string; display_name: string; status: "visible" | "hidden"; photo_url: string; verified: false;
+  contact_name?: string; contact_phone?: string | null;
+};
+
+async function detail(res: Response): Promise<string> {
+  const d = await res.json().catch(() => ({}));
+  if (typeof d.detail === "string") return d.detail;
+  if (Array.isArray(d.detail)) return d.detail.map((x: { msg?: string }) => (x.msg ?? "").replace(/^Value error, /, "")).filter(Boolean).join("; ");
+  return `Request failed (${res.status})`;
+}
+
+export async function fetchMcgPoints(): Promise<McgFile> {
+  const res = await fetch(`${import.meta.env.BASE_URL}layers/mcg_points.json`);
+  if (!res.ok) throw new Error("MCG points unavailable");
+  return res.json();
+}
+
+export async function fetchPosts(hours = 168): Promise<Post[]> {
+  const res = await fetch(`${API_URL}/community/posts?hours=${hours}&limit=100`);
+  if (!res.ok) throw new Error(await detail(res));
+  return (await res.json()).posts;
+}
+
+export async function fetchStaffPosts(): Promise<Post[]> {
+  const res = await fetch(`${API_URL}/community/posts/staff?hours=168`, { headers: authHeaders() });
+  if (res.status === 401) sessionEnded();
+  if (!res.ok) throw new Error(await detail(res));
+  return (await res.json()).posts;
+}
+
+export async function moderatePost(id: string, action: "hide" | "unhide"): Promise<void> {
+  const res = await fetch(`${API_URL}/community/posts/${id}/${action}`, { method: "POST", headers: authHeaders() });
+  if (res.status === 401) sessionEnded();
+  if (!res.ok) throw new Error(await detail(res));
+}
+
+export type NewPost = {
+  client_id: string; contact_name: string; contact_phone: string | null; show_name: boolean; consent: boolean;
+  lat: number; lon: number; accuracy_m: number | null; location_source: Post["location_source"]; place_name: string | null;
+  kind: Post["kind"]; depth: Post["depth"]; note: string; photo_b64: string;
+};
+
+export async function sendPost(body: NewPost): Promise<Post> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/community/posts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error("No connection. Check your internet and try again.");
+  }
+  if (!res.ok) throw new Error(await detail(res));
+  return (await res.json()).post;
+}
+
+export async function checkRoute(q: { from?: string; to?: string; from_lat?: number; from_lon?: number; to_lat?: number; to_lon?: number }): Promise<Trip> {
+  const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/routes/check?${params}`);
+  } catch {
+    throw new Error("No connection to the route service. Try again.");
+  }
+  if (!res.ok) throw new Error(await detail(res));
+  return res.json();
+}
+
+export const photoSrc = (path: string) => `${API_URL}${path}`;

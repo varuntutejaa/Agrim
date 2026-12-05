@@ -23,9 +23,9 @@ RESULT = {
     ],
 }
 MCG = [
-    {"hotspot_name": "Sector 15 part II along citizen park", "landmark": "", "ward": "13", "zone": "3", "cause": "Low laying area"},
-    {"hotspot_name": "Rosewood City C Block", "landmark": "", "ward": "15", "zone": "1", "cause": "Low Lying area"},
-    {"hotspot_name": "Sector 57", "landmark": "Near Tigra Village", "ward": "14", "zone": "1", "cause": "Low Lying area"},
+    {"name": "Sector 15 part II along citizen park", "landmark": "", "ward": "13", "zone": "3", "cause": "Low laying area"},
+    {"name": "Rosewood City C Block", "landmark": "", "ward": "15", "zone": "1", "cause": "Low Lying area"},
+    {"name": "Sector 57", "landmark": "Near Tigra Village", "ward": "14", "zone": "1", "cause": "Low Lying area"},
 ]
 
 
@@ -78,7 +78,7 @@ def test_answer_is_grounded_in_the_forecast_and_the_mcg_list(env):
     assert "Red (High): Sohna Road" in system and "Amber (Medium): Sohna Road" in system
     assert "Sector 15 part II along citizen park" in system and "Rosewood" not in system   # only matching MCG points
     assert "RAIN NOW: yes" in system
-    assert "Never invent places" in system and "does not plan routes" in system
+    assert "Never invent places" in system and "If DATA has ROUTES" in system
     assert env["headers"]["Authorization"] == f"Bearer {TEST_KEY}"
     assert TEST_KEY not in str(out)                                                        # the key never comes back
 
@@ -89,7 +89,7 @@ def test_old_forecast_is_flagged():
 
 
 def test_mcg_matching_uses_words_and_sector_numbers():
-    names = [p["hotspot_name"] for p in sathi.match_mcg("waterlogging near sec-57 or tigra?", MCG)]
+    names = [p["name"] for p in sathi.match_mcg("waterlogging near sec-57 or tigra?", MCG)]
     assert names == ["Sector 57"]
     assert sathi.match_mcg("which road should I avoid today", MCG) == []                 # no place named
 
@@ -135,9 +135,22 @@ def test_gpt_oss_models_hide_their_reasoning():
 
 
 def test_hindi_questions_find_mcg_points_and_no_match_is_said_plainly(env):
-    names = [p["hotspot_name"] for p in sathi.match_mcg("क्या सेक्टर 15 में पानी भरता है?", MCG)]
+    names = [p["name"] for p in sathi.match_mcg("क्या सेक्टर 15 में पानी भरता है?", MCG)]
     assert names == ["Sector 15 part II along citizen park"]
     ask("मुझे सोहना रोड से जाना है")                        # no MCG point is named after Sohna Road here
     system = env["body"]["messages"][0]["content"]
     assert "no point's name matched" in system and "does not mean the place is missing" in system
     assert "never that the place isn't on it or is safe" in system
+
+
+def test_trip_question_brings_routes_for_the_map(env, monkeypatch):
+    from api import routes
+    trip = {"from": {"label": "Rajiv Chowk"}, "to": {"label": "Sohna Road"}, "note": "OSRM; not live traffic",
+            "routes": [{"id": 1, "recommended": True, "summary": "Sohna Road", "distance_km": 5.1, "eta_min": 11,
+                        "flagged": [], "geometry": [[77.03, 28.44], [77.04, 28.42]]}]}
+    monkeypatch.setattr(routes, "geocode", lambda q: {"name": q, "label": q, "lat": 28.44, "lon": 77.03})
+    monkeypatch.setattr(routes, "check", lambda a, b, f, p: trip)
+    monkeypatch.setattr(routes, "recent_posts", lambda hours=24: [])
+    out = ask("Any complications from Rajiv Chowk to Sohna Road?")
+    assert out["trip"] is trip
+    assert "Route 1 RECOMMENDED: via Sohna Road, 5.1 km, about 11 min." in env["body"]["messages"][0]["content"]

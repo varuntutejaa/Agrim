@@ -59,7 +59,7 @@ export default function Tour({ steps }: { steps: TourStep[] }) {
             ))}
           </div>
           <figcaption className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-4 py-3">
-            <span className="text-[13px] text-muted">Screenshot of Agrim. Exercise screens are marked as such in the app.</span>
+            <span className="text-[13px] text-muted">Screenshot of Agrim.</span>
             <button type="button" className="btn btn--sm btn--primary" onClick={s.open}>{s.cta}</button>
           </figcaption>
         </figure>

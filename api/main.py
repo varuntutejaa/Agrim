@@ -97,6 +97,9 @@ from api import auth  # noqa: E402
 app.include_router(auth.router)
 from api import sathi  # noqa: E402
 app.include_router(sathi.router)
+from api import community, routes  # noqa: E402
+app.include_router(community.router)
+app.include_router(routes.router)
 
 
 @app.get("/health")

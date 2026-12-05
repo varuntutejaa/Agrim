@@ -24,6 +24,15 @@ const DATA: [string, ReactNode, string][] = [
   ["Base map: satellite imagery", <A href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri World Imagery</A>,
     "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community. Used here for a non-commercial pilot; a production deployment would need an Esri (ArcGIS) licence"],
   ["Flood event dates (district)", <><A href="https://zenodo.org/records/11275211">India Flood Inventory</A>, Saharia et al., IIT Delhi</>, "CC BY 4.0"],
+  ["Waterlogging points on the map", <>MCG, Monsoon Preparedness: Waterlogging Hotspot Identification and Point of Contacts (place, ward, zone, landmark, cause, GPS as printed; contact names and numbers left out)</>,
+    "Municipal Corporation of Gurugram, public notice. A few GPS typos fixed only with evidence (another row of the list, OpenStreetMap, or Wikidata), each shown on the point"],
+  ["Live weather on the map (now, 12 hours, 3 days)", <><A href="https://open-meteo.com/">Open-Meteo</A> forecast API, fetched in your browser when you open a place</>, "CC BY 4.0"],
+  ["Place search", <><A href="https://photon.komoot.io/">Photon</A> (komoot), OpenStreetMap search</>, "© OpenStreetMap contributors, ODbL"],
+  ["Routes and travel times", <><A href="https://project-osrm.org/">OSRM</A> on OpenStreetMap roads (public demo server)</>, "© OpenStreetMap contributors, ODbL. Typical road speeds, not live traffic"],
+  ["Bandhwari village location", <><A href="https://www.wikidata.org/wiki/Q4854574">Wikidata Q4854574</A></>, "CC0"],
+  ["Agrim Sathi's answers", <>An open model (openai/gpt-oss-120b) on <A href="https://groq.com/">Groq</A>, told to answer only from Agrim's data on each question</>,
+    "Questions are sent to Groq to write the answer; nothing typed is stored by Agrim"],
+  ["Residents' reports", <>Posted by residents on Agrim's Community page</>, "Unverified. Photos posted without hidden location data; phone numbers never shown"],
 ];
 
 const NEWS: [string, string][] = [
@@ -82,7 +91,6 @@ export default function SourcesPage() {
           <div>
             <h2 className="h-sub">Illustrative content (clearly marked)</h2>
             <ul className="m-0 mt-4 list-none space-y-2 border-t border-rule p-0 pt-4 text-[15px] text-ink-2">
-              <li>Simulated storms and replays: labelled Exercise / अभ्यास.</li>
               <li>Proposed sensor sites: labelled “Proposed, illustrative”.</li>
               <li>The Narsinghpur route tip in alerts: from the project brief's example.</li>
             </ul>

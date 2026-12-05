@@ -1,0 +1,246 @@
+"""Community reports: residents report waterlogging with a photo, a note and the exact place.
+
+POST /community/posts                    anyone; a photo is required; posted at once, marked
+                                         "unverified resident report"
+GET  /community/posts                    the public feed, newest first: never any contact details
+GET  /community/posts/staff              the same with contact details, for MCG staff ('field:read')
+POST /community/posts/{id}/hide|unhide   MCG staff ('field:review'): abuse, a wrong place, a duplicate
+
+Privacy: a name and (optionally) a phone number are asked so MCG can follow up. The phone
+number is never shown publicly, and the name only if the person ticks "show my name"
+(otherwise "Resident"). Notes may not contain phone numbers. Photos are re-encoded
+without EXIF, so no hidden location travels with them; the place shown is the one the
+person chose (live GPS, a search, a pin on the map, or the photo's own GPS).
+Posts never reach the training data: pipeline/export_field_reports.py reads field
+reports only, and only after an officer approves them.
+Limit: COMMUNITY_PER_HOUR posts per address per hour.
+"""
+import os
+import re
+import time
+import uuid
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field, field_validator
+
+from api import auth, field_store
+from api.field import REGION, process_photo
+
+PHONE_IN_TEXT = re.compile(r"(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}")
+MOBILE = re.compile(r"^(?:\+?91[\s-]?)?[6-9]\d{9}$")
+
+DDL = """
+CREATE TABLE IF NOT EXISTS {t} (
+    id TEXT PRIMARY KEY,
+    client_id TEXT UNIQUE,
+    created_at TEXT NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    accuracy_m REAL,
+    location_source TEXT NOT NULL,
+    place_name TEXT,
+    kind TEXT NOT NULL,
+    depth TEXT,
+    note TEXT NOT NULL,
+    photo_token TEXT NOT NULL,
+    photo_sha256 TEXT NOT NULL,
+    display_name TEXT,
+    contact_name TEXT NOT NULL,
+    contact_phone TEXT,
+    status TEXT NOT NULL DEFAULT 'visible',
+    moderated_by TEXT,
+    moderated_at TEXT
+)
+"""
+PUBLIC = ("id", "created_at", "lat", "lon", "accuracy_m", "location_source", "place_name", "kind", "depth", "note",
+          "display_name", "status")
+
+
+class CommunityStore(field_store.Store):
+    """Community posts, in the field-report database (photos share its photo table)."""
+
+    def init(self):
+        if self._ready:
+            return
+        super().init()                                   # field tables, including photos
+        stmt = DDL.format(t=self._t("community_posts"))
+        if self.kind == "sqlite":
+            with self._lock:
+                self._con.execute(stmt)
+                self._con.commit()
+        else:
+            with self._db.connect() as con:
+                con.execute(stmt)
+
+    def add(self, row: dict) -> tuple[dict, bool]:
+        self.init()
+        old = self._exec(f"SELECT * FROM {self._t('community_posts')} WHERE client_id = %s", (row["client_id"],), fetch="one")
+        if old:
+            return dict(old), False
+        cols = list(row)
+        self._exec(f"INSERT INTO {self._t('community_posts')} ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})",
+                   tuple(row[c] for c in cols))
+        return dict(self._exec(f"SELECT * FROM {self._t('community_posts')} WHERE id = %s", (row["id"],), fetch="one")), True
+
+    def posts(self, since: str, limit: int, include_hidden: bool) -> list[dict]:
+        self.init()
+        hidden = "" if include_hidden else "AND status = 'visible'"
+        return [dict(r) for r in self._exec(
+            f"SELECT * FROM {self._t('community_posts')} WHERE created_at >= %s {hidden} ORDER BY created_at DESC LIMIT %s",
+            (since, limit), fetch="all")]
+
+    def moderate(self, post_id: str, status: str, by: str) -> dict | None:
+        self.init()
+        self._exec(f"UPDATE {self._t('community_posts')} SET status = %s, moderated_by = %s, moderated_at = %s WHERE id = %s",
+                   (status, by, field_store._now(), post_id))
+        r = self._exec(f"SELECT * FROM {self._t('community_posts')} WHERE id = %s", (post_id,), fetch="one")
+        return dict(r) if r else None
+
+
+_store: CommunityStore | None = None
+
+
+def store() -> CommunityStore:
+    global _store
+    if _store is None:
+        try:
+            _store = CommunityStore()
+        except field_store.NotConfigured as e:
+            raise HTTPException(503, str(e))
+    return _store
+
+
+def reset_for_tests(spec: str) -> CommunityStore:
+    global _store
+    _store = CommunityStore(spec)
+    _rate.clear()
+    return _store
+
+
+def public(r: dict) -> dict:
+    out = {k: r.get(k) for k in PUBLIC}
+    out["display_name"] = r.get("display_name") or "Resident"
+    out["photo_url"] = f"/field-photos/{r['photo_token']}"
+    out["verified"] = False                    # resident reports are not checked on the ground
+    return out
+
+
+def staff_view(r: dict) -> dict:
+    return {**public(r), "contact_name": r.get("contact_name"), "contact_phone": r.get("contact_phone"),
+            "moderated_by": r.get("moderated_by"), "moderated_at": r.get("moderated_at")}
+
+
+# ---- input ---------------------------------------------------------------------------------------
+
+class PostIn(BaseModel):
+    client_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    contact_name: str = Field(min_length=2, max_length=60)
+    contact_phone: str | None = Field(default=None, max_length=16)
+    show_name: bool = False
+    consent: bool
+    lat: float
+    lon: float
+    accuracy_m: float | None = Field(default=None, ge=0, le=5000)
+    location_source: Literal["gps", "search", "map", "photo"]
+    place_name: str | None = Field(default=None, max_length=160)
+    kind: Literal["waterlogging", "drain_blocked", "road_blocked", "other"]
+    depth: Literal["ankle", "knee", "waist", "vehicles_stuck"] | None = None
+    note: str = Field(min_length=5, max_length=500)
+    photo_b64: str = Field(min_length=100)
+
+    @field_validator("contact_name")
+    @classmethod
+    def _name(cls, v):
+        v = " ".join(v.split())
+        if re.search(r"\d", v):
+            raise ValueError("name: letters only, please")
+        return v
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _phone(cls, v):
+        if v is None or not v.strip():
+            return None
+        v = re.sub(r"[\s-]", "", v)
+        if not MOBILE.match(v):
+            raise ValueError("phone: a 10-digit Indian mobile number")
+        return v[-10:]
+
+    @field_validator("note", "place_name")
+    @classmethod
+    def _no_numbers(cls, v):
+        if v and PHONE_IN_TEXT.search(v):
+            raise ValueError("please don't put phone numbers in the note or the place; use the phone field (kept private)")
+        return " ".join(v.split()) if v else v
+
+
+# ---- limits ---------------------------------------------------------------------------------------
+
+_rate: dict[str, deque] = defaultdict(deque)
+
+
+def _allowed(ip: str) -> bool:
+    q, now = _rate[ip], time.monotonic()
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= int(os.getenv("COMMUNITY_PER_HOUR", "5")):
+        return False
+    q.append(now)
+    return True
+
+
+# ---- routes -----------------------------------------------------------------------------------------
+
+router = APIRouter(prefix="/community")
+
+
+@router.post("/posts")
+def create_post(body: PostIn, request: Request):
+    if not body.consent:
+        raise HTTPException(422, "Please agree that your photo, note and place are posted publicly.")
+    s, w, n, e = REGION
+    if not (s <= body.lat <= n and w <= body.lon <= e):
+        raise HTTPException(422, "That place is outside Gurugram and its surroundings.")
+    if not _allowed(request.client.host if request.client else "-"):
+        raise HTTPException(429, "You've posted several reports in the last hour. Please try again later.")
+    jpeg = process_photo(body.photo_b64)
+    st = store()
+    token, sha = st.put_photo(jpeg)
+    row = {
+        "id": uuid.uuid4().hex[:16], "client_id": body.client_id, "created_at": field_store._now(),
+        "lat": round(body.lat, 6), "lon": round(body.lon, 6), "accuracy_m": body.accuracy_m,
+        "location_source": body.location_source, "place_name": body.place_name, "kind": body.kind, "depth": body.depth,
+        "note": body.note, "photo_token": token, "photo_sha256": sha,
+        "display_name": body.contact_name.split()[0] if body.show_name else None,
+        "contact_name": body.contact_name, "contact_phone": body.contact_phone, "status": "visible",
+    }
+    saved, created = st.add(row)
+    return {"post": public(saved), "created": created}
+
+
+def _since(hours: int) -> str:
+    return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="seconds")
+
+
+@router.get("/posts")
+def list_posts(hours: int = 168, limit: int = 50):
+    hours, limit = max(1, min(hours, 24 * 30)), max(1, min(limit, 200))
+    return {"posts": [public(r) for r in store().posts(_since(hours), limit, include_hidden=False)],
+            "note": "Unverified reports from residents. MCG staff can hide wrong or abusive posts."}
+
+
+@router.get("/posts/staff")
+def staff_posts(hours: int = 168, limit: int = 100, user: dict = Depends(auth.require("field:read"))):
+    hours, limit = max(1, min(hours, 24 * 30)), max(1, min(limit, 300))
+    return {"posts": [staff_view(r) for r in store().posts(_since(hours), limit, include_hidden=True)]}
+
+
+@router.post("/posts/{post_id}/{action}")
+def moderate(post_id: str, action: Literal["hide", "unhide"], user: dict = Depends(auth.require("field:review"))):
+    r = store().moderate(post_id, "hidden" if action == "hide" else "visible", user["username"])
+    if r is None:
+        raise HTTPException(404, "No such post.")
+    return {"post": staff_view(r)}
