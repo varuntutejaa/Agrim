@@ -82,6 +82,10 @@ app.add_middleware(CORSMiddleware, allow_origins=sorted(origins),
 # Map layers are mostly repeated coordinates; gzip cuts them ~5x (matters on phones).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+# Field Flood Reports (api/field.py): crew checks, desk review, photos.
+from api.field import router as field_router  # noqa: E402
+app.include_router(field_router)
+
 
 @app.get("/health")
 def health():

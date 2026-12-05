@@ -35,3 +35,6 @@ web/.vercel/
 
 # GMDA OneMap downloads: licence not stated, never committed
 data/external/gmda/
+
+# Local field-report databases (demo / development)
+data/field/*.sqlite

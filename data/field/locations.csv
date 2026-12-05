@@ -1,0 +1,60 @@
+location_id,name,lat,lon,kind,source,geocode_status
+H002,Hero Honda Chowk,28.436014,77.010327,junction,Agrim hotspot,unverified pin
+H003,Subhash Chowk,28.427716,77.037107,junction,Agrim hotspot,unverified pin
+H004,Rajiv Chowk,28.447470,77.032837,junction,Agrim hotspot,unverified pin
+H005,Sohna Road,28.391102,77.049003,road,Agrim hotspot,unverified pin
+H006,Sector 56 Road,28.425323,77.098516,road,Agrim hotspot,unverified pin
+H007,Golf Course Extension Road,28.407655,77.061598,road,Agrim hotspot,unverified pin
+H008,Udyog Vihar,28.491735,77.081972,area,Agrim hotspot,unverified pin
+H009,Old Gurugram-Delhi road,28.491523,77.057749,road,Agrim hotspot,unverified pin
+H010,Dwarka Expressway service lane near Sector 104,28.479532,76.993720,road,Agrim hotspot,unverified pin
+H012,Sector 15,28.461449,77.046010,area,Agrim hotspot,unverified pin
+H013,Sector 39,28.442367,77.050472,area,Agrim hotspot,unverified pin
+H014,Islampur,28.433446,77.037012,area,Agrim hotspot,unverified pin
+H015,Civil Lines,28.461685,77.033902,area,Agrim hotspot,unverified pin
+H016,Patel Nagar,28.465564,77.039294,area,Agrim hotspot,unverified pin
+H017,Sector 5,28.480392,77.019095,area,Agrim hotspot,unverified pin
+H018,Rajendra Park,28.507165,77.023255,area,Agrim hotspot,unverified pin
+H019,Surat Nagar,28.483546,77.002372,area,Agrim hotspot,unverified pin
+H020,Wazirabad,28.433762,77.087757,area,Agrim hotspot,unverified pin
+H021,Sushant Lok,28.454569,77.082625,area,Agrim hotspot,unverified pin
+H011,Mahavir Chowk,28.4634564,77.0336532,junction,named in news reports,auto_unchecked
+N02,Sector 9A Bhardwaj Chowk,28.4690266,76.9962811,junction,named in news reports,auto_unchecked
+N03,Tau Devi Lal Stadium (Sector 38),28.4430099,77.0358250,area,named in news reports,auto_unchecked
+N04,Jwala Mill Road,28.4959884,77.0855679,road,named in news reports,auto_unchecked
+N05,Sector 28 (Chakkarpur),28.4715202,77.0913233,area,named in news reports,auto_unchecked
+N08,Gandhi Nagar booster,28.4531749,77.0153287,area,named in news reports,auto_unchecked
+N10,Sheetla Mata Road,28.4783935,77.0305489,road,named in news reports,auto_unchecked
+N11,Dundahera,28.5131762,77.0780415,area,named in news reports,auto_unchecked
+N12,Bajghera,28.5279082,77.0210756,area,named in news reports,auto_unchecked
+N13,Dhanwapur Road,28.4834940,76.9986379,road,named in news reports,auto_unchecked
+N14,Old Bus Stand area,28.4651704,77.0322417,area,named in news reports,auto_unchecked
+N15,Sector 9,28.4621791,77.0000718,area,named in news reports,auto_unchecked
+N17,Sector 14,28.4737840,77.0471827,area,named in news reports,auto_unchecked
+N18,Sector 17,28.4758035,77.0607773,area,named in news reports,auto_unchecked
+N19,Artemis Roundabout,28.4311271,77.0718163,junction,named in news reports,auto_unchecked
+N22,Golf Course Road,28.4465368,77.1001873,road,named in news reports,auto_unchecked
+N23,Sadar Bazaar,28.4608629,77.0292838,area,named in news reports,auto_unchecked
+N24,Bus Stand Road,28.4643772,77.0332773,road,named in news reports,auto_unchecked
+N25,Medanta Road,28.4390982,77.0409796,road,named in news reports,auto_unchecked
+N26,IFFCO Chowk,28.4723277,77.0724222,junction,named in news reports,auto_unchecked
+N27,Bakhtawar Chowk,28.4385589,77.0526503,junction,named in news reports,auto_unchecked
+N28,Railway Road,28.4772394,77.0162215,road,named in news reports,auto_unchecked
+N30,Sector 51,28.4287011,77.0666877,area,named in news reports,auto_unchecked
+N31,Palam Vihar,28.4983353,77.0203007,area,named in news reports,auto_unchecked
+N32,Suncity Township,28.4353520,77.1107047,area,named in news reports,auto_unchecked
+S04,Sector 4,28.4750063,77.0103535,area,named in news reports,auto_unchecked
+S12,Sector 12,28.4640660,77.0259664,area,named in news reports,auto_unchecked
+S13,Sector 13,28.4745997,77.0367190,area,named in news reports,auto_unchecked
+S22,Sector 22,28.5063180,77.0655182,area,named in news reports,auto_unchecked
+S23,Sector 23,28.5103190,77.0530094,area,named in news reports,auto_unchecked
+S30,Sector 30,28.4616245,77.0566819,area,named in news reports,auto_unchecked
+S31,Sector 31,28.4540044,77.0497179,area,named in news reports,auto_unchecked
+S40,Sector 40,28.4500427,77.0577093,area,named in news reports,auto_unchecked
+S45,Sector 45,28.4449004,77.0663545,area,named in news reports,auto_unchecked
+S47,Sector 47,28.4251572,77.0475128,area,named in news reports,auto_unchecked
+S48,Sector 48,28.4104903,77.0394627,area,named in news reports,auto_unchecked
+X01,MG Road,28.4769607,77.0662688,road,named in news reports,auto_unchecked
+X02,Sector 10,28.4445813,77.0060231,area,named in news reports,auto_unchecked
+X03,Sanjay Gram Road,28.4781849,77.0419244,road,named in news reports,auto_unchecked
+X05,New Colony,28.4662572,77.0142654,area,named in news reports,auto_unchecked
