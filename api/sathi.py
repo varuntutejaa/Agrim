@@ -1,0 +1,256 @@
+"""Agrim Sathi: a chat helper for the public ("which roads should I avoid?").
+
+POST /sathi/chat   {messages: [{role, content}], lang}  ->  {reply, forecast_time, model}
+GET  /sathi/status ->  {available, model}
+
+The answer is written by a language model on Groq (GROQ_API_KEY from .env; the key
+never leaves the server). The model is told to answer only from a data sheet built
+here for each question:
+  - Agrim's latest forecast: Red and Amber places for the next 24 h and day 2, with
+    times and tips (model/alerts.py), and every scored hotspot's level;
+  - mapped underpasses near a Red place (OpenStreetMap);
+  - whether it is raining in Gurugram now (api/field.py rain trigger);
+  - MCG's monsoon list of waterlogging-prone points whose names match the question
+    (known problem spots, not today's forecast).
+Agrim doesn't plan routes; the model says so and lists flagged places on the way.
+
+Privacy: questions go to Groq to write the answer. Nothing typed is stored or logged
+here, and the page asks people not to type names or phone numbers.
+Limits: SATHI_PER_IP questions per address per 10 minutes, SATHI_RPM in all per minute.
+"""
+import json
+import os
+import re
+import time
+from collections import defaultdict, deque
+from datetime import datetime
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+import requests
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from pipeline.config import ROOT
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
+IST = ZoneInfo("Asia/Kolkata")
+MCG_TABLE = ROOT / "web" / "public" / "layers" / "training_table.json"
+HISTORY_TURNS = 6           # earlier messages sent along with the new question
+MAX_MCG = 8                 # MCG points put on the data sheet per question
+STALE_H = 12
+
+LEVEL = {"red": "Red (High)", "amber": "Amber (Medium)", "green": "Green (Low)"}
+
+RULES = """You are Agrim Sathi, the help assistant of Agrim, a waterlogging early-warning pilot for Gurugram built for SustainX 2026. Agrim is not an official MCG or Government of India service.
+
+Answer only from the DATA below.
+- Places and roads to avoid: name only places that DATA lists as Red or Amber, or underpasses DATA lists near a Red place, with the time DATA gives. If nothing is Red or Amber, say Agrim's forecast expects no waterlogging, and still ask people to take care in heavy rain.
+- MCG's list in DATA gives places known to waterlog in past monsoons; it is not today's forecast. Use it to say whether a place is a known problem spot.
+- Agrim does not plan routes. If asked for a route from one place to another, list any flagged places or known MCG spots in or near the places named, and suggest a navigation app for live traffic.
+- Never invent places, roads, times, depths or numbers. If DATA doesn't cover the question, say you don't know and suggest checking the Agrim map.
+- If DATA says the forecast is old, say when it was made.
+- Safety you may always give: don't drive or walk through water when you can't see the bottom, keep away from open drains and fallen electric wires, call 112 in an emergency.
+- Keep answers short: at most 6 lines, plain text, simple "- " bullets if needed, no tables, no markdown headings.
+- Reply in the language of the question (Hindi in Devanagari when the question is in Hindi or Hinglish).
+- Never ask for or repeat names, phone numbers or home addresses."""
+
+
+# ---- data sheet --------------------------------------------------------------------------------
+
+_mcg_cache: dict = {}
+
+
+def mcg_points() -> list[dict]:
+    """MCG's waterlogging-prone points (from the map's table file), loaded once."""
+    if "pts" not in _mcg_cache:
+        try:
+            _mcg_cache["pts"] = json.loads(MCG_TABLE.read_text())["hotspots"]
+        except (OSError, ValueError, KeyError):
+            _mcg_cache["pts"] = []
+    return _mcg_cache["pts"]
+
+
+STOP = {"the", "and", "road", "near", "which", "what", "where", "avoid", "today", "tomorrow", "route", "from", "with",
+        "there", "will", "should", "going", "chowk", "gurgaon", "gurugram", "area", "please", "water", "logging",
+        "waterlogging", "flood", "flooding", "rain", "safe", "block", "village", "market", "main", "this", "that", "into",
+        "sec", "sector", "phase", "part"}   # sector numbers are matched on their own
+
+
+def match_mcg(question: str, points: list[dict] | None = None, k: int = MAX_MCG) -> list[dict]:
+    """MCG points whose name or landmark shares words (or a sector number) with the question."""
+    points = mcg_points() if points is None else points
+    q = question.lower()
+    words = {w for w in re.findall(r"[a-z]{3,}", q) if w not in STOP}
+    sectors = set(re.findall(r"sec(?:tor)?[\s.-]*(\d{1,3})", q))
+    scored = []
+    for p in points:
+        text = f"{p.get('hotspot_name', '')} {p.get('landmark', '')}".lower()
+        score = sum(1 for w in words if re.search(rf"\b{re.escape(w)}", text))
+        score += 2 * sum(1 for s in sectors if re.search(rf"sec(?:tor)?[\s.-]*{s}\b", text))
+        if score:
+            scored.append((score, p))
+    scored.sort(key=lambda x: -x[0])
+    return [p for _, p in scored[:k]]
+
+
+def _fmt_time(iso: str | None) -> str:
+    if not iso:
+        return "unknown time"
+    try:
+        return datetime.fromisoformat(iso).astimezone(IST).strftime("%d %b %Y, %H:%M IST")
+    except ValueError:
+        return iso
+
+
+def data_sheet(question: str, result: dict | None, rain: dict | None, now: datetime | None = None) -> tuple[str, str | None]:
+    """The facts the model may use, as plain text. Returns (sheet, forecast time)."""
+    from model.alerts import citizen_items, underpasses_near_red
+    lines: list[str] = []
+    gen = None
+    if not result:
+        lines.append("FORECAST: not available right now.")
+    else:
+        gen = result.get("meta", {}).get("generated_at")
+        now = now or datetime.now(IST)
+        age_h = (now - datetime.fromisoformat(gen)).total_seconds() / 3600 if gen else None
+        old = f" This forecast is OLD ({age_h:.0f} hours)." if age_h is not None and age_h > STALE_H else ""
+        lines.append(f"FORECAST: Agrim pilot, made {_fmt_time(gen)}.{old}")
+        for window, label in (("next_24h", "Next 24 hours"), ("day_2", "Day 2 (24 to 48 hours)")):
+            items = citizen_items(result, window)
+            if items:
+                lines.append(f"{label}, places likely to waterlog:")
+                lines += [f"- {LEVEL[i['level']]}: {i['name']}, {i['when_en']}. Tip: {i['tip_en']}" for i in items]
+            else:
+                lines.append(f"{label}: no place is Red or Amber.")
+        levels = [f"{h['name']} {h['windows']['next_24h']['level']}/{h['windows']['day_2']['level']}"
+                  for h in result.get("hotspots", []) if h.get("scored")]
+        if levels:
+            lines.append("All Agrim hotspots (next 24 h / day 2): " + "; ".join(levels) + ".")
+        try:
+            from api import data
+            coords = {f["properties"]["id"]: f["geometry"]["coordinates"] for f in data.hotspots_geojson()["features"]}
+            under = underpasses_near_red(result, "next_24h", coords)
+        except Exception:                              # optional layer; the sheet works without it
+            under = []
+        if under:
+            lines.append("Underpasses near a Red place (OpenStreetMap):")
+            lines += [f"- {u['name']}, {u['km']} km from {u['near']}" for u in under[:8]]
+    if rain:
+        if rain.get("rain_active"):
+            lines.append(f"RAIN NOW: yes, up to {rain.get('max_mm_per_h')} mm/h around {_fmt_time(rain.get('at_time'))}.")
+        else:
+            lines.append("RAIN NOW: no heavy rain in Gurugram in the model data around now.")
+    matches = match_mcg(question)
+    if matches:
+        lines.append("MCG's list of waterlogging-prone points (past monsoons; not today's forecast), matching the question:")
+        for p in matches:
+            where = ", ".join(x for x in (f"ward {p['ward']}" if p.get("ward") else "", f"zone {p['zone']}" if p.get("zone") else "") if x)
+            cause = f" Cause given by MCG: {p['cause']}." if p.get("cause") else ""
+            lines.append(f"- {p['hotspot_name']}" + (f" ({where})" if where else "") + f".{cause}")
+    return "\n".join(lines), gen
+
+
+# ---- limits ---------------------------------------------------------------------------------------
+
+_per_ip: dict[str, deque] = defaultdict(deque)
+_all: deque = deque()
+
+
+def _allowed(ip: str) -> bool:
+    now = time.monotonic()
+    per_ip, rpm = int(os.getenv("SATHI_PER_IP", "20")), int(os.getenv("SATHI_RPM", "25"))
+    q = _per_ip[ip]
+    while q and now - q[0] > 600:
+        q.popleft()
+    while _all and now - _all[0] > 60:
+        _all.popleft()
+    if len(q) >= per_ip or len(_all) >= rpm:
+        return False
+    q.append(now)
+    _all.append(now)
+    return True
+
+
+def reset_limits():
+    _per_ip.clear()
+    _all.clear()
+
+
+# ---- routes ----------------------------------------------------------------------------------------
+
+router = APIRouter(prefix="/sathi")
+
+
+def _model() -> str:
+    return os.getenv("SATHI_MODEL") or os.getenv("AGRIM_LLM_MODEL") or DEFAULT_MODEL
+
+
+@router.get("/status")
+def status():
+    return {"available": bool(os.getenv("GROQ_API_KEY")), "model": _model()}
+
+
+class Msg(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=600)
+
+
+class ChatIn(BaseModel):
+    messages: list[Msg] = Field(min_length=1, max_length=20)
+    lang: Literal["en", "hi"] = "en"
+
+
+def _body(model: str, messages: list[dict]) -> dict:
+    body = {"model": model, "messages": messages, "temperature": 0.2, "max_completion_tokens": 600}
+    if model.startswith("openai/gpt-oss"):
+        body["reasoning_effort"] = "low"
+        body["include_reasoning"] = False
+    return body
+
+
+@router.post("/chat")
+def chat(body: ChatIn, request: Request):
+    key = os.getenv("GROQ_API_KEY", "")
+    if not key:
+        raise HTTPException(503, "Agrim Sathi isn't switched on: the server needs GROQ_API_KEY in .env.")
+    if body.messages[-1].role != "user":
+        raise HTTPException(422, "The last message must be the question.")
+    if not _allowed(request.client.host if request.client else "-"):
+        raise HTTPException(429, "Too many questions just now. Please wait a few minutes.")
+    question = body.messages[-1].content
+    from api import field, scheduler
+    try:
+        result = scheduler.ensure_forecast()
+    except Exception:
+        result = None
+    try:
+        rain = field.rain_status()
+    except Exception:
+        rain = None
+    sheet, gen = data_sheet(question, result, rain)
+    lang_note = "The page is in Hindi." if body.lang == "hi" else "The page is in English."
+    messages = [{"role": "system", "content": f"{RULES}\n{lang_note}\n\nDATA:\n{sheet}"}]
+    messages += [m.model_dump() for m in body.messages[-(HISTORY_TURNS + 1):]]
+    model = _model()
+    try:
+        r = requests.post(GROQ_URL, json=_body(model, messages), timeout=30,
+                          headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    except requests.RequestException:
+        raise HTTPException(504, "Agrim Sathi couldn't reach the AI service. Please try again.")
+    if r.status_code in (401, 403):
+        raise HTTPException(503, "Agrim Sathi's AI key was refused. The site owner needs to check GROQ_API_KEY.")
+    if r.status_code == 429:
+        raise HTTPException(429, "Agrim Sathi is busy right now. Please try again in a minute.")
+    if r.status_code == 404 or (r.status_code == 400 and "model" in r.text.lower()):
+        raise HTTPException(503, f"The AI model '{model}' isn't available. The site owner can set SATHI_MODEL.")
+    if r.status_code >= 400:
+        raise HTTPException(502, "Agrim Sathi couldn't get an answer. Please try again.")
+    try:
+        reply = (r.json()["choices"][0]["message"]["content"] or "").strip()
+    except (ValueError, KeyError, IndexError):
+        raise HTTPException(502, "Agrim Sathi got an unreadable answer. Please try again.")
+    if not reply:
+        raise HTTPException(502, "Agrim Sathi got an empty answer. Please try again.")
+    return {"reply": reply, "forecast_time": gen, "model": model}

@@ -48,6 +48,9 @@ Endpoints so far:
   GET  /backtest            rules re-run on reviewed past floods
   GET  /network/critical    critical intervention points (outfalls ranked by hotspots served)
   GET  /sensors/proposed    proposed sensor sites (illustrative)
+
+  Agrim Sathi (api/sathi.py): POST /sathi/chat, GET /sathi/status  public chat about roads to avoid,
+  answered by a Groq model from Agrim's forecast and MCG's hotspot list only.
 """
 import os
 from contextlib import asynccontextmanager
@@ -92,6 +95,8 @@ from api.field import router as field_router  # noqa: E402
 app.include_router(field_router)
 from api import auth  # noqa: E402
 app.include_router(auth.router)
+from api import sathi  # noqa: E402
+app.include_router(sathi.router)
 
 
 @app.get("/health")

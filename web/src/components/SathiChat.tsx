@@ -1,0 +1,173 @@
+// Agrim Sathi: the chat helper at the bottom right of the public pages.
+// Questions go to the Agrim API (api/sathi.py), which asks a Groq model to answer from
+// Agrim's forecast and MCG's hotspot list only. The Groq key stays on the server.
+import { useEffect, useRef, useState } from "react";
+import { API_URL } from "../api";
+import type { Lang } from "../i18n";
+
+type Msg = { role: "user" | "assistant"; content: string };
+const KEY = "agrim.sathi";
+
+const TEXT = {
+  en: {
+    open: "Agrim Sathi", openLabel: "Open Agrim Sathi, the waterlogging helper", close: "Close", title: "Agrim Sathi",
+    sub: "Ask about waterlogging and roads to avoid",
+    hello: "Namaste! I'm Agrim Sathi. Ask me which roads to avoid, or whether a place usually waterlogs. I answer from Agrim's forecast and MCG's list of waterlogging points.",
+    try: ["Which roads should I avoid today?", "Any underpasses to stay away from?", "Is Sector 15 a waterlogging spot?", "Is it raining in Gurugram now?"],
+    placeholder: "Type your question…", send: "Send", typing: "Sathi is typing…", clear: "New chat",
+    note: "AI answers from Agrim's forecast and MCG's hotspot list; they can be wrong. Not an official MCG service. Emergency: 112.",
+    privacy: "Your question is sent to an AI service (Groq) to write the answer. Don't type names or phone numbers.",
+    off: "Agrim Sathi isn't switched on yet: the server needs its AI key.",
+    failed: "Couldn't get an answer. Please try again.", forecast: "Forecast of",
+  },
+  hi: {
+    open: "अग्रिम साथी", openLabel: "अग्रिम साथी खोलें, जलभराव सहायक", close: "बंद करें", title: "अग्रिम साथी",
+    sub: "जलभराव और किन सड़कों से बचें, पूछें",
+    hello: "नमस्ते! मैं अग्रिम साथी हूँ। पूछिए किन सड़कों से बचना है, या कोई जगह आमतौर पर जलभराव वाली है या नहीं। मैं अग्रिम के पूर्वानुमान और MCG की जलभराव सूची से जवाब देता हूँ।",
+    try: ["आज किन सड़कों से बचूँ?", "किन अंडरपास से दूर रहूँ?", "क्या सेक्टर 15 जलभराव वाली जगह है?", "क्या अभी गुरुग्राम में बारिश हो रही है?"],
+    placeholder: "अपना सवाल लिखें…", send: "भेजें", typing: "साथी लिख रहा है…", clear: "नई बातचीत",
+    note: "जवाब AI से, अग्रिम के पूर्वानुमान और MCG की सूची के आधार पर; गलत भी हो सकते हैं। यह MCG की आधिकारिक सेवा नहीं है। आपातकाल: 112।",
+    privacy: "जवाब लिखने के लिए आपका सवाल एक AI सेवा (Groq) को भेजा जाता है। नाम या फ़ोन नंबर न लिखें।",
+    off: "अग्रिम साथी अभी चालू नहीं है: सर्वर को AI कुंजी चाहिए।",
+    failed: "जवाब नहीं मिला। फिर से कोशिश करें।", forecast: "पूर्वानुमान:",
+  },
+};
+
+function load(): Msg[] {
+  try { return JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as Msg[]; } catch { return []; }
+}
+
+const fmt = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+export default function SathiChat({ lang }: { lang: Lang }) {
+  const s = TEXT[lang];
+  const [open, setOpen] = useState(false);
+  const [msgs, setMsgs] = useState<Msg[]>(load);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [forecastAt, setForecastAt] = useState<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-20))); } catch { /* private mode */ } }, [msgs]);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [msgs, busy, open]);
+  useEffect(() => {
+    if (!open) return;
+    field.current?.focus();
+    if (available === null) {
+      fetch(`${API_URL}/sathi/status`).then((r) => r.json()).then((j) => setAvailable(!!j.available)).catch(() => setAvailable(true));
+    }
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open, available]);
+
+  const ask = async (text: string) => {
+    const q = text.trim().slice(0, 600);
+    if (!q || busy) return;
+    const next: Msg[] = [...msgs, { role: "user", content: q }];
+    setMsgs(next);
+    setInput("");
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_URL}/sathi/chat`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next.slice(-13), lang }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : s.failed);
+      setMsgs((m) => [...m, { role: "assistant", content: body.reply }]);
+      if (body.forecast_time) setForecastAt(body.forecast_time);
+    } catch (e) {
+      setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : s.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {open && (
+        <section role="dialog" aria-label={s.title}
+          className="fixed bottom-[88px] right-5 z-[60] flex h-[min(600px,calc(100vh-120px))] w-[min(390px,calc(100vw-40px))] flex-col overflow-hidden rounded-card border border-rule bg-paper shadow-2xl">
+          <header className="flex items-center gap-3 bg-accent px-4 py-3 text-accent-ink">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15" aria-hidden><SathiIcon /></span>
+            <div className="min-w-0">
+              <h2 className="text-[16px] font-bold leading-tight">{s.title}</h2>
+              <p className="truncate text-[12px] opacity-85">{s.sub}</p>
+            </div>
+            <div className="ml-auto flex items-center gap-1">
+              {msgs.length > 0 && (
+                <button type="button" className="whitespace-nowrap rounded-inner px-2 py-1 text-[12px] font-semibold hover:bg-white/15" onClick={() => { setMsgs([]); setError(null); }}>{s.clear}</button>
+              )}
+              <button type="button" aria-label={s.close} className="grid h-8 w-8 place-items-center rounded-inner hover:bg-white/15" onClick={() => setOpen(false)}>
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
+          </header>
+
+          <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-paper-2 px-3 py-3" aria-live="polite">
+            <Bubble role="assistant" text={s.hello} />
+            {msgs.length === 0 && (
+              <div className="flex flex-wrap gap-1.5 pl-1">
+                {s.try.map((t) => (
+                  <button key={t} type="button" onClick={() => ask(t)} disabled={busy || available === false}
+                    className="rounded-full border border-accent bg-paper px-3 py-1 text-[12.5px] font-semibold text-accent hover:bg-accent-soft disabled:opacity-50">{t}</button>
+                ))}
+              </div>
+            )}
+            {msgs.map((m, i) => <Bubble key={i} role={m.role} text={m.content} />)}
+            {busy && <p className="pl-2 text-[12.5px] italic text-muted">{s.typing}</p>}
+            {available === false && <p role="status" className="rounded-inner border border-accent-2 bg-saffron-soft px-3 py-2 text-[13px] text-saffron-ink">{s.off}</p>}
+            {error && <p role="alert" className="rounded-inner border border-risk-red bg-paper px-3 py-2 text-[13px] font-semibold text-risk-red">{error}</p>}
+            {forecastAt && msgs.length > 0 && <p className="pl-2 text-[11.5px] text-muted">{s.forecast} {fmt(forecastAt)} IST</p>}
+          </div>
+
+          <form className="border-t border-rule bg-paper p-2.5" onSubmit={(e) => { e.preventDefault(); ask(input); }}>
+            <div className="flex items-end gap-2">
+              <textarea ref={field} rows={1} value={input} maxLength={600} placeholder={s.placeholder} aria-label={s.placeholder}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input); } }}
+                className="field max-h-28 min-h-[40px] flex-1 resize-none py-2 text-[14px]" disabled={available === false} />
+              <button type="submit" className="btn btn--primary h-10 shrink-0" disabled={busy || !input.trim() || available === false}>{s.send}</button>
+            </div>
+            <p className="mt-1.5 text-[10.5px] leading-snug text-muted">{s.note} {s.privacy}</p>
+          </form>
+        </section>
+      )}
+
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={s.openLabel}
+        className="fixed bottom-5 right-5 z-[60] flex h-14 items-center gap-2.5 rounded-full bg-accent pl-3 pr-5 text-accent-ink shadow-xl ring-4 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-offset-4">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-white/15" aria-hidden>
+          {open
+            ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            : <SathiIcon />}
+        </span>
+        <span className="text-[15px] font-bold">{s.open}</span>
+      </button>
+    </>
+  );
+}
+
+function SathiIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-8Z" />
+      <path d="M8.5 9.5c1.2-1.6 2.4-1.6 3.5 0s2.3 1.6 3.5 0" />
+    </svg>
+  );
+}
+
+function Bubble({ role, text }: { role: Msg["role"]; text: string }) {
+  const mine = role === "user";
+  return (
+    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+      <p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[14px] leading-snug shadow-sm ${mine ? "rounded-br-sm bg-accent text-accent-ink" : "rounded-bl-sm border border-rule bg-paper text-ink"}`}>
+        {text}
+      </p>
+    </div>
+  );
+}

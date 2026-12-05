@@ -181,9 +181,11 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
         sources: { sat: { type: "raster", tiles: [SAT], tileSize: 256, maxzoom: 19, attribution: SAT_CREDIT } },
         layers: [{ id: "sat", type: "raster", source: "sat" }],
       },
-      center: [77.045, 28.455], zoom: 11.4, attributionControl: { compact: true },
+      center: [77.045, 28.455], zoom: 11.4, attributionControl: false,
     });
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+    // Bottom left, so Agrim Sathi's button can sit at the bottom right.
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     m.on("load", () => {
       m.addSource("rows", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({ id: "rows-ring", type: "circle", source: "rows", filter: ["==", ["get", "sel"], 1],

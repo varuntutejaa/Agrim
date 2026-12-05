@@ -20,6 +20,7 @@ import GovFooter from "./components/GovFooter";
 import LandingPage from "./components/LandingPage";
 import Masthead, { staffViews } from "./components/Masthead";
 import StaffLogin from "./components/StaffLogin";
+import SathiChat from "./components/SathiChat";
 import OpsDesk from "./components/OpsDesk";
 import ServerBanner from "./components/ServerBanner";
 import { TextTabs } from "./components/ui";
@@ -181,6 +182,9 @@ export default function App() {
   );
 
   // Full-page views (no map).
+  // Agrim Sathi, the chat helper, sits at the bottom right of the public pages.
+  const sathi = (view === "home" || view === "about" || view === "forecast") && <SathiChat lang={langChoice} />;
+
   // Staff pages: the sign-in page for the public, a plain refusal for a role that may not open them.
   const staffGate = (page: "ops" | "field") => {
     const allowed = page === "ops" ? can(staff, "dashboard:view") : can(staff, "field:submit") || can(staff, "dashboard:view");
@@ -239,6 +243,7 @@ export default function App() {
           {/* The field form fits one screen on a computer, so no footer under it there. */}
           {view === "field" ? <div className="lg:hidden"><GovFooter go={goTo} updated={updated} /></div> : <GovFooter go={goTo} updated={updated} />}
         </div>
+        {sathi}
       </div>
     );
   }
@@ -255,6 +260,7 @@ export default function App() {
           <TrainingMap key={mapFocus ?? "map"} lang={lang} focus={mapFocus} />
         </Suspense>
       </main>
+      {sathi}
     </div>
   );
 }
