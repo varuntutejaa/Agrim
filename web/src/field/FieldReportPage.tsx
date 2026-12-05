@@ -1,7 +1,7 @@
 // Field Flood Report: a two-minute check a crew files from the spot, on a phone.
 // Autofilled parts are marked "auto"; "no water" answers count as much as "yes".
 // Works offline: reports wait on the phone and send later with their original time.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { ExerciseBand } from "../components/ui";
 import { LEVEL_BG } from "../risk";
@@ -28,10 +28,10 @@ function loadCrew(): Crew {
 function Choice<K extends string>({ value, options, onChange, label, cols = 2 }:
   { value: K | null; options: { key: K; label: React.ReactNode }[]; onChange: (k: K) => void; label: string; cols?: number }) {
   return (
-    <div role="group" aria-label={label} className={`grid gap-2 ${cols === 4 ? "grid-cols-2 sm:grid-cols-4" : cols === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+    <div role="group" aria-label={label} className={`grid gap-2 ${cols === 4 ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 xl:[&>button]:px-1 xl:[&>button]:text-[13.5px]" : cols === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
       {options.map((o) => (
         <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(o.key)}
-          className={`min-h-[56px] rounded-card border-2 px-3 py-2 text-[17px] font-semibold transition-colors ${
+          className={`min-h-[56px] rounded-card border-2 px-3 py-2 text-[17px] font-semibold transition-colors lg:min-h-[40px] lg:px-2 lg:py-1.5 lg:text-[14.5px] short:min-h-[34px] short:py-1 short:text-[13.5px] ${
             value === o.key ? "border-accent bg-accent text-accent-ink" : "border-rule bg-paper text-ink hover:border-accent"}`}>
           {o.label}
         </button>
@@ -44,7 +44,7 @@ function Choice<K extends string>({ value, options, onChange, label, cols = 2 }:
 function DepthIcon({ d }: { d: Depth }) {
   if (d === "vehicles_stuck") {
     return (
-      <svg viewBox="0 0 40 28" className="mx-auto mb-1 h-7 w-10" aria-hidden>
+      <svg viewBox="0 0 40 28" className="mx-auto mb-1 h-7 w-10 lg:mb-0.5 lg:h-5 lg:w-8 short:h-4 short:w-6" aria-hidden>
         <rect x="0" y="16" width="40" height="12" fill="#4f97d1" opacity="0.6" />
         <path d="M6 18h28l-3-8H11l-5 8Z" fill="currentColor" /><circle cx="12" cy="20" r="3" fill="currentColor" /><circle cx="28" cy="20" r="3" fill="currentColor" />
       </svg>
@@ -52,7 +52,7 @@ function DepthIcon({ d }: { d: Depth }) {
   }
   const level = { ankle: 25, knee: 18, waist: 11 }[d];
   return (
-    <svg viewBox="0 0 24 30" className="mx-auto mb-1 h-7 w-6" aria-hidden>
+    <svg viewBox="0 0 24 30" className="mx-auto mb-1 h-7 w-6 lg:mb-0.5 lg:h-5 lg:w-5 short:h-4 short:w-4" aria-hidden>
       <rect x="0" y={level} width="24" height={30 - level} fill="#4f97d1" opacity="0.6" />
       <circle cx="12" cy="4" r="3" fill="currentColor" />
       <path d="M12 8v11m0 0-4 10m4-10 4 10M6 12h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -62,6 +62,8 @@ function DepthIcon({ d }: { d: Depth }) {
 
 const fmtTime = (d: Date) => d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const toLocalInput = (d: Date) => new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 16);
+
+const H = ({ children }: { children: ReactNode }) => <h2 className="text-[19px] font-bold leading-snug lg:text-[15px] short:text-[14px] short:leading-tight">{children}</h2>;
 
 export default function FieldReportPage({ lang, rain, trigger: startTrigger }: { lang: Lang; rain: RainStatus | null; trigger: Trigger }) {
   const s = fieldText(lang);
@@ -83,6 +85,14 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
   const [serverMsg, setServerMsg] = useState("");
   const [shownErrors, setShownErrors] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(min-width: 1024px)");
+    if (!mq) return;
+    const on = () => setWide(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const [queue, setQueue] = useState({ waiting: 0, failed: 0 });
   const store = useRef<QueueStore>(typeof indexedDB !== "undefined" ? idbStore() : memoryStore());
 
@@ -165,7 +175,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
       <span className={`inline-block h-2.5 w-2.5 rounded-full ${LEVEL_BG[lv as "red" | "amber" | "green"]}`} aria-hidden />{s.level[lv]}
     </span>
   ) : <span className="text-muted">{s.notScored}</span>;
-  const Auto = () => <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">{s.auto}</span>;
+  const Auto = () => <span className="ml-2 lg:hidden"><span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">{s.auto}</span></span>;
   const err = (k: string) => shownErrors && check.errors.includes(k) ? <p className="mt-2 text-[14px] font-semibold text-risk-red">{s.err[k]}</p> : null;
 
   if (status === "sent" || status === "queued") {
@@ -180,198 +190,180 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
     );
   }
 
-  return (
-    <div className="mx-auto max-w-xl px-4 pb-16 pt-6">
-      {crew.demo && <ExerciseBand compact label="DEMO / अभ्यास" note={s.demo} />}
-      <h1 className="mt-4 text-[26px] font-bold leading-tight text-accent">{s.title}</h1>
-      <p className="mt-1 text-[15px] text-ink-2">{s.subtitle}</p>
+  const mapOpen = pinOpen || form.placeMode === "new" || wide;
 
-      {rain?.rain_active && (
-        <div role="status" className="mt-4 rounded-card border-2 border-accent bg-accent-soft p-4">
-          <p className="text-[16px] font-bold text-accent">🌧 {s.rainBanner}</p>
-          {redAmber.length > 0 && (
-            <p className="mt-1 text-[14px] text-ink-2">{s.riskyFirst} {redAmber.slice(0, 6).map((x) => x.name).join(", ")}</p>
-          )}
+  const crewCard = (
+    <section className="rounded-card border border-rule bg-paper p-4 lg:p-3 short:py-2">
+      <h2 className="text-[17px] font-bold lg:text-[15px] short:text-[14px]">{s.crewTitle}</h2>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_88px] gap-x-3 gap-y-2 lg:mt-2 short:mt-1 short:gap-y-1.5">
+        <label>
+          <span className="label">{s.crewId}</span>
+          <input className="field mt-1 w-full text-[17px] lg:text-[15px]" value={crew.id} onChange={(e) => setCrew({ id: e.target.value })}
+            placeholder="Z3-JE-07" autoCapitalize="characters" autoComplete="off" maxLength={32} />
+        </label>
+        <label>
+          <span className="label">{s.zone}</span>
+          <select className="field mt-1 w-full text-[17px] lg:text-[15px]" value={crew.zone} onChange={(e) => setCrew({ zone: e.target.value })}>
+            <option value="">–</option>
+            {ZONES.map((z) => <option key={z} value={z}>{z}</option>)}
+          </select>
+        </label>
+        <span className="col-span-2 -mt-1 block text-[12px] text-muted">{s.crewIdHelp}</span>
+        {shownErrors && check.errors.includes("crew") && <div className="col-span-2">{err("crew")}</div>}
+        <label className="col-span-2">
+          <span className="label">{s.crewCode}</span>
+          <input className="field mt-1 w-full" type="password" value={crew.code} onChange={(e) => setCrew({ code: e.target.value })} autoComplete="off" />
+        </label>
+        <div className="col-span-2">
+          <span className="label">{s.why}</span>
+          <div className="mt-1">
+            <Choice<Trigger> label={s.why} cols={3} value={trigger} onChange={setTrigger}
+              options={(["rain_banner", "daily_check", "manual"] as Trigger[]).map((k) => ({ key: k, label: <span className="text-[14px]">{s.trig[k]}</span> }))} />
+          </div>
+        </div>
+        <label className="col-span-2 flex items-center gap-3 rounded-inner bg-paper-2 px-3 py-2 text-[14px] font-semibold">
+          <input type="checkbox" className="check" checked={crew.demo} onChange={(e) => setCrew({ demo: e.target.checked })} />
+          {s.demo}
+        </label>
+      </div>
+    </section>
+  );
+
+  const autoCard = (
+    <section className="rounded-card border border-rule bg-paper-2 p-4 lg:flex lg:items-start lg:gap-4 lg:px-3 lg:py-1.5">
+      <h2 className="text-[17px] font-bold lg:mt-1 lg:shrink-0 lg:whitespace-nowrap lg:rounded-full lg:bg-accent-soft lg:px-2 lg:py-0.5 lg:text-[11px] lg:font-semibold lg:uppercase lg:tracking-wide lg:text-accent">{s.autoTitle}</h2>
+      <dl className="mt-3 space-y-2.5 text-[15px] lg:mt-0 lg:flex lg:flex-1 lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-1 lg:space-y-0 lg:text-[13px] lg:[&_dd]:mt-0 lg:[&>div]:flex lg:[&>div]:items-center lg:[&>div]:gap-1.5 lg:[&_dt]:after:content-[':']">
+        <div>
+          <dt className="label flex items-center">{s.time}<Auto /></dt>
+          <dd className="m-0 mt-0.5 flex flex-wrap items-center gap-2">
+            <span className="font-semibold lg:hidden">{fmtTime(observedAt)}</span>
+            <input type="datetime-local" aria-label={`${s.time}: ${s.edit}`} className="field py-1 text-[13px] lg:h-7 lg:min-h-0 lg:py-0 lg:text-[12.5px]"
+              value={toLocalInput(observedAt)} max={toLocalInput(new Date())}
+              onChange={(e) => { const v = e.target.value; if (v) setObservedAt(new Date(`${v}:00+05:30`)); }} />
+          </dd>
+        </div>
+        <div>
+          <dt className="label flex items-center">{s.gps}<Auto /></dt>
+          <dd className="m-0 mt-0.5 flex flex-wrap items-center gap-2">
+            {gps ? <span className="font-semibold">{gps.lat.toFixed(5)}, {gps.lon.toFixed(5)} <span className="font-normal text-muted">{s.accuracy(gps.accuracy)}</span></span>
+              : gpsState === "waiting" ? s.gpsWaiting : gpsState === "denied" ? <span className="text-risk-red">{s.gpsDenied}</span> : null}
+            <button type="button" className="btn btn--sm lg:px-1.5 lg:py-0.5" onClick={locate} aria-label={s.useGps} title={s.useGps}>
+              <span className="lg:hidden">{s.useGps}</span>
+              <svg viewBox="0 0 24 24" className="hidden h-4 w-4 lg:block" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </button>
+          </dd>
+        </div>
+        {ctx?.nearest && (
+          <div>
+            <dt className="label flex items-center">{s.nearest}<Auto /></dt>
+            <dd className="m-0 mt-0.5"><span className="font-semibold">{ctx.nearest.name}</span> · {s.away(ctx.nearest.distance_m)}</dd>
+          </div>
+        )}
+        <div>
+          <dt className="label flex items-center">{s.rainHere}<Auto /></dt>
+          <dd className="m-0 mt-0.5">{shownRain ? s.rainNums(shownRain.last_1h_mm, shownRain.last_3h_mm) : "–"}</dd>
+        </div>
+        <div>
+          <dt className="label flex items-center">{s.alert}<Auto /></dt>
+          <dd className="m-0 mt-0.5">{form.placeMode === "new" ? <span className="text-muted">{s.notScored}</span> : level(chosen?.alert_level)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+
+  const placeSection = (
+    <section className="space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:space-y-2">
+      <H>{s.q1}</H>
+      <Choice label={s.q1} cols={3} value={form.placeMode}
+        onChange={(m) => setForm({ placeMode: m, ...(m === "suggested" ? { locationId: ctx?.nearest?.location_id ?? form.locationId } : {}) })}
+        options={[{ key: "suggested", label: s.thisSpot }, { key: "choose", label: s.another }, { key: "new", label: s.newPlace }]} />
+      {form.placeMode !== "new" ? (
+        <label className="block">
+          <span className="label">{s.pickSpot}</span>
+          <select className="field mt-1 w-full text-[17px] lg:text-[15px]" value={form.locationId ?? ""}
+            onChange={(e) => setForm({ locationId: e.target.value || null, placeMode: "choose" })}>
+            <option value="">–</option>
+            {risky.map((x) => (
+              <option key={x.location_id} value={x.location_id}>
+                {x.alert_level === "red" ? "● " : x.alert_level === "amber" ? "◐ " : ""}{x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <label className="block">
+          <span className="label">{s.placeName} <span className="font-normal">· {s.newPlaceNote}</span></span>
+          <input className="field mt-1 w-full text-[17px] lg:text-[15px]" value={form.newPlaceName} maxLength={120}
+            onChange={(e) => setForm({ newPlaceName: e.target.value })} />
+        </label>
+      )}
+      {err("place")}
+
+      {/* The exact spot, pinned on the satellite map (always open on a wide screen). */}
+      <div className="rounded-card border border-rule bg-paper p-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[15px] font-semibold lg:text-[14px]">📍 {s.pinTitle}</span>
+          {!mapOpen && <button type="button" className="btn btn--sm btn--primary" onClick={() => setPinOpen(true)}>{s.openPin}</button>}
+        </div>
+        {mapOpen && (
+          <div className="mt-2 space-y-1.5 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+            <p className="text-[13px] text-muted">{s.pinHelp}</p>
+            <Suspense fallback={<div className="h-72 rounded-card bg-paper-2 lg:h-auto lg:min-h-[200px] lg:flex-1" />}>
+              <PinMap label={s.pinTitle} satelliteLabel={s.satellite} streetLabel={s.street} gpsLabel={s.toMe}
+                fill={wide}
+                center={form.pin ?? (gps ? { lat: gps.lat, lon: gps.lon } : chosen ? { lat: chosen.lat, lon: chosen.lon } : { lat: 28.4595, lon: 77.0266 })}
+                gps={gps ? { lat: gps.lat, lon: gps.lon } : null} pin={form.pin} onPin={(p) => setForm({ pin: p })} />
+            </Suspense>
+          </div>
+        )}
+        {form.pin && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] lg:text-[13px]">
+            <span><b>{s.pinned}:</b> <span className="font-mono">{form.pin.lat.toFixed(6)}, {form.pin.lon.toFixed(6)}</span></span>
+            {gps && <span className="text-muted">{s.pinFromYou(haversineM(gps.lat, gps.lon, form.pin.lat, form.pin.lon))}</span>}
+            <button type="button" className="btn btn--sm" onClick={() => setForm({ pin: null })}>{s.clearPin}</button>
+            {pinOpen && !wide && form.placeMode !== "new" && <button type="button" className="btn btn--sm" onClick={() => setPinOpen(false)}>{s.closePin}</button>}
+          </div>
+        )}
+        {form.placeMode === "new" && err("pin")}
+      </div>
+      {check.distance !== null && check.distance > 300 && chosen && (
+        <div className="rounded-card border-2 border-accent-2 bg-saffron-soft p-3 lg:p-2.5">
+          <p className="text-[15px] font-semibold text-saffron-ink lg:text-[13.5px]">{s.far(check.distance, chosen.name)}</p>
+          <input className="field mt-2 w-full" placeholder={s.reason} value={form.distanceReason} maxLength={200}
+            onChange={(e) => setForm({ distanceReason: e.target.value })} />
+          {err("reason")}
         </div>
       )}
-      {(queue.waiting > 0 || queue.failed > 0) && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-card border border-accent-2 bg-saffron-soft px-4 py-3 text-[14px]">
-          <span className="font-semibold text-saffron-ink">{queue.waiting > 0 ? s.waiting(queue.waiting) : s.failed(queue.failed)}</span>
-          {queue.waiting > 0 && <button type="button" className="btn btn--sm" onClick={sync}>{s.sendNow}</button>}
-        </div>
-      )}
+    </section>
+  );
 
-      {/* Crew */}
-      <section className="mt-5 rounded-card border border-rule bg-paper p-4">
-        <h2 className="text-[17px] font-bold">{s.crewTitle}</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <label className="col-span-2 sm:col-span-1">
-            <span className="label">{s.crewId}</span>
-            <input className="field mt-1 w-full text-[17px]" value={crew.id} onChange={(e) => setCrew({ id: e.target.value })}
-              placeholder="Z3-JE-07" autoCapitalize="characters" autoComplete="off" maxLength={32} />
-            <span className="mt-1 block text-[12px] text-muted">{s.crewIdHelp}</span>
-            {err("crew")}
-          </label>
-          <label>
-            <span className="label">{s.zone}</span>
-            <select className="field mt-1 w-full text-[17px]" value={crew.zone} onChange={(e) => setCrew({ zone: e.target.value })}>
-              <option value="">–</option>
-              {ZONES.map((z) => <option key={z} value={z}>{z}</option>)}
-            </select>
-          </label>
-          <label className="col-span-2">
-            <span className="label">{s.crewCode}</span>
-            <input className="field mt-1 w-full" type="password" value={crew.code} onChange={(e) => setCrew({ code: e.target.value })} autoComplete="off" />
-          </label>
-          <div className="col-span-2">
-            <span className="label">{s.why}</span>
-            <div className="mt-1">
-              <Choice<Trigger> label={s.why} cols={3} value={trigger} onChange={setTrigger}
-                options={(["rain_banner", "daily_check", "manual"] as Trigger[]).map((k) => ({ key: k, label: <span className="text-[15px]">{s.trig[k]}</span> }))} />
-            </div>
-          </div>
-          <label className="col-span-2 flex items-center gap-3 rounded-inner bg-paper-2 px-3 py-2.5 text-[15px] font-semibold">
-            <input type="checkbox" className="check" checked={crew.demo} onChange={(e) => setCrew({ demo: e.target.checked })} />
-            {s.demo}
-          </label>
-        </div>
-      </section>
-
-      {/* Autofilled */}
-      <section className="mt-4 rounded-card border border-rule bg-paper-2 p-4">
-        <h2 className="text-[17px] font-bold">{s.autoTitle}</h2>
-        <dl className="mt-3 space-y-3 text-[15px]">
-          <div>
-            <dt className="label flex items-center">{s.time}<Auto /></dt>
-            <dd className="m-0 mt-1 flex items-center gap-3">
-              <span className="font-semibold">{fmtTime(observedAt)}</span>
-              <input type="datetime-local" aria-label={`${s.time}: ${s.edit}`} className="field text-[14px]"
-                value={toLocalInput(observedAt)} max={toLocalInput(new Date())}
-                onChange={(e) => { const v = e.target.value; if (v) setObservedAt(new Date(`${v}:00+05:30`)); }} />
-            </dd>
-          </div>
-          <div>
-            <dt className="label flex items-center">{s.gps}<Auto /></dt>
-            <dd className="m-0 mt-1">
-              {gps ? <span className="font-semibold">{gps.lat.toFixed(5)}, {gps.lon.toFixed(5)} <span className="font-normal text-muted">{s.accuracy(gps.accuracy)}</span></span>
-                : gpsState === "waiting" ? s.gpsWaiting : gpsState === "denied" ? <span className="text-risk-red">{s.gpsDenied}</span> : null}
-              <button type="button" className="btn btn--sm ml-3" onClick={locate}>{s.useGps}</button>
-            </dd>
-          </div>
-          {ctx?.nearest && (
-            <div>
-              <dt className="label flex items-center">{s.nearest}<Auto /></dt>
-              <dd className="m-0 mt-1"><span className="font-semibold">{ctx.nearest.name}</span> · {s.away(ctx.nearest.distance_m)}</dd>
-            </div>
-          )}
-          <div>
-            <dt className="label flex items-center">{s.rainHere}<Auto /></dt>
-            <dd className="m-0 mt-1">{shownRain ? s.rainNums(shownRain.last_1h_mm, shownRain.last_3h_mm) : "–"}</dd>
-          </div>
-          <div>
-            <dt className="label flex items-center">{s.alert}<Auto /></dt>
-            <dd className="m-0 mt-1">{form.placeMode === "new" ? <span className="text-muted">{s.notScored}</span> : level(chosen?.alert_level)}</dd>
-          </div>
-        </dl>
-      </section>
-
-      {/* 1. Place */}
-      <section className="mt-6">
-        <h2 className="text-[19px] font-bold">{s.q1}</h2>
-        <div className="mt-3">
-          <Choice label={s.q1} cols={3} value={form.placeMode}
-            onChange={(m) => setForm({ placeMode: m, ...(m === "suggested" ? { locationId: ctx?.nearest?.location_id ?? form.locationId } : {}) })}
-            options={[{ key: "suggested", label: s.thisSpot }, { key: "choose", label: s.another }, { key: "new", label: s.newPlace }]} />
-        </div>
-        {form.placeMode !== "new" && (
-          <label className="mt-3 block">
-            <span className="label">{s.pickSpot}</span>
-            <select className="field mt-1 w-full text-[17px]" value={form.locationId ?? ""}
-              onChange={(e) => setForm({ locationId: e.target.value || null, placeMode: "choose" })}>
-              <option value="">–</option>
-              {risky.map((x) => (
-                <option key={x.location_id} value={x.location_id}>
-                  {x.alert_level === "red" ? "● " : x.alert_level === "amber" ? "◐ " : ""}{x.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {form.placeMode === "new" && (
-          <div className="mt-3 space-y-3">
-            <label className="block">
-              <span className="label">{s.placeName}</span>
-              <input className="field mt-1 w-full text-[17px]" value={form.newPlaceName} maxLength={120}
-                onChange={(e) => setForm({ newPlaceName: e.target.value })} />
-            </label>
-            <p className="text-[13px] text-muted">{s.newPlaceNote}</p>
-          </div>
-        )}
-        {err("place")}
-
-        {/* The exact spot, pinned on the satellite map: for any report (a new place opens it by itself). */}
-        <div className="mt-4 rounded-card border border-rule bg-paper p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[15px] font-semibold">📍 {s.pinTitle}</span>
-            {!(pinOpen || form.placeMode === "new") && (
-              <button type="button" className="btn btn--sm btn--primary" onClick={() => setPinOpen(true)}>{s.openPin}</button>
-            )}
-          </div>
-          {(pinOpen || form.placeMode === "new") && (
-            <div className="mt-3 space-y-2">
-              <p className="text-[13px] text-muted">{s.pinHelp}</p>
-              <Suspense fallback={<div className="h-72 rounded-card bg-paper-2" />}>
-                <PinMap label={s.pinTitle} satelliteLabel={s.satellite} streetLabel={s.street} gpsLabel={s.toMe}
-                  center={form.pin ?? (gps ? { lat: gps.lat, lon: gps.lon } : chosen ? { lat: chosen.lat, lon: chosen.lon } : { lat: 28.4595, lon: 77.0266 })}
-                  gps={gps ? { lat: gps.lat, lon: gps.lon } : null} pin={form.pin} onPin={(p) => setForm({ pin: p })} />
-              </Suspense>
-            </div>
-          )}
-          {form.pin && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
-              <span><b>{s.pinned}:</b> <span className="font-mono">{form.pin.lat.toFixed(6)}, {form.pin.lon.toFixed(6)}</span></span>
-              {gps && <span className="text-muted">{s.pinFromYou(haversineM(gps.lat, gps.lon, form.pin.lat, form.pin.lon))}</span>}
-              <button type="button" className="btn btn--sm" onClick={() => setForm({ pin: null })}>{s.clearPin}</button>
-              {pinOpen && form.placeMode !== "new" && <button type="button" className="btn btn--sm" onClick={() => setPinOpen(false)}>{s.closePin}</button>}
-            </div>
-          )}
-          {form.placeMode === "new" && err("pin")}
-        </div>
-        {check.distance !== null && check.distance > 300 && chosen && (
-          <div className="mt-3 rounded-card border-2 border-accent-2 bg-saffron-soft p-3">
-            <p className="text-[15px] font-semibold text-saffron-ink">{s.far(check.distance, chosen.name)}</p>
-            <input className="field mt-2 w-full" placeholder={s.reason} value={form.distanceReason} maxLength={200}
-              onChange={(e) => setForm({ distanceReason: e.target.value })} />
-            {err("reason")}
-          </div>
-        )}
-      </section>
-
-      {/* 3. Water (asked before the photo, since it decides whether a photo is needed) */}
-      <section className="mt-6">
-        <h2 className="text-[19px] font-bold">{s.q3}</h2>
-        <p className="mt-1 text-[14px] text-ink-2">{s.noMatters}</p>
-        <div className="mt-3">
+  const waterSections = (
+    <>
+      <section>
+        <H>{s.q3}</H>
+        <p className="mt-1 text-[14px] text-ink-2 lg:text-[12.5px] short:mt-0">{s.noMatters}</p>
+        <div className="mt-2 short:mt-1">
           <Choice label={s.q3} value={form.water === null ? null : form.water ? "yes" : "no"}
             onChange={(v) => setForm({ water: v === "yes", ...(v === "no" ? { depth: null, duration: null } : {}) })}
             options={[{ key: "yes", label: s.yes }, { key: "no", label: s.no }]} />
         </div>
         {err("water")}
       </section>
-
       {form.water && (
         <>
-          <section className="mt-6">
-            <h2 className="text-[19px] font-bold">{s.q4}</h2>
-            <div className="mt-3">
+          <section>
+            <H>{s.q4}</H>
+            <div className="mt-2 short:mt-1">
               <Choice<Depth> label={s.q4} cols={4} value={form.depth} onChange={(d) => setForm({ depth: d })}
                 options={(Object.keys(DEPTH_CM) as Depth[]).map((d) => ({ key: d, label: <><DepthIcon d={d} />{s.depth[d]}</> }))} />
             </div>
             {err("depth")}
           </section>
-          <section className="mt-6">
-            <h2 className="text-[19px] font-bold">{s.q5}</h2>
-            <div className="mt-3">
+          <section>
+            <H>{s.q5}</H>
+            <div className="mt-2 short:mt-1">
               <Choice<Duration> label={s.q5} cols={4} value={form.duration} onChange={(d) => setForm({ duration: d })}
                 options={(["lt1h", "1to3h", "gt3h", "unknown"] as Duration[]).map((d) => ({ key: d, label: s.dur[d] }))} />
             </div>
@@ -379,13 +371,11 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
           </section>
         </>
       )}
-
-      {/* 2. Photo */}
-      <section className="mt-6">
-        <h2 className="text-[19px] font-bold">{s.q2} <span className="text-[14px] font-medium text-muted">({form.water ? s.photoNeeded : s.photoOptional})</span></h2>
+      <section>
+        <H>{s.q2} <span className="text-[14px] font-medium text-muted lg:text-[12.5px]">({form.water ? s.photoNeeded : s.photoOptional})</span></H>
         {form.photo ? (
-          <div className="mt-3 flex items-start gap-3">
-            <img src={`data:image/jpeg;base64,${form.photo.b64}`} alt="" className="h-28 w-28 rounded-card border border-rule object-cover" />
+          <div className="mt-2 flex items-start gap-3">
+            <img src={`data:image/jpeg;base64,${form.photo.b64}`} alt="" className="h-28 w-28 rounded-card border border-rule object-cover lg:h-20 lg:w-20" />
             <div className="text-[13px] text-ink-2">
               <p>{form.photo.width} × {form.photo.height}{form.photo.takenAt ? ` · ${fmtTime(new Date(form.photo.takenAt))}` : ""}</p>
               {check.warnings.includes("photo_old") && <p className="mt-1 font-semibold text-saffron-ink">{s.photoOld}</p>}
@@ -393,9 +383,9 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
             </div>
           </div>
         ) : (
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2">
             {[{ cam: true, label: s.takePhoto }, { cam: false, label: s.upload }].map((o) => (
-              <label key={String(o.cam)} className="flex min-h-[56px] cursor-pointer items-center justify-center rounded-card border-2 border-dashed border-accent px-3 text-[16px] font-semibold text-accent hover:bg-accent-soft">
+              <label key={String(o.cam)} className="relative flex min-h-[56px] cursor-pointer items-center justify-center rounded-card border-2 border-dashed border-accent px-3 text-[16px] font-semibold text-accent hover:bg-accent-soft lg:min-h-[42px] lg:text-[14px] short:min-h-[36px]">
                 {o.cam ? "📷 " : "⬆ "}{o.label}
                 <input type="file" accept="image/*" {...(o.cam ? { capture: "environment" } : {})} className="sr-only"
                   onChange={async (e) => {
@@ -407,41 +397,79 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
             ))}
           </div>
         )}
-        <p className="mt-2 text-[12px] leading-snug text-muted">{s.privacy}</p>
+        <p className="mt-1.5 text-[12px] leading-snug text-muted lg:text-[11.5px] short:mt-1 short:text-[11px]">{s.privacy}</p>
         {err("photo")}
       </section>
+    </>
+  );
 
-      {/* 6, 7, 8 */}
-      <section className="mt-6">
-        <h2 className="text-[19px] font-bold">{s.q6}</h2>
-        <div className="mt-3">
+  const finishSections = (
+    <>
+      <section>
+        <H>{s.q6}</H>
+        <div className="mt-2 short:mt-1">
           <Choice label={s.q6} cols={3} value={form.drains} onChange={(v) => setForm({ drains: v })}
             options={[{ key: "yes", label: s.yes }, { key: "no", label: s.no }, { key: "cant_see", label: s.cantSee }]} />
         </div>
         {err("drains")}
       </section>
-      <section className="mt-6">
-        <h2 className="text-[19px] font-bold">{s.q7}</h2>
-        <div className="mt-3">
+      <section>
+        <H>{s.q7}</H>
+        <div className="mt-2 short:mt-1">
           <Choice label={s.q7} cols={3} value={form.passable} onChange={(v) => setForm({ passable: v })}
             options={[{ key: "yes", label: s.yes }, { key: "slow", label: s.slow }, { key: "no", label: s.no }]} />
         </div>
         {err("passable")}
       </section>
-      <section className="mt-6">
-        <h2 className="text-[19px] font-bold">{s.q8}</h2>
-        <textarea className="field mt-3 min-h-[88px] w-full text-[16px]" maxLength={500} placeholder={s.notePh}
+      <section>
+        <H>{s.q8}</H>
+        <textarea className="field mt-2 min-h-[88px] w-full text-[16px] lg:min-h-[72px] lg:text-[14px] short:min-h-[52px]" maxLength={500} placeholder={s.notePh}
           value={form.note} onChange={(e) => setForm({ note: e.target.value })} />
       </section>
-
-      {status === "error" && serverMsg && <p role="alert" className="mt-4 rounded-card border-2 border-risk-red p-3 text-[15px] font-semibold text-risk-red">{serverMsg}</p>}
-      <div className="mt-6">
-        <button type="button" className="btn btn--primary btn--lg min-h-[60px] w-full text-[18px]" disabled={status === "sending"} onClick={submit}>
+      {status === "error" && serverMsg && <p role="alert" className="rounded-card border-2 border-risk-red p-3 text-[15px] font-semibold text-risk-red lg:text-[13.5px]">{serverMsg}</p>}
+      <div>
+        <button type="button" className="btn btn--primary btn--lg min-h-[60px] w-full text-[18px] lg:min-h-[52px] lg:text-[16px] short:min-h-[44px]" disabled={status === "sending"} onClick={submit}>
           {status === "sending" ? s.sending : s.send}
         </button>
         {shownErrors && check.errors.length > 0 && (
-          <p className="mt-2 text-center text-[14px] font-semibold text-risk-red">{check.errors.map((k) => s.err[k]).join(" ")}</p>
+          <p className="mt-2 text-center text-[14px] font-semibold text-risk-red lg:text-[13px]">{check.errors.map((k) => s.err[k]).join(" ")}</p>
         )}
+      </div>
+    </>
+  );
+
+  // Phones: one column, top to bottom. Wide screens: four columns side by side, no page scroll
+  // (a column scrolls on its own only if the window is very short).
+  const col = "space-y-6 lg:min-h-0 lg:space-y-4 lg:overflow-y-auto lg:pr-1 short:space-y-2.5";
+  return (
+    <div className="mx-auto max-w-xl px-4 pb-16 pt-6 lg:flex lg:h-full lg:max-w-none lg:flex-col lg:px-6 lg:pb-3 lg:pt-3 short:pb-2 short:pt-2">
+      <div className="lg:flex lg:items-center lg:gap-4">
+        <div className="lg:shrink-0">
+          <h1 className="text-[26px] font-bold leading-tight text-accent lg:text-[22px] short:text-[20px]">{s.title}</h1>
+          {/* The same point is made under question 2, so the subtitle is for phones only. */}
+          <p className="mt-1 text-[15px] text-ink-2 lg:hidden">{s.subtitle}</p>
+          {crew.demo && <div className="mt-3 lg:mt-1"><ExerciseBand compact label="DEMO / अभ्यास" note={wide ? undefined : s.demo} className="lg:inline-flex lg:px-2 lg:py-0.5" /></div>}
+        </div>
+        {wide && <div className="min-w-0 flex-1">{autoCard}</div>}
+      </div>
+      {rain?.rain_active && (
+        <div role="status" className="mt-3 rounded-card border-2 border-accent bg-accent-soft px-4 py-2.5 lg:mt-2 lg:py-2">
+          <p className="text-[15px] font-bold text-accent">🌧 {s.rainBanner}
+            {redAmber.length > 0 && <span className="ml-2 font-normal text-ink-2">{s.riskyFirst} {redAmber.slice(0, 6).map((x) => x.name).join(", ")}</span>}
+          </p>
+        </div>
+      )}
+      {(queue.waiting > 0 || queue.failed > 0) && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-card border border-accent-2 bg-saffron-soft px-4 py-2 text-[14px] lg:mt-2">
+          <span className="font-semibold text-saffron-ink">{queue.waiting > 0 ? s.waiting(queue.waiting) : s.failed(queue.failed)}</span>
+          {queue.waiting > 0 && <button type="button" className="btn btn--sm" onClick={sync}>{s.sendNow}</button>}
+        </div>
+      )}
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 lg:mt-3 lg:min-h-0 lg:flex-1 lg:grid-cols-4 lg:gap-4 short:mt-2">
+        <div className={col}>{crewCard}{!wide && autoCard}</div>
+        <div className={`${col} lg:flex lg:flex-col`}>{placeSection}</div>
+        <div className={col}>{waterSections}</div>
+        <div className={col}>{finishSections}</div>
       </div>
     </div>
   );

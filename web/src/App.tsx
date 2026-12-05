@@ -372,7 +372,7 @@ export default function App() {
         {rainBanner}
         {errorBar}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip bg-paper">
-          <main id="main" className="text-scale">
+          <main id="main" className={view === "field" ? "text-scale lg:h-full" : "text-scale"}>
           {view === "home" && <LandingPage risk={risk} ageHours={ageHours} stored={riskStored} go={goTo} openMap={openMap} />}
           {view === "about" && <AboutSection tab={route.tab} onTab={(t) => go("about", t)} />}
           {view === "field" && <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />}
@@ -397,7 +397,8 @@ export default function App() {
             />
           )}
           </main>
-          <GovFooter go={goTo} updated={updated} />
+          {/* The field form fits one screen on a computer, so no footer under it there. */}
+          {view === "field" ? <div className="lg:hidden"><GovFooter go={goTo} updated={updated} /></div> : <GovFooter go={goTo} updated={updated} />}
         </div>
       </div>
     );

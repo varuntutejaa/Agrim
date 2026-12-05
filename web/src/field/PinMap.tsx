@@ -27,9 +27,11 @@ type Props = {
   satelliteLabel: string;
   streetLabel: string;
   gpsLabel: string;
+  /** Fill the parent's height (a flex column) instead of a fixed height. */
+  fill?: boolean;
 };
 
-export default function PinMap({ center, pin, onPin, gps, label, satelliteLabel, streetLabel, gpsLabel }: Props) {
+export default function PinMap({ center, pin, onPin, gps, label, satelliteLabel, streetLabel, gpsLabel, fill = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("maplibre-gl").Map | null>(null);
   const markerRef = useRef<import("maplibre-gl").Marker | null>(null);
@@ -66,9 +68,14 @@ export default function PinMap({ center, pin, onPin, gps, label, satelliteLabel,
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="space-y-2">
-      <div className="relative">
-        <div ref={box} role="application" aria-label={label} className="h-72 w-full overflow-hidden rounded-card border border-rule" />
+    <div className={fill ? "flex min-h-0 flex-1 flex-col" : ""}>
+      <div className={fill ? "relative min-h-[200px] flex-1 short:min-h-[150px]" : "relative"}>
+        {/* MapLibre's stylesheet sets position: relative on the map box, so the
+            fill sizing goes on a wrapper around it. */}
+        <div className={fill ? "absolute inset-0" : ""}>
+          <div ref={box} role="application" aria-label={label}
+            className={`${fill ? "h-full" : "h-72"} w-full overflow-hidden rounded-card border border-rule`} />
+        </div>
         <div className="absolute left-2 top-2 flex gap-1" role="group" aria-label={label}>
           {(["satellite", "street"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}

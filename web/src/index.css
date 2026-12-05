@@ -6,6 +6,11 @@
 @import "./tokens.css";
 @import "./base.css" layer(base);
 
+/* "short:" = a computer screen with little height (for example 1366 × 768 or a
+   1080p laptop at 125–150 % scaling). The field form tightens up there so it
+   still fits without scrolling. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 820px));
+
 /* Agrim's own data colours, tuned for white. Map copies live in mapColors.ts. */
 @theme static {
   --color-risk-red: #c62828;
