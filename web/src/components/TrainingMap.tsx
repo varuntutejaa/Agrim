@@ -1,6 +1,6 @@
 // The Map page: the hotspot training table on a satellite map, and nothing else.
-// One row per hotspot and hour, 20 columns (pipeline/training_table.py builds the file
-// from public sources). Pick a time step and an hour, colour the points by any column,
+// One row per MCG waterlogging hotspot and hour, 20 columns (pipeline/training_table.py
+// builds the file from MCG's hotspot list and public data sources). Pick a time step and an hour, colour the points by any column,
 // click a point for its full row, or open the whole table underneath.
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,16 +10,22 @@ type Num = number | null;
 type Column = { key: string; type: string; unit: string; source: string; why: string };
 type Hotspot = {
   hotspot_id: string; hotspot_name: string; latitude: number; longitude: number;
+  ward: string | null; zone: string | null; landmark: string; cause: string; source_gps: string; note: string;
+  linked_agrim_hotspots: string[];
   elevation_m: Num; relative_elevation_m: Num; slope_deg: Num; impervious_pct: Num; dist_to_drain_m: Num; is_underpass: Num;
 };
 type Step = {
   key: string; kind: "latest" | "report_day"; date: string; hours: string[]; start_hour: number; source: string;
-  reports: number; reports_off_map?: number;
-  flood_reported: Record<string, Num>; hist_report_count: Record<string, number>;
-  dynamic: Record<string, Record<string, Num[]>>;
+  reports: number; points_labelled_1?: number;
+  flood_reported: Record<string, Num>; hist_report_count: Record<string, Num>;
+  // Rain and soil per model cell (nearby points share a 9 km cell), and each point's cell.
+  cells: Record<string, Record<string, Num[]>>; cell_of: Record<string, string>;
 };
 type Table = {
-  meta: { built_at: string; label_rule: string; timestamp_rule: string; skipped: { id: string; name: string; why: string }[]; sources: string[] };
+  meta: {
+    built_at: string; label_rule: string; timestamp_rule: string; check_rule: string; hotspot_source: string; link_m: number;
+    points_covered_by_reports: number; skipped: { id: string; name: string; gps: string; why: string }[]; sources: string[];
+  };
   columns: Column[]; hotspots: Hotspot[]; steps: Step[];
 };
 type Row = Record<string, string | number | null>;
@@ -39,31 +45,35 @@ const GROUPS: [string, string[]][] = [
 
 const TEXT = {
   en: {
-    title: "Training table", sub: "One row per hotspot and hour · 20 columns · public sources only",
+    title: "Training table", sub: "MCG's waterlogging hotspots · one row per hotspot and hour · 20 columns",
     step: "Time step", latest: (d: string) => `Latest 24 hours (to ${d})`, day: (d: string, n: number) => `${d} · ${n} report${n === 1 ? "" : "s"}`,
     hour: "Hour", play: "Play the day", pause: "Pause", prev: "Previous hour", next: "Next hour",
     colour: "Colour points by", showTable: "Show the table", hideTable: "Hide the table", download: "Download CSV",
     close: "Close", row: "Row", hint: "Click a point to see its full row.", loading: "Loading the table…",
     failed: "Couldn't load the table. Build it with: python -m pipeline.training_table",
     groups: { identity: "Identity", rain: "Rain and soil", ground: "Ground", history: "History and label" } as Record<string, string>,
-    yes: "1 = reported", no: "0 = no report found", blank: "blank = not known yet",
+    mcg: "From the MCG list (not a training column)", ward: "Ward", zone: "Zone", landmark: "Landmark", cause: "Cause (MCG)",
+    gps: "GPS as printed", linked: (m: number) => `Agrim hotspots with reports within ${m} m`, none: "none",
+    leftOut: (n: number) => `${n} list entries not shown (missing or wrong GPS)`,
+    yes: "1 = reported", no: "0 = no report that day", blank: "blank = no report covers it",
     cells: "Rain comes from 9 km model cells, so nearby hotspots share values.",
-    rule: "flood_reported: 1 = an accepted report names this hotspot on this date; 0 = no report found, which is not proof it stayed dry; blank = not known yet.",
-    skipped: (n: number) => `${n} hotspots have no coordinates and are not shown.`,
+    rule: (m: number) => `flood_reported: 1 = an accepted report names an Agrim hotspot within ${m} m on that date; 0 = covered, but no report that day (not proof it stayed dry); blank = no reported hotspot within ${m} m, or not known yet.`,
     built: "Built", sources: "Sources", rows: (n: number) => `${n} rows`, low: "low", high: "high",
   },
   hi: {
-    title: "ट्रेनिंग टेबल", sub: "हर हॉटस्पॉट और हर घंटे की एक पंक्ति · 20 कॉलम · सिर्फ़ सार्वजनिक स्रोत",
+    title: "ट्रेनिंग टेबल", sub: "MCG के जलभराव हॉटस्पॉट · हर हॉटस्पॉट और हर घंटे की एक पंक्ति · 20 कॉलम",
     step: "समय", latest: (d: string) => `पिछले 24 घंटे (${d} तक)`, day: (d: string, n: number) => `${d} · ${n} रिपोर्ट`,
     hour: "घंटा", play: "दिन चलाएँ", pause: "रोकें", prev: "पिछला घंटा", next: "अगला घंटा",
     colour: "बिंदुओं का रंग", showTable: "टेबल दिखाएँ", hideTable: "टेबल छिपाएँ", download: "CSV डाउनलोड करें",
     close: "बंद करें", row: "पंक्ति", hint: "पूरी पंक्ति देखने के लिए किसी बिंदु पर क्लिक करें।", loading: "टेबल लोड हो रही है…",
     failed: "टेबल लोड नहीं हुई। इसे बनाएँ: python -m pipeline.training_table",
     groups: { identity: "पहचान", rain: "बारिश और मिट्टी", ground: "ज़मीन", history: "इतिहास और लेबल" } as Record<string, string>,
-    yes: "1 = रिपोर्ट मिली", no: "0 = कोई रिपोर्ट नहीं मिली", blank: "खाली = अभी पता नहीं",
+    mcg: "MCG सूची से (ट्रेनिंग कॉलम नहीं)", ward: "वार्ड", zone: "ज़ोन", landmark: "पहचान का स्थान", cause: "कारण (MCG)",
+    gps: "छपा हुआ GPS", linked: (m: number) => `${m} मी. के अंदर रिपोर्ट वाले Agrim हॉटस्पॉट`, none: "कोई नहीं",
+    leftOut: (n: number) => `सूची की ${n} जगहें नहीं दिखाई गईं (GPS नहीं है या ग़लत है)`,
+    yes: "1 = रिपोर्ट मिली", no: "0 = उस दिन रिपोर्ट नहीं", blank: "खाली = कोई रिपोर्ट इसे नहीं छूती",
     cells: "बारिश 9 किमी के मॉडल सेल से है, इसलिए पास के हॉटस्पॉट के मान एक जैसे हैं।",
-    rule: "flood_reported: 1 = इस तारीख़ की मंज़ूर रिपोर्ट में इस हॉटस्पॉट का नाम है; 0 = कोई रिपोर्ट नहीं मिली, इसका मतलब यह नहीं कि पानी नहीं भरा; खाली = अभी पता नहीं।",
-    skipped: (n: number) => `${n} हॉटस्पॉट के निर्देशांक नहीं हैं, इसलिए वे नहीं दिखाए गए।`,
+    rule: (m: number) => `flood_reported: 1 = उस तारीख़ की मंज़ूर रिपोर्ट में ${m} मी. के अंदर का Agrim हॉटस्पॉट है; 0 = रिपोर्ट वाला हॉटस्पॉट पास है, पर उस दिन रिपोर्ट नहीं (इसका मतलब यह नहीं कि पानी नहीं भरा); खाली = ${m} मी. के अंदर रिपोर्ट वाला हॉटस्पॉट नहीं, या अभी पता नहीं।`,
     built: "बनाई गई", sources: "स्रोत", rows: (n: number) => `${n} पंक्तियाँ`, low: "कम", high: "ज़्यादा",
   },
 };
@@ -73,7 +83,7 @@ const fmtHour = (h: string) => `${fmtDay(h)}, ${h.slice(11, 16)} IST`;
 
 /** The full 20-column row for one hotspot at one hour of a step. */
 function rowFor(h: Hotspot, step: Step, k: number): Row {
-  const d = step.dynamic[h.hotspot_id] ?? {};
+  const d = step.cells[step.cell_of[h.hotspot_id]] ?? {};
   const at = (c: string) => d[c]?.[k] ?? null;
   return {
     hotspot_id: h.hotspot_id, hotspot_name: h.hotspot_name, latitude: h.latitude, longitude: h.longitude,
@@ -172,11 +182,14 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
     m.on("load", () => {
       m.addSource("rows", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({ id: "rows-ring", type: "circle", source: "rows", filter: ["==", ["get", "sel"], 1],
-        paint: { "circle-radius": 16, "circle-color": "transparent", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
+        paint: { "circle-radius": 12, "circle-color": "transparent", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
       m.addLayer({ id: "rows", type: "circle", source: "rows",
-        paint: { "circle-radius": 9, "circle-color": ["get", "color"], "circle-stroke-color": "#1b1b1b", "circle-stroke-width": 1.5 } });
+        paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 5, 15, 9], "circle-color": ["get", "color"],
+          "circle-stroke-color": "#1b1b1b", "circle-stroke-width": 1.2 } });
       m.addLayer({ id: "rows-label", type: "symbol", source: "rows",
-        layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": [0, 1.1],
+        // Zoomed out: just the value. Zoomed in: the place name too.
+        layout: { "text-field": ["step", ["zoom"], ["get", "value"], 14, ["get", "label"]], "text-font": ["Noto Sans Bold"],
+          "text-size": ["step", ["zoom"], 10.5, 14, 12], "text-offset": [0, 0.9],
           "text-anchor": "top", "text-max-width": 14, "text-allow-overlap": false },
         paint: { "text-color": "#ffffff", "text-halo-color": "#111111", "text-halo-width": 1.6 } });
       m.on("click", "rows", (e) => { const id = e.features?.[0]?.properties?.id; if (id) setSelected(String(id)); });
@@ -194,7 +207,7 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
     if (!m || !ready || !table) return;
     const lons = table.hotspots.map((h) => h.longitude), lats = table.hotspots.map((h) => h.latitude);
     m.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-      { padding: { top: 60, bottom: 60, left: 400, right: 420 }, duration: 0 });
+      { padding: { top: 40, bottom: 40, left: 390, right: 40 }, duration: 0 });
   }, [ready, table]);
 
   // Points: colour and label from the chosen column at the chosen hour.
@@ -208,7 +221,9 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
         type: "Feature",
         geometry: { type: "Point", coordinates: [Number(r.longitude), Number(r.latitude)] },
         properties: { id: r.hotspot_id, sel: r.hotspot_id === selected ? 1 : 0, color: colourOf(r[colourBy], colourBy, lo, hi),
-          label: `${r.hotspot_name}\n${show(r[colourBy], col)}` },
+          // No value: no number on the map (the grey point and the table say it is blank).
+          value: r[colourBy] === null ? "" : show(r[colourBy], col),
+          label: r[colourBy] === null ? String(r.hotspot_name) : `${r.hotspot_name}\n${show(r[colourBy], col)}` },
       })),
     };
     (m.getSource("rows") as maplibregl.GeoJSONSource | undefined)?.setData(fc);
@@ -283,7 +298,7 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
                 </>
               )}
             </div>
-            {(colourBy === "flood_reported" || step.kind === "report_day") && <p className="mt-2 text-[11.5px] leading-snug text-muted">{s.rule}</p>}
+            {(colourBy === "flood_reported" || step.kind === "report_day") && <p className="mt-2 text-[11.5px] leading-snug text-muted">{s.rule(table.meta.link_m)}</p>}
             {colourBy.startsWith("rain") || colourBy === "burst_ratio" || colourBy === "soil_moisture_0_7cm"
               ? <p className="mt-1 text-[11.5px] leading-snug text-muted">{s.cells}</p> : null}
             <div className="mt-3 flex items-center justify-between gap-2">
@@ -292,6 +307,16 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
               </button>
               {!selected && <span className="text-[12px] text-muted">{s.hint}</span>}
             </div>
+            {table.meta.skipped.length > 0 && (
+              <details className="mt-2 text-[12px]">
+                <summary className="cursor-pointer text-ink-2">{s.leftOut(table.meta.skipped.length)}</summary>
+                <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto pr-1">
+                  {table.meta.skipped.map((x) => (
+                    <li key={x.id} className="leading-snug"><b className="font-mono">{x.id}</b> {x.name}{x.gps && <> · <span className="font-mono">{x.gps}</span></>}<br /><span className="text-muted">{x.why}</span></li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </>
         )}
       </section>
@@ -309,8 +334,8 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
             <button type="button" className="btn btn--sm" onClick={() => setSelected(null)}>{s.close}</button>
           </div>
           <div className="px-4 pb-4">
-            {GROUPS.map(([g, keys]) => (
-              <section key={g} className="mt-3">
+            {GROUPS.map(([g, keys]) => (<div key={g}>
+              <section className="mt-3">
                 <h3 className="text-[12px] font-bold uppercase tracking-wide text-muted">{s.groups[g]}</h3>
                 <dl className="mt-1 divide-y divide-rule">
                   {keys.map((k) => {
@@ -330,7 +355,25 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
                   })}
                 </dl>
               </section>
-            ))}
+              {g === "identity" && (() => {
+                const h = table.hotspots.find((x) => x.hotspot_id === selRow.hotspot_id)!;
+                const items: [string, string][] = [
+                  [s.ward, h.ward ?? "—"], [s.zone, h.zone ?? "—"], [s.landmark, h.landmark || "—"], [s.cause, h.cause || "—"],
+                  [s.gps, h.source_gps], [s.linked(table.meta.link_m), h.linked_agrim_hotspots.join(", ") || s.none],
+                ];
+                return (
+                  <section className="mt-3 rounded-inner bg-paper-2 px-3 py-2">
+                    <h3 className="text-[12px] font-bold uppercase tracking-wide text-muted">{s.mcg}</h3>
+                    <dl className="mt-1 space-y-1 text-[12.5px]">
+                      {items.map(([k, v]) => (
+                        <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] gap-2"><dt className="text-muted">{k}</dt><dd className="m-0">{v}</dd></div>
+                      ))}
+                    </dl>
+                    {h.note && <p className="mt-1 text-[11.5px] text-muted">{h.note}</p>}
+                  </section>
+                );
+              })()}
+            </div>))}
           </div>
         </aside>
       )}
@@ -341,7 +384,7 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
           <div className="flex flex-wrap items-center gap-3 border-b border-rule px-4 py-2">
             <h2 className="text-[15px] font-bold">{s.title} · {fmtHour(step.hours[hour])}</h2>
             <span className="text-[12px] text-muted">{step.source}</span>
-            {table.meta.skipped.length > 0 && <span className="text-[12px] text-muted">· {s.skipped(table.meta.skipped.length)}</span>}
+            {table.meta.skipped.length > 0 && <span className="text-[12px] text-muted">· {s.leftOut(table.meta.skipped.length)}</span>}
             <div className="ml-auto flex gap-2">
               <button type="button" className="btn btn--sm" onClick={download}>{s.download} ({s.rows(step.hours.length * table.hotspots.length)})</button>
               <button type="button" className="btn btn--sm" onClick={() => setTableOpen(false)}>{s.close}</button>
