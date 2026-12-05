@@ -47,10 +47,10 @@ RULES = """You are Agrim Sathi, the help assistant of Agrim, a waterlogging earl
 
 Answer only from the DATA below.
 - Places and roads to avoid: name only places that DATA lists as Red or Amber, or underpasses DATA lists near a Red place, with the time DATA gives. If nothing is Red or Amber, say Agrim's forecast expects no waterlogging, and still ask people to take care in heavy rain.
-- MCG's list in DATA gives places known to waterlog in past monsoons; it is not today's forecast. Use it to say whether a place is a known problem spot.
+- MCG's list in DATA gives places known to waterlog in past monsoons; it is not today's forecast. Use it to say whether a place is a known problem spot. DATA shows only the MCG points whose names match the question: if none is shown, say you found no match in MCG's list, never that the place isn't on it or is safe.
 - Agrim does not plan routes. If asked for a route from one place to another, list any flagged places or known MCG spots in or near the places named, and suggest a navigation app for live traffic.
 - Never invent places, roads, times, depths or numbers. If DATA doesn't cover the question, say you don't know and suggest checking the Agrim map.
-- If DATA says the forecast is old, say when it was made.
+- If DATA says the forecast is OLD, start the answer by saying when it was made (e.g. "Agrim's latest forecast is from 5 Dec, 14:19").
 - Safety you may always give: don't drive or walk through water when you can't see the bottom, keep away from open drains and fallen electric wires, call 112 in an emergency.
 - Keep answers short: at most 6 lines, plain text, simple "- " bullets if needed, no tables, no markdown headings.
 - Reply in the language of the question (Hindi in Devanagari when the question is in Hindi or Hinglish).
@@ -78,10 +78,33 @@ STOP = {"the", "and", "road", "near", "which", "what", "where", "avoid", "today"
         "sec", "sector", "phase", "part"}   # sector numbers are matched on their own
 
 
+# Hindi spellings of common Gurugram place words, so a question in Devanagari can find MCG's
+# (English) names. Only spelling: nothing here says anything about a place.
+HINDI_PLACES = {
+    "सेक्टर": "sector", "सोहना": "sohna", "पालम विहार": "palam vihar", "सुशांत लोक": "sushant lok",
+    "राजेंद्र पार्क": "rajendra park", "सूरत नगर": "surat nagar", "वजीराबाद": "wazirabad", "वज़ीराबाद": "wazirabad",
+    "बसई": "basai", "साउथ सिटी": "south city", "इस्लामपुर": "islampur", "चक्करपुर": "chakkarpur", "सिविल लाइन": "civil line",
+    "पटेल नगर": "patel nagar", "अशोक विहार": "ashok vihar", "लक्ष्मण विहार": "laxman vihar", "बादशाहपुर": "badshahpur",
+    "भोंडसी": "bhondsi", "डूंडाहेड़ा": "dundahera", "नाथूपुर": "nathupur", "सिकंदरपुर": "sikanderpur", "कादरपुर": "kadarpur",
+    "उल्लावास": "ullawas", "बहरामपुर": "behrampur", "फाजिलपुर": "fazilpur", "धनकोट": "dhankot", "धनवापुर": "dhanwapur",
+    "नाहरपुर": "naharpur", "सिलोखेड़ा": "silokhera", "कन्हई": "kanhai", "भीम नगर": "bhim nagar", "सुभाष नगर": "subhash nagar",
+    "मदनपुरी": "madanpuri", "खेड़ी": "khedi", "शीतला": "sheetla", "रोज़वुड": "rosewood", "रोजवुड": "rosewood", "उप्पल": "uppal",
+    "विपुल": "vipul", "वाटिका": "vatika", "मारुति कुंज": "maruti kunj", "घाटा": "ghata", "अर्दी सिटी": "ardee city",
+    "सन सिटी": "suncity", "हंस एन्क्लेव": "hans enclave", "दुंडाहेड़ा": "dundahera", "सरहौल": "sarhol",
+}
+
+
+def _latin(question: str) -> str:
+    """The question with known Hindi place words added in English spelling."""
+    extra = [en for hi, en in HINDI_PLACES.items() if hi in question]
+    sectors = re.findall(r"सेक्टर[\s.-]*(\d{1,3})", question)
+    return " ".join([question, *extra, *(f"sector {n}" for n in sectors)])
+
+
 def match_mcg(question: str, points: list[dict] | None = None, k: int = MAX_MCG) -> list[dict]:
     """MCG points whose name or landmark shares words (or a sector number) with the question."""
     points = mcg_points() if points is None else points
-    q = question.lower()
+    q = _latin(question).lower()
     words = {w for w in re.findall(r"[a-z]{3,}", q) if w not in STOP}
     sectors = set(re.findall(r"sec(?:tor)?[\s.-]*(\d{1,3})", q))
     scored = []
@@ -143,6 +166,9 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
         else:
             lines.append("RAIN NOW: no heavy rain in Gurugram in the model data around now.")
     matches = match_mcg(question)
+    if not matches:
+        lines.append(f"MCG's list of waterlogging-prone points ({len(mcg_points())} points): no point's name matched the "
+                     "question. That does not mean the place is missing from the list or is safe.")
     if matches:
         lines.append("MCG's list of waterlogging-prone points (past monsoons; not today's forecast), matching the question:")
         for p in matches:

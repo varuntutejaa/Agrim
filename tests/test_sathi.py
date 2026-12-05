@@ -132,3 +132,12 @@ def test_service_errors_become_plain_messages(env):
 def test_gpt_oss_models_hide_their_reasoning():
     assert sathi._body("openai/gpt-oss-120b", [])["include_reasoning"] is False
     assert "reasoning_effort" not in sathi._body("llama-3.3-70b-versatile", [])
+
+
+def test_hindi_questions_find_mcg_points_and_no_match_is_said_plainly(env):
+    names = [p["hotspot_name"] for p in sathi.match_mcg("क्या सेक्टर 15 में पानी भरता है?", MCG)]
+    assert names == ["Sector 15 part II along citizen park"]
+    ask("मुझे सोहना रोड से जाना है")                        # no MCG point is named after Sohna Road here
+    system = env["body"]["messages"][0]["content"]
+    assert "no point's name matched" in system and "does not mean the place is missing" in system
+    assert "never that the place isn't on it or is safe" in system
