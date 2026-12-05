@@ -12,6 +12,7 @@ type Hotspot = {
   hotspot_id: string; hotspot_name: string; latitude: number; longitude: number;
   ward: string | null; zone: string | null; landmark: string; cause: string; source_gps: string; note: string;
   linked_agrim_hotspots: string[];
+  gps_status: "as printed" | "corrected" | "approximate"; gps_note: string;
   elevation_m: Num; relative_elevation_m: Num; slope_deg: Num; impervious_pct: Num; dist_to_drain_m: Num; is_underpass: Num;
 };
 type Step = {
@@ -54,6 +55,8 @@ const TEXT = {
     groups: { identity: "Identity", rain: "Rain and soil", ground: "Ground", history: "History and label" } as Record<string, string>,
     mcg: "From the MCG list (not a training column)", ward: "Ward", zone: "Zone", landmark: "Landmark", cause: "Cause (MCG)",
     gps: "GPS as printed", linked: (m: number) => `Agrim hotspots with reports within ${m} m`, none: "none",
+    gpsCheck: "GPS check", asPrinted: "As printed", corrected: "Corrected typo", approximate: "Approximate place",
+    approxKey: "White ring = approximate place (village or sector centre), not the exact spot",
     leftOut: (n: number) => `${n} list entries not shown (missing or wrong GPS)`,
     yes: "1 = reported", no: "0 = no report that day", blank: "blank = no report covers it",
     cells: "Rain comes from 9 km model cells, so nearby hotspots share values.",
@@ -70,6 +73,8 @@ const TEXT = {
     groups: { identity: "पहचान", rain: "बारिश और मिट्टी", ground: "ज़मीन", history: "इतिहास और लेबल" } as Record<string, string>,
     mcg: "MCG सूची से (ट्रेनिंग कॉलम नहीं)", ward: "वार्ड", zone: "ज़ोन", landmark: "पहचान का स्थान", cause: "कारण (MCG)",
     gps: "छपा हुआ GPS", linked: (m: number) => `${m} मी. के अंदर रिपोर्ट वाले Agrim हॉटस्पॉट`, none: "कोई नहीं",
+    gpsCheck: "GPS जाँच", asPrinted: "जैसा छपा", corrected: "टाइपो ठीक किया", approximate: "अनुमानित जगह",
+    approxKey: "सफ़ेद घेरा = अनुमानित जगह (गाँव या सेक्टर का केंद्र), सटीक जगह नहीं",
     leftOut: (n: number) => `सूची की ${n} जगहें नहीं दिखाई गईं (GPS नहीं है या ग़लत है)`,
     yes: "1 = रिपोर्ट मिली", no: "0 = उस दिन रिपोर्ट नहीं", blank: "खाली = कोई रिपोर्ट इसे नहीं छूती",
     cells: "बारिश 9 किमी के मॉडल सेल से है, इसलिए पास के हॉटस्पॉट के मान एक जैसे हैं।",
@@ -185,7 +190,8 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
         paint: { "circle-radius": 12, "circle-color": "transparent", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
       m.addLayer({ id: "rows", type: "circle", source: "rows",
         paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 5, 15, 9], "circle-color": ["get", "color"],
-          "circle-stroke-color": "#1b1b1b", "circle-stroke-width": 1.2 } });
+          "circle-stroke-color": ["case", ["==", ["get", "approx"], 1], "#ffffff", "#1b1b1b"],
+          "circle-stroke-width": ["case", ["==", ["get", "approx"], 1], 2.5, 1.2] } });
       m.addLayer({ id: "rows-label", type: "symbol", source: "rows",
         // Zoomed out: just the value. Zoomed in: the place name too.
         layout: { "text-field": ["step", ["zoom"], ["get", "value"], 14, ["get", "label"]], "text-font": ["Noto Sans Bold"],
@@ -210,6 +216,8 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
       { padding: { top: 40, bottom: 40, left: 390, right: 40 }, duration: 0 });
   }, [ready, table]);
 
+  const approxIds = useMemo(() => new Set((table?.hotspots ?? []).filter((h) => h.gps_status === "approximate").map((h) => h.hotspot_id)), [table]);
+
   // Points: colour and label from the chosen column at the chosen hour.
   useEffect(() => {
     const m = mapRef.current;
@@ -221,13 +229,14 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
         type: "Feature",
         geometry: { type: "Point", coordinates: [Number(r.longitude), Number(r.latitude)] },
         properties: { id: r.hotspot_id, sel: r.hotspot_id === selected ? 1 : 0, color: colourOf(r[colourBy], colourBy, lo, hi),
+          approx: approxIds.has(String(r.hotspot_id)) ? 1 : 0,
           // No value: no number on the map (the grey point and the table say it is blank).
           value: r[colourBy] === null ? "" : show(r[colourBy], col),
           label: r[colourBy] === null ? String(r.hotspot_name) : `${r.hotspot_name}\n${show(r[colourBy], col)}` },
       })),
     };
     (m.getSource("rows") as maplibregl.GeoJSONSource | undefined)?.setData(fc);
-  }, [ready, table, rows, colourBy, selected, lo, hi, columns]);
+  }, [ready, table, rows, colourBy, selected, lo, hi, columns, approxIds]);
 
   if (failed) return <div className="grid h-full place-items-center bg-paper-2 p-6 text-[15px] text-ink-2">{s.failed}</div>;
 
@@ -299,6 +308,7 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
               )}
             </div>
             {(colourBy === "flood_reported" || step.kind === "report_day") && <p className="mt-2 text-[11.5px] leading-snug text-muted">{s.rule(table.meta.link_m)}</p>}
+            {approxIds.size > 0 && <p className="mt-1 text-[11.5px] leading-snug text-muted">{s.approxKey}</p>}
             {colourBy.startsWith("rain") || colourBy === "burst_ratio" || colourBy === "soil_moisture_0_7cm"
               ? <p className="mt-1 text-[11.5px] leading-snug text-muted">{s.cells}</p> : null}
             <div className="mt-3 flex items-center justify-between gap-2">
@@ -359,7 +369,9 @@ export default function TrainingMap({ lang, focus }: { lang: Lang; focus?: strin
                 const h = table.hotspots.find((x) => x.hotspot_id === selRow.hotspot_id)!;
                 const items: [string, string][] = [
                   [s.ward, h.ward ?? "—"], [s.zone, h.zone ?? "—"], [s.landmark, h.landmark || "—"], [s.cause, h.cause || "—"],
-                  [s.gps, h.source_gps], [s.linked(table.meta.link_m), h.linked_agrim_hotspots.join(", ") || s.none],
+                  [s.gps, h.source_gps || "—"],
+                  [s.gpsCheck, h.gps_status === "as printed" ? s.asPrinted : `${h.gps_status === "corrected" ? s.corrected : s.approximate}: ${h.gps_note}`],
+                  [s.linked(table.meta.link_m), h.linked_agrim_hotspots.join(", ") || s.none],
                 ];
                 return (
                   <section className="mt-3 rounded-inner bg-paper-2 px-3 py-2">

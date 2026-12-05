@@ -12,9 +12,11 @@ Hotspots
   data/mcg_hotspots.csv: MCG's monsoon list of waterlogging hotspots ("Waterlogging
   Hotspot Identification and Point of Contacts"), with the GPS exactly as printed.
   Only place, ward, zone, landmark and cause are kept; the contact names and phone
-  numbers are left out. An entry is left off the map, and listed in meta.skipped,
-  when its GPS is missing, unreadable, outside the study area, or far from the rest
-  of its ward (see check_points). Nothing is corrected by guesswork.
+  numbers are left out. Broken GPS is fixed only with clear evidence, by
+  pipeline/fix_mcg_gps.py into data/mcg_gps_fixes.csv (the printed value is kept
+  beside it): a one-character typo fix backed by another row of the list or by
+  OpenStreetMap, or an approximate OpenStreetMap location for the place name.
+  An entry still without usable GPS is left off the map and listed in meta.skipped.
 
 Time steps in the file
   latest       the 24 hours up to the hour the file is built. Rain and soil
@@ -59,6 +61,7 @@ from pipeline.config import BUILTUP_TIF, DATA_DIR, DEM_BBOX, DEM_TIF, NETWORK_DI
 IST = ZoneInfo("Asia/Kolkata")
 OUT = ROOT / "web" / "public" / "layers" / "training_table.json"
 HOTSPOT_LIST = DATA_DIR / "mcg_hotspots.csv"
+GPS_FIXES = DATA_DIR / "mcg_gps_fixes.csv"
 CACHE = DATA_DIR / "cache" / "training_table"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -77,8 +80,8 @@ ZONE_NEAR_KM = 3            # ... or within this of any other point in the same 
 COLUMNS = [
     ("hotspot_id", "string", "", "MCG list serial (MCG-<no.>; a, b, c when one entry gives several GPS points; MCG-X<n> for unnumbered lines)", "Identifies each location across time steps"),
     ("hotspot_name", "string", "", "MCG monsoon waterlogging hotspot list", "Keeps outputs readable on the dashboard"),
-    ("latitude", "float", "°", "GPS as printed in the MCG list", "Joins spatial rasters and maps points"),
-    ("longitude", "float", "°", "GPS as printed in the MCG list", "Joins spatial rasters and maps points"),
+    ("latitude", "float", "°", "GPS as printed in the MCG list; a few broken entries corrected or placed approximately (see the row's GPS check)", "Joins spatial rasters and maps points"),
+    ("longitude", "float", "°", "GPS as printed in the MCG list; a few broken entries corrected or placed approximately (see the row's GPS check)", "Joins spatial rasters and maps points"),
     ("timestamp", "datetime", "IST", "Hourly, aligned with the weather data", "Enforces chronological train/test splits (no leakage)"),
     ("rain_1h_mm", "float", "mm", "ECMWF IFS via Open-Meteo: rain in the hour ending at the timestamp", "Captures short high-intensity cloudburst spikes"),
     ("rain_3h_mm", "float", "mm", "Sum of the 3 hours ending at the timestamp (same source)", "Captures rapid drainage overload"),
@@ -115,8 +118,17 @@ def parse_gps(text: str):
     return [(nums[k], nums[k + 1]) for k in range(0, len(nums), 2)]
 
 
-def read_list(path=HOTSPOT_LIST):
-    """Every point in the MCG list (one per GPS pair), plus entries that have no usable GPS."""
+def load_fixes(path=GPS_FIXES) -> dict:
+    """{id: fix row} from data/mcg_gps_fixes.csv (empty if it hasn't been made)."""
+    if not Path(path).exists():
+        return {}
+    return {r["id"]: r for r in csv.DictReader(Path(path).open())}
+
+
+def read_list(path=HOTSPOT_LIST, apply_fixes=True, fixes_path=GPS_FIXES):
+    """Every point in the MCG list (one per GPS pair), plus entries that have no usable GPS.
+    With apply_fixes, broken GPS is replaced by data/mcg_gps_fixes.csv where it has a fix."""
+    fixes = load_fixes(fixes_path) if apply_fixes else {}
     points, skipped, unnumbered = [], [], 0
     for r in csv.DictReader(Path(path).open()):
         sr = r["sr_no"].strip()
@@ -124,6 +136,16 @@ def read_list(path=HOTSPOT_LIST):
             unnumbered += 1
         base = f"MCG-{int(sr):03d}" if sr else f"MCG-X{unnumbered}"
         name = r["hotspot_name"].strip()
+        fix = fixes.get(base)
+        if fix and fix["status"] == "merged":
+            continue                                   # its GPS now sits on the numbered entry
+        common = {"ward": r["ward"].strip() or None, "zone": r["zone"].strip() or None, "landmark": r["landmark"].strip(),
+                  "cause": r["cause"].strip(), "source_gps": r["gps_text"].strip(), "note": r["note"].strip(),
+                  "gps_status": "as printed", "gps_note": ""}
+        if fix and fix["status"] in ("corrected", "approximate"):
+            points.append({**common, "id": base, "name": name, "lat": float(fix["lat"]), "lon": float(fix["lon"]),
+                           "gps_status": fix["status"], "gps_note": fix["evidence"]})
+            continue
         if not r["gps_text"].strip():
             skipped.append({"id": base, "name": name or "(no name)", "gps": "", "why": "no GPS in the source"})
             continue
@@ -133,12 +155,8 @@ def read_list(path=HOTSPOT_LIST):
             continue
         for k, (lat, lon) in enumerate(pairs):
             pid = base + ("abcdefgh"[k] if len(pairs) > 1 else "")
-            points.append({
-                "id": pid, "name": name + (f" (point {k + 1} of {len(pairs)})" if len(pairs) > 1 else ""),
-                "lat": lat, "lon": lon, "ward": r["ward"].strip() or None, "zone": r["zone"].strip() or None,
-                "landmark": r["landmark"].strip(), "cause": r["cause"].strip(), "source_gps": r["gps_text"].strip(),
-                "note": r["note"].strip(),
-            })
+            points.append({**common, "id": pid, "name": name + (f" (point {k + 1} of {len(pairs)})" if len(pairs) > 1 else ""),
+                           "lat": lat, "lon": lon})
     return points, skipped
 
 
@@ -154,7 +172,8 @@ def check_points(points):
                             "why": "outside the study area (likely a typo in the source)"})
     keep = []
     for p in inside:
-        if p["ward"] is None:          # unnumbered lines: no ward to compare with
+        # Unnumbered lines have no ward to compare with; fixed GPS was checked when it was fixed.
+        if p["ward"] is None or p.get("gps_status", "as printed") != "as printed":
             keep.append(p)
             continue
         here = (p["lat"], p["lon"])
@@ -450,6 +469,7 @@ def build(now: datetime | None = None, list_path=HOTSPOT_LIST):
         "hotspots": [{"hotspot_id": p["id"], "hotspot_name": p["name"], "latitude": p["lat"], "longitude": p["lon"],
                       "ward": p["ward"], "zone": p["zone"], "landmark": p["landmark"], "cause": p["cause"],
                       "source_gps": p["source_gps"], "note": p["note"], "linked_agrim_hotspots": links[p["id"]],
+                      "gps_status": p["gps_status"], "gps_note": p["gps_note"],
                       **g, **n} for p, g, n in zip(points, ground, net)],
         "steps": steps,
     }

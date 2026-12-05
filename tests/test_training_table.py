@@ -99,5 +99,9 @@ def test_published_file_has_the_20_spec_columns_and_honest_labels():
             if not h["linked_agrim_hotspots"]:
                 assert s["flood_reported"][h["hotspot_id"]] is None
     skipped = {x["id"] for x in t["meta"]["skipped"]}
-    assert {"MCG-005", "MCG-122", "MCG-152", "MCG-085"} <= skipped          # printed GPS typos
+    assert skipped == {"MCG-076", "MCG-078", "MCG-079"}                     # no usable GPS and no evidence
     assert not skipped & ids
+    by_id = {h["hotspot_id"]: h for h in t["hotspots"]}
+    for pid, printed in [("MCG-005", "88.5157057,77.072096"), ("MCG-122", "289.4646027, 77.0221146")]:
+        assert by_id[pid]["gps_status"] == "corrected" and by_id[pid]["source_gps"] == printed   # printed value kept
+    assert "MCG-X2" not in ids                                              # merged into MCG-096
