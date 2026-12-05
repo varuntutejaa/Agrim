@@ -5,11 +5,10 @@ second and a half (the free server sleeps when idle and takes up to a minute
 to wake), the page shows this copy instead, labelled "Stored copy" with its
 age, and swaps in live data as soon as it arrives. So no page is ever blank.
 
-Run it before each web deploy. It only READS from the API (the one POST,
-/simulate, runs a storm and saves nothing):
+Run it before each web deploy. It only READS from the API:
 
     python scripts/web_snapshot.py                                  # from the live API
-    python scripts/web_snapshot.py simulate_default                 # just some files
+    python scripts/web_snapshot.py forecast hotspots                # just some files
     AGRIM_API=http://localhost:8000 python scripts/web_snapshot.py  # from a local API
 
 Writes web/public/snapshot/*.json (served by Vercel next to the app).
@@ -35,8 +34,6 @@ GETS = {
     "rain": "/rain/latest",
     "critical": "/network/critical",
     "sensors": "/sensors/proposed",
-    "simulate_events": "/simulate/events",
-    "simulate_dates": "/simulate/dates",
     "backtest": "/backtest",
     "model_status": "/model/status",
 }
@@ -78,10 +75,7 @@ def main() -> int:
             save(name, call(path))
     if want("drainage"):
         save("drainage", {k: call(p) for k, p in DRAINAGE.items()})
-    if want("simulate_default"):
-        # The simulator's opening storm, exactly as the web app asks for it.
-        storm = json.loads((ROOT / "web" / "src" / "simDefaults.json").read_text())["storm"]
-        save("simulate_default", call("/simulate", {"mode": "storm", **storm, "blocked": []}))
+    # The simulator is off for now, so no simulated run is stored.
     forecast = json.loads((OUT / "forecast.json").read_text())
     save("meta", {"taken_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "api": API,
                   "forecast_generated_at": forecast["meta"]["generated_at"]})
