@@ -90,7 +90,7 @@ function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; a
             </tbody>
           </table>
           <figcaption className={`border-t border-ink-rule px-5 py-3 text-[13px] ${old || stored ? "font-semibold text-accent-2" : "text-paper-dim"}`}>
-            {sim ? `Simulator: Agrim's rules on the rain recorded on ${SIM_LABEL.en}, not today's forecast.`
+            {sim ? `Simulator: Agrim's rules on the rain IMD's rain gauges recorded from ${SIM_LABEL.en}, not today's forecast.`
               : `${stored ? "Stored copy" : "Live forecast"}, updated ${updated} IST${old || stored ? ` (${ago})` : ""}.`} The {rows.length} hotspots most at risk; click one to see it on the map.
           </figcaption>
         </>
@@ -116,7 +116,7 @@ function Numbers({ risk }: { risk: RiskResult | null }) {
   const items: [number, string, string][] = [
     [mapped, "hotspots forecast", "Red, Amber or Green for the next 48 hours"],
     [mcg ?? 0, "MCG waterlogging points", "on the map, from MCG's monsoon list"],
-    [models, "weather models", "ECMWF, GFS and ICON vote on every hotspot"],
+    sim ? [1, "rain source", "IMD's rain gauges, for the simulator's day"] : [models, "weather models", "ECMWF, GFS and ICON vote on every hotspot"],
     [reports ?? 0, "residents' reports", "posted in the last 7 days (unverified)"],
   ];
   return (

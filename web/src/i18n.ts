@@ -107,7 +107,7 @@ const STR = {
     retry: "Try again",
     ago: (hours: number) => hours < 1 ? `${Math.max(1, Math.round(hours * 60))} minutes ago`
       : hours < 48 ? `${Math.round(hours)} hour${Math.round(hours) === 1 ? "" : "s"} ago` : `${Math.round(hours / 24)} days ago`,
-    popupRain: (mm: number, peak: number) => `${mm} mm in 24 h, peak ${peak} mm/h`,
+    popupRain: (mm: number, peak: number | null) => peak === null ? `${mm} mm in 24 h (IMD rain gauges)` : `${mm} mm in 24 h, peak ${peak} mm/h`,
     flowsTo: (names: string) => `Water flows on to ${names}.`,
     receivesFrom: (names: string) => `Receives water from ${names}.`,
   },
@@ -200,7 +200,7 @@ const STR = {
     retry: "फिर कोशिश करें",
     ago: (hours: number) => hours < 1 ? `${Math.max(1, Math.round(hours * 60))} मिनट पहले`
       : hours < 48 ? `${Math.round(hours)} घंटे पहले` : `${Math.round(hours / 24)} दिन पहले`,
-    popupRain: (mm: number, peak: number) => `24 घंटे में ${mm} मिमी, सबसे तेज़ ${peak} मिमी/घंटा`,
+    popupRain: (mm: number, peak: number | null) => peak === null ? `24 घंटे में ${mm} मिमी (IMD रेन गेज)` : `24 घंटे में ${mm} मिमी, सबसे तेज़ ${peak} मिमी/घंटा`,
     flowsTo: (names: string) => `यहाँ से पानी ${names} की ओर जाता है।`,
     receivesFrom: (names: string) => `यहाँ ${names} से पानी आता है।`,
   },

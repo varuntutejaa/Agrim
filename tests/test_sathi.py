@@ -165,7 +165,8 @@ def test_simulator_mode_answers_as_of_that_day(env, monkeypatch):
     system = env["body"]["messages"][0]["content"]
     assert system.split("DATA:\n", 1)[1].startswith("SIMULATOR ON: treat today as 23 Aug 2026")
     data = system.split("DATA:\n", 1)[1]
-    assert "RAIN ON 23 Aug 2026 (recorded)" in data and "RAIN NOW" not in data and "OLD" not in data
+    assert "RAIN (IMD rain gauges" in data and "RAIN NOW" not in data and "OLD" not in data
+    assert "up to 60 mm in the 24 h from 08:30 on 23 Aug 2026, up to 20 mm in the 24 h after" in data
     assert "Red (High): Sohna Road" in data                                   # the day's places to avoid are there
     with pytest.raises(Exception):
         sathi.ChatIn(messages=[{"role": "user", "content": "x"}], sim_date="23-08-2026")

@@ -150,8 +150,8 @@ export default function App() {
       <b className="text-saffron-ink">{SIM_LABEL[langChoice]}</b>
       <span className="text-ink-2">
         {langChoice === "hi"
-          ? "पूरी साइट उस दिन का गुरुग्राम दिखा रही है: उस दिन दर्ज बारिश और मौसम, अग्रिम के नियमों से। यह आज का पूर्वानुमान नहीं है।"
-          : "The whole site shows Gurugram as it was that day: the rain and weather recorded then, run through Agrim's rules. Not today's forecast."}
+          ? "पूरी साइट उस दिन का गुरुग्राम दिखा रही है: IMD के रेन गेज में दर्ज बारिश, अग्रिम के नियमों से। यह आज का पूर्वानुमान नहीं है।"
+          : "The whole site shows Gurugram as it was that day: the rain IMD's rain gauges recorded, run through Agrim's rules. Not today's forecast."}
       </span>
       <button type="button" className="btn btn--sm ml-auto bg-paper" onClick={() => setSim(false)}>
         {langChoice === "hi" ? "आज पर लौटें" : "Back to today"}

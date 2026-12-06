@@ -1,0 +1,15 @@
+# Tested with Python 3.13 and the versions noted on each line.
+# --- core inference (src/flood_engine) ---
+numpy>=2.0            # tested 2.5.3
+pandas>=2.2           # tested 3.0.5
+scipy>=1.11           # tested 1.18.1
+scikit-learn==1.9.1   # PINNED: the Isolation Forest .joblib files were trained with 1.9.1
+joblib>=1.3           # tested 1.6.0
+# --- pipeline rebuild only (src/pipeline) ---
+matplotlib>=3.8       # figures (tested 3.11.2)
+pdfplumber>=0.11      # MCG PDF extraction, build.py (tested 0.11.10)
+tifffile>=2024.1      # optional: enrich.py local-raster route
+# --- optional web API (src/api_example.py) ---
+fastapi>=0.110        # not tested in the build environment (unavailable offline); service layer is tested
+uvicorn>=0.29
+pydantic>=2.0         # tested 2.13.5

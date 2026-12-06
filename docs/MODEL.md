@@ -142,6 +142,30 @@ and flagged `is_synthetic: true`.
   61% at one radius and 14% at two. Upstream rain is the average of that
   factor over each hotspot's upstream grid points. The heaviest hour is
   capped at the 24 h total.
+- **Simulator mode (`GET /forecast/at?date=`, `model/simulate.py as_of`):**
+  the whole site on a past day, from **IMD rain-gauge rain**
+  (`data/model/imd_rain.json`, see SOURCES.md). Next 24 h = the 24 h from
+  08:30 IST that day (IMD rain day D+1); day 2 = the 24 h after (D+2); rain in
+  the 3 days before = rain days D−2..D. Each hotspot takes the IMD cell it lies
+  in (all 19 fall in the 28.5 N, 77.0 E cell). Gauges give daily totals only, so
+  there is no heaviest hour: its 20 points go to the day's total (55 for the
+  day), and rarity is judged against IMD's own 2018–2025 monsoon percentiles
+  for that cell, not the ECMWF record (IMD wet days are about twice ECMWF's).
+  The Tier B model is not applied (it was trained on ECMWF rain).
+  `GET /rain/imd?date=` gives the cells for the map and weather panels.
+- **MCG flood-risk engine (`flood_ml_engine/`, `api/engine.py`):** a second,
+  independent model for MCG's 155 listed hotspots (131 with verified coordinates).
+  Hazard from IMERG satellite rain and ERA5-Land soil moisture (with an Isolation
+  Forest for unusual rain), times each hotspot's static vulnerability; warning
+  levels GREEN / YELLOW / ORANGE / RED with MCG actions. Relative severity, not a
+  probability, and not validated against outcomes (see `flood_ml_engine/INTEGRATION.md`).
+  It replays its stored record (Jun–Sep 2023–2026), so the site uses it in
+  simulator mode: `GET /engine/at?date=` gives each hotspot's peak warning in
+  the same two 08:30-to-08:30 windows, joined to the map's MCG points by place
+  and name, else by serial number. `GET /engine/hotspots` gives the static
+  vulnerability, shown on every MCG point. In simulator mode, route checks weigh
+  an MCG point by its engine level (Red 5, Orange 3, Yellow 1.5, Green 1) and
+  Agrim Sathi gets the engine's counts and worst places.
 - **Replay a day:** any monsoon day 2018–2026 with rain, from
   `data/model/replay_days.csv` (ECMWF, IST calendar day). Upstream rain is
   the average over the hotspot and its upstream hotspots. Curated days live

@@ -49,8 +49,40 @@ export function liveOrStored<T>(live: () => Promise<T>, name: string, on: (data:
 export const fetchHotspots = () => getJson<HotspotCollection>("/hotspots");
 export const fetchRain = () => getJson<RainCollection>("/rain/latest");
 export const fetchRisk = () => getJson<RiskResult>("/forecast/latest");
-/** Simulator mode: the forecast as the site shows it on a past day (the rain recorded then). */
+/** Simulator mode: the forecast as the site shows it on a past day (IMD rain-gauge rain). */
 export const fetchRiskAt = (date: string) => getJson<RiskResult>(`/forecast/at?date=${date}`);
+
+/** IMD rain-gauge rain around Gurugram: per 0.25° cell, for the 24 h windows from 08:30 IST
+ *  on date - 1, date, date + 1 and date + 2 (GET /rain/imd). */
+export type ImdGrid = {
+  date: string; source: string; day: string; cells: [number, number][]; cell_deg: number; provisional: boolean;
+  windows: { from: string; to: string; imd_day: string; mm: (number | null)[] }[];
+};
+let imdCache: { date: string; p: Promise<ImdGrid> } | null = null;
+/** Past data that never changes: the stored copy if it is for that day (fast, no server), else live. */
+export function fetchImdRain(date: string): Promise<ImdGrid> {
+  if (imdCache?.date !== date) {
+    const p = fetchStored<ImdGrid>("imd_sim").then((g) => { if (g.date !== date) throw new Error("other day"); return g; })
+      .catch(() => getJson<ImdGrid>(`/rain/imd?date=${date}`));
+    p.catch(() => { if (imdCache?.p === p) imdCache = null; });
+    imdCache = { date, p };
+  }
+  return imdCache.p;
+}
+/** The grid cell containing a point (nearest cell centre). */
+export const imdCellOf = (g: ImdGrid, lat: number, lon: number) =>
+  g.cells.reduce((best, c, i) => ((c[0] - lat) ** 2 + (c[1] - lon) ** 2 < (g.cells[best][0] - lat) ** 2 + (g.cells[best][1] - lon) ** 2 ? i : best), 0);
+/** IMD's rainfall category for a 24 h total. */
+export function imdCategory(mm: number | null): { en: string; hi: string } {
+  if (mm === null) return { en: "No data", hi: "डेटा नहीं" };
+  if (mm <= 0) return { en: "No rain", hi: "बारिश नहीं" };
+  if (mm < 2.5) return { en: "Very light rain", hi: "बहुत हल्की बारिश" };
+  if (mm < 15.6) return { en: "Light rain", hi: "हल्की बारिश" };
+  if (mm < 64.5) return { en: "Moderate rain", hi: "मध्यम बारिश" };
+  if (mm < 115.6) return { en: "Heavy rain", hi: "भारी बारिश" };
+  if (mm < 204.5) return { en: "Very heavy rain", hi: "बहुत भारी बारिश" };
+  return { en: "Extremely heavy rain", hi: "अत्यंत भारी बारिश" };
+}
 
 // The drainage layers are ~0.6 MB, so they are fetched only when the drainage view is opened.
 export async function fetchDrainage(): Promise<DrainageLayers> {

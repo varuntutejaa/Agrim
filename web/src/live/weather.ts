@@ -1,22 +1,66 @@
 // Weather for any point: Open-Meteo (free, no key), fetched from the browser.
-// Now, the next 12 hours and the next 3 days. Live, or in simulator mode the weather recorded
-// on the simulator's day (Open-Meteo archive). Real data either way, labelled with what it is.
+// Now, the next 12 hours and the next 3 days. Live, or in simulator mode the simulator's day:
+// rain from IMD's rain gauges (daily totals, 08:30 to 08:30 IST, GET /rain/imd), temperature,
+// humidity, wind and sky from the Open-Meteo archive. Real data either way, labelled with what it is.
+import { API_URL, fetchImdRain, imdCategory, imdCellOf } from "../api";
 import { SIM_DATE, simNow, simOn } from "../sim";
 export type Weather = {
   now: { time: string; temp: number; feels: number; humidity: number; precip: number; code: number; wind: number };
   hours: { time: string; temp: number; prob: number | null; precip: number; code: number }[];
-  days: { date: string; tmax: number; tmin: number; precip: number; prob: number | null; code: number }[];
+  days: { date: string; tmax: number; tmin: number; precip: number | null; prob: number | null; code: number;
+    category?: { en: string; hi: string } }[];   // simulator: IMD's rain category for the day's gauge total
   fetchedAt: string;
   recorded: string | null;        // the date of recorded (archive) weather, or null for live
+  gauge: Gauge | null;            // simulator: IMD rain-gauge rain for the point's 0.25° cell
 };
+export type Gauge = {
+  past24: number | null;          // the 24 h to 08:30 IST on the simulator's day
+  next24: number | null;          // the 24 h from 08:30 IST on it
+  cell: [number, number]; provisional: boolean;
+};
+/** A WMO code that matches a gauge total, for the icon (sky from the archive when it was dry). */
+const codeFor = (mm: number | null, sky: number) => mm === null || mm <= 0 ? (sky < 51 ? sky : 3) : mm < 15.6 ? 61 : mm < 64.5 ? 63 : 65;
 
-const URL = "https://api.open-meteo.com/v1/forecast";
+// Open-Meteo's forecast, from its main host, else from its historical-forecast host (the same
+// answer; it also has IPv6, for networks whose IPv4 route to Open-Meteo drops), else fetched
+// for us by the Agrim server (GET /weather/point) when this network can't reach Open-Meteo at all.
+const HOSTS = ["https://api.open-meteo.com/v1/forecast", "https://historical-forecast-api.open-meteo.com/v1/forecast"];
+const TRY_MS = 4500;        // a healthy answer takes well under a second
+
+/** fetch with its own time limit, still cancelled by the caller's signal. */
+async function fetchWithin(url: string, ms: number, signal?: AbortSignal): Promise<Response> {
+  const ctrl = new AbortController();
+  const stop = () => ctrl.abort();
+  signal?.addEventListener("abort", stop);
+  const timer = setTimeout(stop, ms);
+  try {
+    return await fetch(url, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+  }
+}
+
+async function liveForecast(q: URLSearchParams, lat: number, lon: number, signal?: AbortSignal) {
+  for (const host of HOSTS) {
+    try {
+      const res = await fetchWithin(`${host}?${q}`, TRY_MS, signal);
+      if (res.ok) return await res.json();
+    } catch (e) {
+      if (signal?.aborted) throw e;      // the caller gave up; otherwise try the next host
+    }
+  }
+  const res = await fetchWithin(`${API_URL}/weather/point?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, 75_000, signal);
+  if (!res.ok) throw new Error(`weather failed (${res.status})`);
+  return res.json();
+}
 
 const ARCHIVE = "https://archive-api.open-meteo.com/v1/archive";
 const plusDays = (iso: string, n: number) => new Date(new Date(`${iso}T12:00:00+05:30`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Simulator mode: the weather recorded on SIM_DATE, "now" being today's clock time on that day. */
 async function recordedWeather(lat: number, lon: number, signal?: AbortSignal): Promise<Weather> {
+  const imd = fetchImdRain(SIM_DATE);
   const q = new URLSearchParams({
     latitude: lat.toFixed(4), longitude: lon.toFixed(4), timezone: "Asia/Kolkata", start_date: SIM_DATE, end_date: plusDays(SIM_DATE, 2),
     hourly: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
@@ -29,14 +73,19 @@ async function recordedWeather(lat: number, lon: number, signal?: AbortSignal): 
   const nowHour = simNow().toLocaleString("en-CA", { timeZone: "Asia/Kolkata", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit" });
   const key = `${nowHour.slice(0, 10)}T${nowHour.slice(12, 14)}:00`;
   const k0 = Math.max(0, (h.time as string[]).indexOf(key));
+  // Rain: IMD gauges. windows[0] ends 08:30 on SIM_DATE; windows[1..3] start 08:30 on each day shown.
+  const g = await imd;
+  const c = imdCellOf(g, lat, lon);
+  const mm = (k: number) => g.windows[k]?.mm[c] ?? null;
   return {
     now: { time: h.time[k0], temp: h.temperature_2m[k0], feels: h.apparent_temperature[k0], humidity: h.relative_humidity_2m[k0],
-      precip: h.precipitation[k0], code: h.weather_code[k0], wind: h.wind_speed_10m[k0] },
+      precip: mm(0) ?? 0, code: h.weather_code[k0], wind: h.wind_speed_10m[k0] },
     hours: (h.time as string[]).slice(k0, k0 + 12).map((t, i) => ({ time: t, temp: h.temperature_2m[k0 + i], prob: null,
-      precip: h.precipitation[k0 + i], code: h.weather_code[k0 + i] })),
+      precip: 0, code: h.weather_code[k0 + i] })),
     days: (j.daily.time as string[]).map((d, i) => ({ date: d, tmax: j.daily.temperature_2m_max[i], tmin: j.daily.temperature_2m_min[i],
-      precip: j.daily.precipitation_sum[i], prob: null, code: j.daily.weather_code[i] })),
+      precip: mm(i + 1), prob: null, code: codeFor(mm(i + 1), j.daily.weather_code[i]), category: imdCategory(mm(i + 1)) })),
     fetchedAt: new Date().toISOString(), recorded: SIM_DATE,
+    gauge: { past24: mm(0), next24: mm(1), cell: g.cells[c], provisional: g.provisional },
   };
 }
 
@@ -48,9 +97,7 @@ export async function fetchWeather(lat: number, lon: number, signal?: AbortSigna
     hourly: "temperature_2m,precipitation_probability,precipitation,weather_code",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
   });
-  const res = await fetch(`${URL}?${q}`, { signal });
-  if (!res.ok) throw new Error(`weather failed (${res.status})`);
-  const j = await res.json();
+  const j = await liveForecast(q, lat, lon, signal);
   const c = j.current;
   const start = Math.max(0, (j.hourly.time as string[]).findIndex((t) => t >= c.time.slice(0, 13)));
   const hours = (j.hourly.time as string[]).slice(start, start + 12).map((t, k) => ({
@@ -64,7 +111,7 @@ export async function fetchWeather(lat: number, lon: number, signal?: AbortSigna
   return {
     now: { time: c.time, temp: c.temperature_2m, feels: c.apparent_temperature, humidity: c.relative_humidity_2m,
       precip: c.precipitation, code: c.weather_code, wind: c.wind_speed_10m },
-    hours, days, fetchedAt: new Date().toISOString(), recorded: null,
+    hours, days, fetchedAt: new Date().toISOString(), recorded: null, gauge: null,
   };
 }
 

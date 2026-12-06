@@ -1,7 +1,8 @@
 """The simulator: run the same rules on rain the presenter chooses.
 
 The website's simulator mode uses as_of(date): the site as it would have looked on a
-past day (GET /forecast/at): the rules on that day's recorded rain, the next day's as day 2.
+past day (GET /forecast/at): the rules on the rain IMD's rain gauges recorded in the 24 h
+from 08:30 IST that day, and the 24 h after as day 2 (data/model/imd_rain.json).
 
 Two modes (both used by POST /simulate):
   storm   rain amount, heaviest hour and wet ground set by sliders; either
@@ -22,13 +23,15 @@ from functools import lru_cache
 from model import rules
 from model.replay import REPLAY_DAYS_CSV, REPLAY_EVENTS_JSON
 from model.run_forecast import flood_history, load_static, ml_summary, score_all
-from pipeline.config import NETWORK_DIR
+from pipeline.config import DATA_DIR, NETWORK_DIR
 from pipeline.fetch_rain_forecast import build_grid
 
 WINDOW = "next_24h"
 EXERCISE_LABEL = "EXERCISE / अभ्यास"
 EXERCISE_NOTE_EN = "Simulation for planning and training. Not a live flood warning."
 EXERCISE_NOTE_HI = "यह अभ्यास है, वास्तविक बाढ़ चेतावनी नहीं।"
+
+IMD_RAIN_JSON = DATA_DIR / "model" / "imd_rain.json"
 
 LIMITS = {"rain_24h": (0, 300), "peak1h": (0, 150), "past_72h": (0, 400), "radius_km": (1, 30)}
 
@@ -153,32 +156,71 @@ def run_storm(rain_24h: float, peak1h: float, past_72h: float,
     })
 
 
-def _day_rain(day: dict):
-    """Rain function for score_all from one day of the record (hotspot id -> rain)."""
+@lru_cache(maxsize=1)
+def imd_table() -> dict:
+    """IMD gauge rain around Gurugram (pipeline/imd_rain.py builds data/model/imd_rain.json)."""
+    return json.loads(IMD_RAIN_JSON.read_text())
+
+
+def imd_covered(day: str) -> str | None:
+    """The source of IMD's figure for that rain day (final / realtime), or None if not covered."""
+    return next((r["source"] for r in imd_table()["ranges"] if r["first"] <= day <= r["last"]), None)
+
+
+def imd_rain(day: str) -> list:
+    """Rain per cell (mm) for IMD rain day `day` (the 24 h ending 08:30 IST on it)."""
+    t = imd_table()
+    return t["days"].get(day) or [0.0] * len(t["cells"])
+
+
+def imd_cell(lon: float, lat: float) -> int:
+    """Index of the IMD 0.25 deg cell containing a point (the nearest cell centre)."""
+    cells = imd_table()["cells"]
+    return min(range(len(cells)), key=lambda i: (cells[i][0] - lat) ** 2 + (cells[i][1] - lon) ** 2)
+
+
+def imd_window(start: str) -> dict:
+    """Rain for the 24 h from 08:30 IST on `start`: IMD rain day start + 1, and the
+    72 h before it (rain days start - 2 .. start)."""
+    d = _date.fromisoformat(start)
+    day = lambda k: (d + timedelta(days=k)).isoformat()
+    past = [imd_rain(day(k)) for k in (-2, -1, 0)]
+    return {"rain": imd_rain(day(1)), "past": [round(sum(v[i] or 0 for v in past), 1) for i in range(len(past[0]))],
+            "days": [day(k) for k in (-2, -1, 0, 1)], "from": f"{start}T08:30:00+05:30", "to": f"{day(1)}T08:30:00+05:30"}
+
+
+def _gauge_rain(win: dict, cell_of: dict):
+    """Rain function for score_all from IMD gauge rain: daily totals, no heaviest hour."""
     def rain_for(hid, t, _w):
-        own = day.get(hid, {"rain_24h": 0.0, "peak1h": 0.0, "past_72h": 0.0})
-        ups = [day[u]["rain_24h"] for u in [hid, *t["upstream_ids"]] if u in day]
-        return {"rain_24h": own["rain_24h"], "peak1h": own["peak1h"],
-                "upstream_rain_24h": round(sum(ups) / len(ups), 1) if ups else own["rain_24h"],
-                "rain_past_72h": own["past_72h"], "rain_24h_by_model": {}, "wet_window": None}
+        c = cell_of[hid]
+        ups = [win["rain"][cell_of[u]] or 0 for u in [hid, *t["upstream_ids"]] if u in cell_of]
+        own = win["rain"][c] or 0
+        return {"rain_24h": own, "peak1h": None,
+                "upstream_rain_24h": round(sum(ups) / len(ups), 1) if ups else own,
+                "rain_past_72h": win["past"][c], "rain_24h_by_model": {}, "wet_window": None}
     return rain_for
 
 
 @lru_cache(maxsize=16)
 def as_of(date: str) -> dict:
-    """The forecast as the website shows it, on a past day: the rules on that day's
-    recorded rain (next 24 h) and the next day's (day 2). The record lists only days
-    with rain, so a day missing from it is scored as dry. Same shape as the live forecast."""
+    """The forecast as the website shows it, on a past day, from IMD rain-gauge data:
+    the rules on the rain that fell in the 24 h from 08:30 IST that day (next 24 h) and
+    the 24 h after (day 2), each judged against IMD's own 2018-2025 monsoon record at
+    that spot. Same shape as the live forecast."""
     d = _date.fromisoformat(date)
-    days = _replay_days()
-    first, last = min(days), max(days)
-    if not first <= date <= last:
-        raise ValueError(f"The rain record covers {first} to {last}")
-    terrain, clim, hotspots, _, _ = _static()
+    days = [(d + timedelta(days=k)).isoformat() for k in range(-2, 3)]
+    sources = {imd_covered(x) for x in days}
+    if None in sources:
+        r = imd_table()["ranges"]
+        raise ValueError("IMD gauge rain covers " + " and ".join(f"{x['first']} to {x['last']}" for x in r)
+                         + " (the simulator needs two days either side)")
+    terrain, _, hotspots, where, _ = _static()
+    cell_of = {hid: imd_cell(*where[hid]) for hid in where}
+    clim = {hid: imd_table()["climatology"][c] for hid, c in cell_of.items()}
     history = flood_history()
-    nxt = (d + timedelta(days=1)).isoformat()
-    r0, c0 = score_all(_day_rain(days.get(date, {})), [WINDOW], terrain, clim, hotspots, history, frozenset())
-    r1, c1 = score_all(_day_rain(days.get(nxt, {})), [WINDOW], terrain, clim, hotspots, history, frozenset())
+    w0, w1 = imd_window(date), imd_window(days[3])
+    r0, c0 = score_all(_gauge_rain(w0, cell_of), [WINDOW], terrain, clim, hotspots, history, frozenset(), ml=False)
+    r1, c1 = score_all(_gauge_rain(w1, cell_of), [WINDOW], terrain, clim, hotspots, history, frozenset(), ml=False)
     second = {h["id"]: h for h in r1}
     out = []
     for h in r0:
@@ -186,18 +228,40 @@ def as_of(date: str) -> dict:
         if h.get("scored"):
             h["windows"] = {"next_24h": h["windows"][WINDOW], "day_2": second[h["id"]]["windows"][WINDOW]}
         out.append(h)
+    provisional = any(s != "final" for s in sources)
     return {
         "meta": {
-            "run_id": f"as-of-{date}", "generated_at": f"{date}T00:00:00+05:30", "forecast_fetched_at": f"{date}T00:00:00+05:30",
-            "forecast_models": ["ecmwf_ifs"], "windows": ["next_24h", "day_2"],
+            "run_id": f"as-of-{date}", "generated_at": w0["from"], "forecast_fetched_at": w0["from"],
+            "forecast_models": ["imd_gauge"],
+            "windows": {"next_24h": {"start": w0["from"], "end": w0["to"]}, "day_2": {"start": w1["from"], "end": w1["to"]}},
             "counts": {"next_24h": c0[WINDOW], "day_2": c1[WINDOW]},
-            "method": rules.SCORING, "calibrated": False, "ml": ml_summary(),
+            "method": rules.SCORING, "calibrated": False, "ml": None,
             "is_simulation": True, "is_synthetic": False, "simulated_date": date,
-            "rain_on_record": {date: date in days, nxt: nxt in days},
-            "source": "Rain recorded by ECMWF IFS (via Open-Meteo) on that day and the next, run through Agrim's rules",
-            "note": "Simulator: Gurugram as it was on that day. A replay with the rain that fell, not a forecast made in advance.",
+            "rain_source": "imd_gauge", "provisional": provisional,
+            "source": ("IMD 0.25° gridded daily rainfall from rain gauges"
+                       + (" (realtime, provisional)" if provisional else "")
+                       + ", run through Agrim's rules against IMD's 2018-2025 monsoon record"),
+            "note": ("Simulator: Gurugram as it was on that day, with the rain IMD's gauges recorded in the "
+                     "24 h from 08:30 and the 24 h after. A replay, not a forecast made in advance."),
         },
         "hotspots": out,
+    }
+
+
+def imd_grid(date: str) -> dict:
+    """IMD gauge rain around Gurugram for the simulator's day: the 24 h windows from 08:30
+    IST on date - 1, date, date + 1 and date + 2, per 0.25 deg cell (for the map and weather panels)."""
+    d = _date.fromisoformat(date)
+    starts = [(d + timedelta(days=k)).isoformat() for k in (-1, 0, 1, 2)]
+    rain_days = [(d + timedelta(days=k)).isoformat() for k in (0, 1, 2, 3)]
+    if any(imd_covered(x) is None for x in rain_days):
+        raise ValueError("No IMD gauge rain on record for those days")
+    t = imd_table()
+    return {
+        "date": date, "source": t["source"], "day": t["day"], "cells": t["cells"], "cell_deg": 0.25,
+        "provisional": any(imd_covered(x) != "final" for x in rain_days),
+        "windows": [{"from": f"{s}T08:30:00+05:30", "to": f"{r}T08:30:00+05:30", "imd_day": r, "mm": imd_rain(r)}
+                    for s, r in zip(starts, rain_days)],
     }
 
 

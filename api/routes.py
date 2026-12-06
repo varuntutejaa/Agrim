@@ -95,6 +95,22 @@ def osrm(a: dict, b: dict, via: tuple[float, float] | None = None, alternatives:
     return out
 
 
+ENGINE_WEIGHT = {"RED": 5, "ORANGE": 3, "YELLOW": 1.5, "GREEN": 1}
+
+
+def engine_levels(sim_date: str | None) -> dict[str, str]:
+    """Simulator only: MCG point id -> the MCG risk engine's level for the next 24 h (api/engine.py).
+    Empty when the engine can't answer: the points then count as plain list entries."""
+    if not sim_date:
+        return {}
+    try:
+        from api import engine
+        rows = engine.at(sim_date)["windows"]["next_24h"]["hotspots"]
+        return {i: r["level"] for r in rows for i in r["mcg_ids"]}
+    except Exception:
+        return {}
+
+
 def risk_points(forecast: dict | None, posts: list[dict]) -> list[dict]:
     """Every place that counts against a route: kind, name, lat, lon (and level/time)."""
     pts = []
@@ -110,10 +126,14 @@ def risk_points(forecast: dict | None, posts: list[dict]) -> list[dict]:
                 lon, lat = coords[h["id"]]
                 pts.append({"kind": lvl, "name": h["name"], "lat": lat, "lon": lon,
                             "detail": f"Agrim forecast: {'High' if lvl == 'red' else 'Medium'} chance of waterlogging (next 24 h)"})
+    engine = engine_levels((forecast or {}).get("meta", {}).get("simulated_date"))
     try:
         for p in json.loads(MCG_POINTS.read_text())["points"]:
+            lvl = engine.get(p["id"])
             pts.append({"kind": "mcg", "name": p["name"], "lat": p["lat"], "lon": p["lon"],
-                        "detail": f"On MCG's list of waterlogging points" + (f" ({p['cause']})" if p.get("cause") else "")})
+                        **({"weight": ENGINE_WEIGHT[lvl]} if lvl in ENGINE_WEIGHT else {}),
+                        "detail": f"On MCG's list of waterlogging points" + (f" ({p['cause']})" if p.get("cause") else "")
+                                  + (f"; MCG risk engine: {lvl.title()} (next 24 h)" if lvl in ENGINE_WEIGHT else "")})
     except (OSError, ValueError, KeyError):
         pass
     for p in posts:
@@ -131,8 +151,8 @@ def assess(routes: list[dict], pts: list[dict], buffer_m: int = BUFFER_M) -> lis
             d = line.distance(pt)
             if d <= buffer_m:
                 near.append({**p, "distance_m": round(d)})
-        near.sort(key=lambda p: (-WEIGHT[p["kind"]], p["distance_m"]))
-        r.update(id=k + 1, flagged=near, score=sum(WEIGHT[p["kind"]] for p in near),
+        near.sort(key=lambda p: (-p.get("weight", WEIGHT[p["kind"]]), p["distance_m"]))
+        r.update(id=k + 1, flagged=near, score=sum(p.get("weight", WEIGHT[p["kind"]]) for p in near),
                  counts={kind: sum(1 for p in near if p["kind"] == kind) for kind in WEIGHT})
     best = min(routes, key=lambda r: (r["score"] + r["eta_min"] * TIME_W, r["eta_min"]))
     for r in routes:

@@ -1,0 +1,90 @@
+{
+ "formula": "risk_score = hazard_index * (vuln_floor + (1 - vuln_floor) * V/100)",
+ "vuln_floor": 0.4,
+ "warning_levels": [
+  "GREEN",
+  "YELLOW",
+  "ORANGE",
+  "RED"
+ ],
+ "warning_matrix": {
+  "none": {
+   "Q1": "GREEN",
+   "Q2": "GREEN",
+   "Q3": "GREEN",
+   "Q4": "GREEN"
+  },
+  "low": {
+   "Q1": "GREEN",
+   "Q2": "GREEN",
+   "Q3": "GREEN",
+   "Q4": "YELLOW"
+  },
+  "moderate": {
+   "Q1": "YELLOW",
+   "Q2": "YELLOW",
+   "Q3": "ORANGE",
+   "Q4": "ORANGE"
+  },
+  "high": {
+   "Q1": "ORANGE",
+   "Q2": "ORANGE",
+   "Q3": "RED",
+   "Q4": "RED"
+  },
+  "severe": {
+   "Q1": "RED",
+   "Q2": "RED",
+   "Q3": "RED",
+   "Q4": "RED"
+  }
+ },
+ "vulnerability_tier_thresholds": [
+  50.345,
+  59.3,
+  70.15
+ ],
+ "vulnerability_tier_basis": "quartiles of static_vulnerability_index over the 118 hotspots with documented causes",
+ "operational_actions": {
+  "GREEN": "Routine operations; no rainfall-driven action.",
+  "YELLOW": "Watch: confirm pump and crew availability; check drain inlets/grates at the hotspot; monitor rain updates.",
+  "ORANGE": "Prepare: pre-position dewatering pump and crew at the hotspot; clear inlets; alert Traffic Police for diversions; ward JE/AE on call.",
+  "RED": "Respond: pumps running at the hotspot; field team on site; coordinate traffic diversion and GMDA trunk-drain status; public advisory for the ward."
+ },
+ "structural_actions": {
+  "cause_silted_drain": "De-silt connected storm drains before 1 June and again mid-season.",
+  "cause_drain_blockage": "Remove blockages (debris, crossing telecom cables) from the drain line; schedule inspection.",
+  "cause_no_drainage": "Capital works: build storm-water drain / outlet connection (no drainage present).",
+  "cause_gmda_drain_overflow": "Coordinate with GMDA on trunk-drain capacity; consider backflow prevention at the outfall.",
+  "cause_external_runoff": "Intercept upslope runoff (interceptor drain / kerb inlets) before it reaches the hotspot.",
+  "cause_low_lying": "Low-lying point: install sump/permanent pump or raise road level where feasible."
+ },
+ "hazard_bands": [
+  [
+   0,
+   10,
+   "none"
+  ],
+  [
+   10,
+   25,
+   "low"
+  ],
+  [
+   25,
+   50,
+   "moderate"
+  ],
+  [
+   50,
+   75,
+   "high"
+  ],
+  [
+   75,
+   101,
+   "severe"
+  ]
+ ],
+ "note": "assumptions documented in docs/HAZARD_RISK_METHODOLOGY.md; risk_score is NOT a probability"
+}

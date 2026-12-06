@@ -1,0 +1,23 @@
+{
+ "n_grid_hours": 58560,
+ "n_train": 43920,
+ "n_test": 14640,
+ "dry_share_of_top1pct_anomalies_2026": 0.0,
+ "hazard_band_share_2026": {
+  "none": 0.9126,
+  "low": 0.0421,
+  "moderate": 0.0277,
+  "high": 0.0111,
+  "severe": 0.0065
+ },
+ "hazard_band_share_train": {
+  "none": 0.8872,
+  "low": 0.0633,
+  "moderate": 0.0344,
+  "high": 0.011,
+  "severe": 0.0041
+ },
+ "dry_hours_hazard_max": 0.9710070888400185,
+ "if_sensitivity_min_spearman": 0.9654,
+ "if_sensitivity_min_jaccard": 0.631
+}

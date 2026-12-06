@@ -97,9 +97,11 @@ from api import auth  # noqa: E402
 app.include_router(auth.router)
 from api import sathi  # noqa: E402
 app.include_router(sathi.router)
-from api import community, routes  # noqa: E402
+from api import community, engine, routes, weather  # noqa: E402
 app.include_router(community.router)
 app.include_router(routes.router)
+app.include_router(weather.router)
+app.include_router(engine.router)     # the MCG flood-risk engine (flood_ml_engine/)
 
 
 @app.get("/health")
@@ -171,6 +173,17 @@ def forecast_at(date: str):
     from model import simulate as sim
     try:
         return sim.as_of(date)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/rain/imd")
+def rain_imd(date: str):
+    """Simulator mode: IMD rain-gauge rain per 0.25 deg cell around Gurugram, for the 24 h
+    windows from 08:30 IST on the day before, the day, and the two days after (model/simulate.py)."""
+    from model import simulate as sim
+    try:
+        return sim.imd_grid(date)
     except ValueError as e:
         raise HTTPException(422, str(e))
 

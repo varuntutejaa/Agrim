@@ -1,0 +1,17 @@
+rain_event_id,event_date,city_rainfall_reported,anomaly_pct_vs_2023_25,hazard_index,rain_24h_mm,rain_3h_mm,soil_moisture,year,anomaly_pct_vs_2023_25_day_rank_pct_in_year,hazard_index_day_rank_pct_in_year,documented_flood_date,max_band,evaluation_split
+R2023-07-04,2023-07-04,65 mm (Tribune),0.727,0.0,0.249,0.102,0.278,2023,0.268,0.195,True,none,in-sample 2023-25
+R2023-07-09,2023-07-09,71 mm Gurugram city 06:00-08:00; Wazirabad 149 mm,0.987,56.52,51.012,8.091,0.439,2023,0.878,0.943,True,high,in-sample 2023-25
+R2024-06-28,2024-06-28,"30 mm Gurugram, 82 mm Sohna till 07:30",0.988,55.48,19.668,12.769,0.417,2024,0.829,0.886,True,high,in-sample 2023-25
+R2024-08-11,2024-08-11,53 mm city till 08:30; >200 mm Wazirabad area,0.991,72.81,42.376,13.062,0.439,2024,0.886,0.959,True,high,in-sample 2023-25
+R2024-09-04,2024-09-04,not stated,0.953,30.81,15.119,5.447,0.439,2024,0.61,0.748,True,moderate,in-sample 2023-25
+R2024-09-06,2024-09-06,28 mm city 05:00-10:00,0.977,39.06,12.785,7.585,0.439,2024,0.78,0.805,True,moderate,in-sample 2023-25
+R2025-07-09,2025-07-09,133 mm in 12 h; 103 mm 19:30-21:00,0.955,34.09,10.214,7.327,0.435,2025,0.683,0.797,True,moderate,in-sample 2023-25
+R2025-07-31,2025-07-31,66 mm city; 122 mm Kadipur/Harsaru,0.996,78.85,33.913,20.954,0.439,2025,0.976,1.0,True,severe,in-sample 2023-25
+R2025-09-01,2025-09-01,>100 mm till Monday evening,0.994,78.7,42.194,13.829,0.439,2025,0.943,0.992,True,severe,in-sample 2023-25
+R2026-07-07,2026-07-07,~82 mm,0.974,30.09,26.231,3.947,0.35,2026,0.74,0.862,True,moderate,out-of-sample 2026
+R2026-07-28,2026-07-28,35 mm in ~40 min,0.985,57.15,28.935,10.374,0.439,2026,0.829,0.927,True,high,out-of-sample 2026
+R2026-08-04,2026-08-04,not stated (~1 h of rain),0.989,66.68,29.33,14.384,0.439,2026,0.87,0.967,True,high,out-of-sample 2026
+R2026-08-07,2026-08-07,~97 mm,0.998,93.57,55.974,19.546,0.439,2026,0.992,0.984,True,severe,out-of-sample 2026
+R2026-08-24,2026-08-24,not stated,0.97,4.61,2.499,1.936,0.33,2026,0.683,0.618,True,none,out-of-sample 2026
+R2026-08-25,2026-08-25,~70 mm in 35 min,0.949,4.83,3.532,1.734,0.332,2026,0.593,0.642,True,none,out-of-sample 2026
+R2026-09-05,2026-09-05,~36 mm in one hour,0.97,34.67,16.895,6.926,0.423,2026,0.691,0.886,True,moderate,out-of-sample 2026

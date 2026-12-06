@@ -1,0 +1,50 @@
+hotspot_id,field,original_value,action,note
+5,latitude/longitude,"88.5157057,77.072096","corrected to 28.5157057, 77.072096",lat 88.x typo; same point as Sr. 4 (Dundahera)
+5,latitude/longitude,"28.51571, 77.0721",kept,identical coordinates to hotspot 4
+8,latitude/longitude,"28.48176, 77.07203",kept,identical coordinates to hotspot 7
+18,latitude/longitude,"28.31278,77.01087",set to blank,"28.31278,77.01087 lies ~20 km south of Bajghera / outside MCG area; no safe correction"
+41,latitude/longitude,"28.453538, 77.058164 & 28.447011, 77.060724",kept first point,2 points given
+48,latitude/longitude,"28.414718, 77.080205 28.41472854, 77.0778741 28.409673, 77.052213",kept first point,3 points given
+52,latitude/longitude,"28.41879, 77.4498","corrected to 28.41879, 77.04498",lon 77.4498 missing a 0 (South City II is ~77.05)
+53,latitude/longitude,"28.41970, 77.48418","corrected to 28.4197, 77.048418",lon 77.48418 missing a 0
+54,latitude/longitude,"28.41970, 77.48418","corrected to 28.4197, 77.048418",lon 77.48418 missing a 0
+54,latitude/longitude,"28.4197, 77.04842",kept,identical coordinates to hotspot 53
+76,latitude/longitude,"28.247N,77.855E",set to blank,"'28.247N,77.855E' is not in Gurugram; no safe correction"
+79,all,"(blank, merged cell)",copied from 78,Sr. 78 and 79 share one merged location cell in the PDF; possible duplicate
+79,latitude/longitude,"28.42978, 77.14458",kept,identical coordinates to hotspot 78
+85,latitude/longitude,"28.441702 ,73.071894","corrected to 28.441702, 77.071894",lon 73.x typo (Ardee City is ~77.07)
+86,latitude/longitude,"28.44183 ,77.82482","corrected to 28.44183, 77.082482",lon 77.82482 missing a 0 (Wazirabad is ~77.08)
+96,latitude/longitude/cause,"(blank, merged cell)",copied from 95,Sr. 95 (Sector-28) and 96 (Sheeba Apartment) share merged GPS and cause cells
+96,latitude/longitude,"28.4681, 77.08827",kept,identical coordinates to hotspot 95
+110,waterlogging_cause,Critical point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+111,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+112,waterlogging_cause,Critical point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+113,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+114,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+115,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+120,waterlogging_cause,Critical point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+122,latitude/longitude,"289.4646027, 77.0221146","corrected to 28.4646027, 77.0221146",lat 289.x typo; same point as Sr. 120
+122,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+122,latitude/longitude,"28.4646, 77.02211",kept,identical coordinates to hotspot 120
+123,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+130,latitude/longitude,"28.47511, 77.00922",kept,identical coordinates to hotspot 129
+141,latitude/longitude,"28.48708, 77.00621",kept,identical coordinates to hotspot 125
+142,latitude/longitude,"28.4831172 , 77.16437","corrected to 28.4831172, 77.016437",lon 77.16437 missing a 0 (Sector 5 is ~77.02)
+142,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+143,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+144,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+145,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+146,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+147,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+148,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+149,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+149,latitude/longitude,"28.47892, 77.02005",kept,identical coordinates to hotspot 143
+150,waterlogging_cause,Critical point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+151,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+151,latitude/longitude,"28.49205, 77.02111",kept,identical coordinates to hotspot 150
+152,latitude/longitude,"28.474647 ,777.029829","corrected to 28.474647, 77.029829",lon 777.x typo
+152,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+153,waterlogging_cause,Normal point,kept as-is,"Zone 3 (wards 27, 31, 35, 36) gives a severity label instead of a cause"
+154,hotspot_id,117 (2nd location),assigned 154,PDF lists 2 locations under Sr. No. 117 (ward 29)
+155,hotspot_id,124 (extra location),assigned 155,PDF lists 3 locations under Sr. No. 124 (ward 32)
+156,hotspot_id,124 (extra location),assigned 156,PDF lists 3 locations under Sr. No. 124 (ward 32)

@@ -142,7 +142,7 @@ export type WindowRisk = {
   action: string;
   rain: {
     rain_24h: number;
-    peak1h: number;
+    peak1h: number | null;      // null: daily totals only (IMD rain gauges, simulator)
     upstream_rain_24h: number;
     rain_past_72h: number;
     rain_24h_by_model: Record<string, number>;
@@ -174,6 +174,9 @@ export type RiskResult = {
     note: string;
     counts: Record<RiskWindowKey, Record<RiskLevel, number>>;
     is_synthetic: boolean;
+    rain_source?: "imd_gauge";   // simulator mode: IMD rain-gauge totals, not a forecast
+    provisional?: boolean;        // IMD realtime data, before IMD's final release
+    source?: string;
   };
   hotspots: HotspotRisk[];
 };

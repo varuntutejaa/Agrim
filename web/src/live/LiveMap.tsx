@@ -6,13 +6,15 @@
 //   a searched or clicked place, with live weather in the right-hand panel
 //   routes between two places with their times and the risks on each (from the form or Agrim Sathi)
 //   the outline of Gurugram district (OpenStreetMap); click any spot for its live details
+//   simulator mode: IMD's rain-gauge totals per 0.25° cell for the chosen 24 h, and MCG's points
+//   coloured by the MCG flood-risk engine (IMERG satellite rain x vulnerability) for that 24 h
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchHotspots, fetchRisk, fetchRiskAt, liveOrStored } from "../api";
+import { type ImdGrid, fetchHotspots, fetchImdRain, fetchRisk, fetchRiskAt, imdCategory, liveOrStored } from "../api";
 import { SIM_DATE, SIM_LABEL, useSim } from "../sim";
 import type { Lang } from "../i18n";
-import type { HotspotCollection, RiskResult } from "../types";
-import { type McgPoint, type Post, checkRoute, fetchMcgPoints, fetchPosts } from "./api";
+import type { HotspotCollection, RiskResult, RiskWindowKey } from "../types";
+import { ENGINE_COLOR, type EngineAt, type McgPoint, type Post, byMcgId, checkRoute, fetchEngineAt, fetchMcgPoints, fetchPosts } from "./api";
 import PlacePanel from "./PlacePanel";
 import { nameOf } from "./places";
 import { type Place, setPlace, setTrip, usePlace, useTrip } from "./store";
@@ -25,29 +27,40 @@ const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: 
 // Gurugram district (OpenStreetMap relation 3577685): the map opens on all of it.
 const DISTRICT: [[number, number], [number, number]] = [[76.651, 28.2006], [77.2419, 28.5409]];
 const INTERACTIVE = ["mcg", "agrim", "posts", "me"];
+// IMD's rainfall categories (24 h, mm) and the colour of each on the map.
+const RAIN_STEPS: [number, string][] = [[0.1, "#bfdbfe"], [2.5, "#60a5fa"], [15.6, "#2563eb"], [64.5, "#1e3a8a"], [115.6, "#581c87"]];
+const rainColor = (mm: number) => RAIN_STEPS.reduce((c, [min, col]) => (mm >= min ? col : c), "transparent");
 
 const T = {
   en: {
     title: "Live map", sub: "Real data only: Agrim's forecast, MCG's waterlogging points, residents' reports. All of Gurugram district (dashed line); click any spot for its weather.",
     made: "Agrim forecast made", old: "old", agrim: "Agrim forecast hotspots", mcg: "MCG waterlogging points",
-    simLine: (d: string) => `Simulator: Agrim's rules on the rain recorded on ${d}`,
+    simLine: (d: string) => `Simulator: Agrim's rules on the rain IMD's rain gauges recorded from 08:30 on ${d}`,
     posts: "Residents' reports, last 48 h", approx: "white ring = approximate place", me: "Show my live location",
     meOn: "Your live location is on", meDenied: "Location permission was refused in this browser.",
     trip: "Check a trip", from: "From", to: "To", useMe: "Use my location", go: "Show routes", busy: "Checking…",
     clear: "Clear routes", rec: "Recommended", min: "min", km: "km", flagged: (n: number) => `${n} flagged place${n === 1 ? "" : "s"} on the way`,
     none: "No flagged place on the way", tripNote: "Times: typical road speeds (OSRM, OpenStreetMap), not live traffic; no waterlogging delay included.",
     detour: "detour", high: "High", medium: "Medium", low: "Low",
+    next24: "Next 24 h", day2: "Day 2", imd: "IMD rain gauges, 24 h total",
+    engine: "Coloured by MCG's risk engine (satellite rain × vulnerability)",
+    engineLevels: { RED: "Red", ORANGE: "Orange", YELLOW: "Yellow", GREEN: "Green", UNAVAILABLE: "not assessable" } as Record<string, string>,
+    imdNote: (prov: boolean) => `0.25° grid (about 25 km), daily totals${prov ? ", provisional" : ""}`,
   },
   hi: {
     title: "लाइव नक्शा", sub: "सिर्फ़ असली डेटा: अग्रिम पूर्वानुमान, MCG की जलभराव जगहें, लोगों की रिपोर्ट। पूरा गुरुग्राम ज़िला (डैश लाइन); किसी भी जगह क्लिक करें।",
     made: "अग्रिम पूर्वानुमान बना", old: "पुराना", agrim: "अग्रिम पूर्वानुमान हॉटस्पॉट", mcg: "MCG जलभराव जगहें",
-    simLine: (d: string) => `सिम्युलेटर: ${d} को दर्ज बारिश पर अग्रिम के नियम`,
+    simLine: (d: string) => `सिम्युलेटर: ${d} सुबह 08:30 से IMD रेन गेज में दर्ज बारिश पर अग्रिम के नियम`,
     posts: "लोगों की रिपोर्ट, पिछले 48 घंटे", approx: "सफ़ेद घेरा = अनुमानित जगह", me: "मेरी लाइव लोकेशन दिखाएँ",
     meOn: "आपकी लाइव लोकेशन चालू है", meDenied: "इस ब्राउज़र में लोकेशन की अनुमति नहीं मिली।",
     trip: "यात्रा जाँचें", from: "कहाँ से", to: "कहाँ तक", useMe: "मेरी लोकेशन", go: "रास्ते दिखाएँ", busy: "जाँच हो रही है…",
     clear: "रास्ते हटाएँ", rec: "सुझाया गया", min: "मिनट", km: "किमी", flagged: (n: number) => `रास्ते में ${n} चिह्नित जगह`,
     none: "रास्ते में कोई चिह्नित जगह नहीं", tripNote: "समय: सामान्य सड़क गति (OSRM, OpenStreetMap), लाइव ट्रैफ़िक नहीं; जलभराव की देरी शामिल नहीं।",
     detour: "घुमाव", high: "ज़्यादा", medium: "मध्यम", low: "कम",
+    next24: "अगले 24 घंटे", day2: "दूसरा दिन", imd: "IMD रेन गेज, 24 घंटे की कुल बारिश",
+    engine: "MCG रिस्क इंजन के रंग (सैटेलाइट बारिश × संवेदनशीलता)",
+    engineLevels: { RED: "लाल", ORANGE: "नारंगी", YELLOW: "पीला", GREEN: "हरा", UNAVAILABLE: "आकलन नहीं" } as Record<string, string>,
+    imdNote: (prov: boolean) => `0.25° ग्रिड (लगभग 25 किमी), दैनिक कुल${prov ? ", अस्थायी" : ""}`,
   },
 };
 
@@ -62,7 +75,10 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
   const [hotspots, setHotspots] = useState<HotspotCollection | null>(null);
   const [mcg, setMcg] = useState<McgPoint[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
-  const [show, setShow] = useState({ agrim: true, mcg: true, posts: true });
+  const [show, setShow] = useState({ agrim: true, mcg: true, posts: true, rain: true });
+  const [win, setWin] = useState<RiskWindowKey>("next_24h");
+  const [imd, setImd] = useState<ImdGrid | null>(null);
+  const [engine, setEngine] = useState<EngineAt | null>(null);
   const [me, setMe] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [meState, setMeState] = useState<"off" | "on" | "denied">("off");
   const watch = useRef<number | null>(null);
@@ -84,6 +100,11 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
     let alive = true;
     setRisk(null);
     liveOrStored(sim ? () => fetchRiskAt(SIM_DATE) : fetchRisk, sim ? "forecast_sim" : "forecast", (r) => { if (alive) setRisk(r); }).catch(() => {});
+    setImd(null); setEngine(null);
+    if (sim) {
+      fetchImdRain(SIM_DATE).then((g) => { if (alive) setImd(g); }).catch(() => {});
+      fetchEngineAt(SIM_DATE).then((e) => { if (alive) setEngine(e); }).catch(() => {});
+    }
     const load = () => fetchPosts(48).then((p) => { if (alive) setPosts(p); }).catch(() => {});
     load();
     const t = setInterval(load, 2 * 60_000);
@@ -116,7 +137,12 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     m.on("load", () => {
-      for (const id of ["routes", "flags", "mcg", "agrim", "posts", "me", "place"]) m.addSource(id, { type: "geojson", data: EMPTY });
+      for (const id of ["imd", "imd-pts", "routes", "flags", "mcg", "agrim", "posts", "me", "place"]) m.addSource(id, { type: "geojson", data: EMPTY });
+      m.addLayer({ id: "imd-fill", type: "fill", source: "imd", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.42 } });
+      m.addLayer({ id: "imd-line", type: "line", source: "imd", paint: { "line-color": "#e0f2fe", "line-width": 1, "line-opacity": 0.7 } });
+      m.addLayer({ id: "imd-label", type: "symbol", source: "imd-pts", maxzoom: 13,
+        layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 14, "text-allow-overlap": true },
+        paint: { "text-color": "#ffffff", "text-halo-color": "#0b1f3a", "text-halo-width": 1.8 } });
       m.addSource("district", { type: "geojson", data: `${import.meta.env.BASE_URL}layers/gurugram_district.geojson` });
       m.addLayer({ id: "district-line", type: "line", source: "district",
         paint: { "line-color": "#fde68a", "line-width": 2.2, "line-opacity": 0.9, "line-dasharray": [3, 2] } });
@@ -127,7 +153,7 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
       m.addLayer({ id: "routes-best", type: "line", source: "routes", filter: ["==", ["get", "best"], 1],
         layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR.best, "line-width": 6 } });
       m.addLayer({ id: "mcg", type: "circle", source: "mcg", paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 15, 7], "circle-color": COLOR.mcg,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 15, 7], "circle-color": ["get", "color"],
         "circle-stroke-color": ["case", ["==", ["get", "approx"], 1], "#ffffff", "#083344"],
         "circle-stroke-width": ["case", ["==", ["get", "approx"], 1], 2.5, 1.2] } });
       m.addLayer({ id: "agrim", type: "circle", source: "agrim", paint: {
@@ -177,15 +203,33 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
 
   const agrimFeatures = useMemo(() => {
     if (!hotspots) return [];
-    const lvl = new Map((risk?.hotspots ?? []).map((h) => [h.id, h.scored ? h.windows.next_24h.level : "none"]));
+    const lvl = new Map((risk?.hotspots ?? []).map((h) => [h.id, h.scored ? h.windows[win].level : "none"]));
     return hotspots.features.map((f) => pt(f.geometry.coordinates[0], f.geometry.coordinates[1],
       { id: f.properties.id, name: f.properties.name, color: COLOR[(lvl.get(f.properties.id) ?? "none") as keyof typeof COLOR] }));
-  }, [hotspots, risk]);
+  }, [hotspots, risk, win]);
 
   useEffect(() => { if (ready) src("agrim")?.setData(fc(show.agrim ? agrimFeatures : [])); }, [ready, agrimFeatures, show.agrim]);
+  // Simulator: IMD gauge rain per 0.25° cell for the chosen window (windows[1] starts 08:30 on SIM_DATE).
+  const imdWin = imd?.windows[win === "next_24h" ? 1 : 2];
   useEffect(() => {
-    if (ready) src("mcg")?.setData(fc(show.mcg ? mcg.map((p) => pt(p.lon, p.lat, { id: p.id, name: p.name, landmark: p.landmark, approx: p.gps_status === "approximate" ? 1 : 0 })) : []));
-  }, [ready, mcg, show.mcg]);
+    if (!ready) return;
+    const h = (imd?.cell_deg ?? 0.25) / 2;
+    const on = sim && show.rain && imd && imdWin;
+    src("imd")?.setData(fc(on ? imd.cells.map(([la, lo], i) => {
+      const mm = imdWin.mm[i];
+      return { type: "Feature", properties: { color: mm === null ? "transparent" : rainColor(mm) },
+        geometry: { type: "Polygon", coordinates: [[[lo - h, la - h], [lo + h, la - h], [lo + h, la + h], [lo - h, la + h], [lo - h, la - h]]] } };
+    }) : []));
+    // One label per cell, at its centre (a polygon label would repeat on every map tile).
+    src("imd-pts")?.setData(fc(on ? imd.cells.map(([la, lo], i) => pt(lo, la, { label: imdWin.mm[i] === null ? "" : `${imdWin.mm[i]} mm` })) : []));
+  }, [ready, sim, show.rain, imd, imdWin]);
+  // MCG points: cyan, or in the simulator the engine's warning for the chosen 24 h (grey: not assessable).
+  const engineRows = useMemo(() => (engine ? byMcgId(engine.windows[win].hotspots) : null), [engine, win]);
+  useEffect(() => {
+    if (ready) src("mcg")?.setData(fc(show.mcg ? mcg.map((p) => pt(p.lon, p.lat, {
+      id: p.id, name: p.name, landmark: p.landmark, approx: p.gps_status === "approximate" ? 1 : 0,
+      color: engineRows ? ENGINE_COLOR[engineRows.get(p.id)?.level ?? "UNAVAILABLE"] : COLOR.mcg })) : []));
+  }, [ready, mcg, show.mcg, engineRows]);
   useEffect(() => {
     if (ready) src("posts")?.setData(fc(show.posts ? posts.map((p) => pt(p.lon, p.lat, { id: p.id, place: p.place_name ?? "" })) : []));
   }, [ready, posts, show.posts]);
@@ -251,6 +295,18 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
             {s.made} {fmtIst(risk.meta.generated_at)} IST{ageH !== null && ageH > 12 ? ` (${Math.round(ageH)} h ${s.old})` : ""}
           </p>
         )}
+        <div role="group" aria-label={`${s.next24} / ${s.day2}`} className="mt-2 flex gap-1.5">
+          {(["next_24h", "day_2"] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={win === k} onClick={() => setWin(k)}
+              className={`btn btn--sm flex-1 ${win === k ? "btn--primary" : ""}`}>
+              {k === "next_24h" ? s.next24 : s.day2}
+              {risk && <span className="ml-1 font-normal opacity-80">({(risk.meta.counts[k]?.red ?? 0) + (risk.meta.counts[k]?.amber ?? 0)})</span>}
+            </button>
+          ))}
+        </div>
+        {risk?.meta.windows?.[win] && (
+          <p className="mt-1 text-[11.5px] text-muted">{fmtIst(risk.meta.windows[win].start)} → {fmtIst(risk.meta.windows[win].end)} IST</p>
+        )}
         <ul className="mt-3 space-y-1.5 text-[13.5px]">
           <li><label className="flex items-center gap-2">
             <input type="checkbox" className="check" checked={show.agrim} onChange={(e) => setShow({ ...show, agrim: e.target.checked })} />
@@ -261,11 +317,38 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
             <input type="checkbox" className="check" checked={show.mcg} onChange={(e) => setShow({ ...show, mcg: e.target.checked })} />
             <i className="inline-block h-3 w-3 rounded-full border border-[#083344]" style={{ background: COLOR.mcg }} aria-hidden />
             {s.mcg} <span className="text-muted">({counts.mcg})</span></label>
-            <p className="ml-6 text-[11.5px] text-muted">{s.approx}</p></li>
+            <p className="ml-6 text-[11.5px] text-muted">{s.approx}</p>
+            {engine && (
+              <>
+                <p className="ml-6 mt-1 text-[11.5px] font-semibold text-ink-2">{s.engine}</p>
+                <p className="ml-6 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-ink-2">
+                  {(["RED", "ORANGE", "YELLOW", "GREEN", "UNAVAILABLE"] as const).map((k) => (
+                    <span key={k} className="inline-flex items-center gap-1">
+                      <i className="inline-block h-2.5 w-2.5 rounded-full border border-[#083344]" style={{ background: ENGINE_COLOR[k] }} aria-hidden />
+                      {s.engineLevels[k]}{k !== "UNAVAILABLE" ? ` ${engine.windows[win].counts[k] ?? 0}` : ""}
+                    </span>
+                  ))}
+                </p>
+              </>
+            )}</li>
           <li><label className="flex items-center gap-2">
             <input type="checkbox" className="check" checked={show.posts} onChange={(e) => setShow({ ...show, posts: e.target.checked })} />
             <i className="inline-block h-3 w-3 rounded-full border border-white" style={{ background: COLOR.post }} aria-hidden />
             {s.posts} <span className="text-muted">({counts.posts})</span></label></li>
+          {sim && imd && (
+            <li><label className="flex items-center gap-2">
+              <input type="checkbox" className="check" checked={show.rain} onChange={(e) => setShow({ ...show, rain: e.target.checked })} />
+              <i className="inline-block h-3 w-3 border border-white" style={{ background: "#2563eb" }} aria-hidden />
+              {s.imd}</label>
+              <p className="ml-6 text-[11.5px] text-muted">{s.imdNote(imd.provisional)}</p>
+              <p className="ml-6 mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-ink-2">
+                {RAIN_STEPS.map(([min, col]) => (
+                  <span key={min} className="inline-flex items-center gap-1">
+                    <i className="inline-block h-2.5 w-2.5" style={{ background: col }} aria-hidden />{imdCategory(min)[lang].replace(/ rain$| बारिश$/, "")}
+                  </span>
+                ))}
+              </p></li>
+          )}
         </ul>
         <div className="mt-3">
           {meState === "on" && me ? (
@@ -316,7 +399,7 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
         </div>
       </section>
 
-      {place && <PlacePanel place={place} lang={lang} risk={risk} hotspots={hotspots} mcg={mcg} posts={posts}
+      {place && <PlacePanel place={place} lang={lang} risk={risk} hotspots={hotspots} mcg={mcg} posts={posts} engine={engine} win={win}
         onClose={() => setPlace(null)} onPick={setPlace} />}
     </div>
   );

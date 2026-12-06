@@ -21,10 +21,13 @@ export default function PlaceSearch({ lang, onPicked, size = "md" }: { lang: Lan
   const [active, setActive] = useState(0);
   const [state, setState] = useState<"idle" | "busy" | "none" | "fail">("idle");
   const wrap = useRef<HTMLDivElement>(null);
+  const picked = useRef<string | null>(null);   // the name a pick put in the box: not a new search
 
   // Type-ahead: wait until typing pauses, then ask Photon (no more than one request at a time).
   useEffect(() => {
     if (q.trim().length < 3) { setHits([]); setState("idle"); return; }
+    // A picked place's name is not searched again: that answer would reopen the list over the menu.
+    if (q === picked.current) return;
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       setState("busy");
@@ -43,6 +46,7 @@ export default function PlaceSearch({ lang, onPicked, size = "md" }: { lang: Lan
 
   const pick = (p: Place) => {
     setPlace(p);
+    picked.current = p.name;
     setQ(p.name);
     setOpen(false);
     onPicked();
@@ -57,7 +61,7 @@ export default function PlaceSearch({ lang, onPicked, size = "md" }: { lang: Lan
         </svg>
         <input id={big ? "hero-search" : "place-search"} type="search" value={q} placeholder={s.ph} autoComplete="off" role="combobox"
           aria-expanded={open && hits.length > 0} aria-controls="place-search-list"
-          onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+          onChange={(e) => { picked.current = null; setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }

@@ -1,7 +1,8 @@
 // Simulator mode: the whole website as it was on SIM_DATE. It is not a separate feature:
 // switching it on only changes "today" for the site. The forecast becomes Agrim's rules on
-// the rain recorded that day (GET /forecast/at), the weather panels show that day's recorded
-// weather (Open-Meteo archive), trip checks and Agrim Sathi use that day, and the community
+// the rain IMD's rain gauges recorded from 08:30 that day (GET /forecast/at), the weather panels
+// show that day's IMD gauge rain (GET /rain/imd) with temperature and sky from the Open-Meteo
+// archive, trip checks and Agrim Sathi use that day, and the community
 // feed shows only reports from on or before it. Every page says the simulator is on.
 // On by default; each visitor's choice is remembered in this browser.
 import { useSyncExternalStore } from "react";

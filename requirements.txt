@@ -22,3 +22,8 @@ Pillow>=11.0
 # Route check (api/routes.py): distances from routes to flagged places, in metres.
 shapely>=2.0
 pyproj>=3.6
+# The MCG flood-risk engine (flood_ml_engine/, api/engine.py): its Isolation Forest .joblib
+# files were trained with scikit-learn 1.9.1 and load only with that version.
+scikit-learn==1.9.1
+scipy>=1.11
+joblib>=1.3

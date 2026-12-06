@@ -123,16 +123,23 @@ def terrain_points(t: dict) -> dict:
 
 
 def rain_points(r: dict, t: dict, clim: dict, scale: float) -> tuple[dict, dict]:
-    """Points from rain, with forecast rain multiplied by `scale`. Returns (points, rarity e-values)."""
+    """Points from rain, with forecast rain multiplied by `scale`. Returns (points, rarity e-values).
+
+    Daily totals only (peak1h None, e.g. IMD rain gauges): there is no heaviest hour,
+    so its points go to the day's total, judged against that source's own record.
+    """
+    daily_only = r.get("peak1h") is None
     e = {
         "rain_24h": exceedance(r["rain_24h"] * scale, clim, "rain_24h"),
-        "peak1h": exceedance(r["peak1h"] * scale, clim, "peak1h_24h"),
+        **({} if daily_only else {"peak1h": exceedance(r["peak1h"] * scale, clim, "peak1h_24h")}),
         "upstream_rain": exceedance(r["upstream_rain_24h"] * scale, clim, "rain_24h"),
         # Past rain has already fallen: not scaled.
         "wet_ground": exceedance(r["rain_past_72h"], clim, "rain_72h"),
     }
     share = min(1.0, t["max_drained_km2_150m"] / UPSTREAM_RAIN_FULL_KM2)
     pts = {k: WEIGHTS[k] * _ramp(v, RARITY_START, RARITY_FULL) for k, v in e.items()}
+    if daily_only:
+        pts["rain_24h"] *= (WEIGHTS["rain_24h"] + WEIGHTS["peak1h"]) / WEIGHTS["rain_24h"]
     pts["upstream_rain"] *= share
     return pts, e
 

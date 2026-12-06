@@ -126,10 +126,11 @@ def ml_summary() -> dict:
 LEVEL_ORDER = {"red": 0, "amber": 1, "green": 2}
 
 
-def score_all(rain_for, window_names, terrain, clim, hotspots, history, blocked_ids=frozenset()):
+def score_all(rain_for, window_names, terrain, clim, hotspots, history, blocked_ids=frozenset(), ml=True):
     """Score every hotspot for each window. Shared by the live forecast and the simulator.
 
     rain_for(hotspot_id, terrain_row, window_name) -> rain dict for rules.assess.
+    ml: attach the Tier B model's view; off for rain it was not trained on (IMD gauges).
     Returns (hotspot entries sorted by risk, counts per window and level).
     """
     results = []
@@ -156,7 +157,8 @@ def score_all(rain_for, window_names, terrain, clim, hotspots, history, blocked_
             "drain_level_m": None,
         })
 
-    add_ml(results, window_names, terrain, clim, hotspots)
+    if ml:
+        add_ml(results, window_names, terrain, clim, hotspots)
 
     first = window_names[0]
     results.sort(key=lambda r: (not r["scored"],

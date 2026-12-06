@@ -22,14 +22,17 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
   useEffect(() => {
     const ctrl = new AbortController();
     setWx(null); setWxFail(false);
-    fetchWeather(CENTRE.lat, CENTRE.lon, ctrl.signal).then(setWx).catch((e) => { if (e.name !== "AbortError") setWxFail(true); });
+    // Only this request may fill the card (a late answer from before the simulator switched is dropped).
+    fetchWeather(CENTRE.lat, CENTRE.lon, ctrl.signal)
+      .then((w) => { if (!ctrl.signal.aborted) setWx(w); })
+      .catch(() => { if (!ctrl.signal.aborted) setWxFail(true); });
     fetchPosts(48).then(setPosts).catch(() => setPosts(null));
     return () => ctrl.abort();
   }, [sim]);
   const day = SIM_LABEL.en;
   const c = risk?.meta.counts.next_24h;
+  const c2 = risk?.meta.counts.day_2;
   const rainNext = wx ? Math.max(...wx.hours.slice(0, 6).map((h) => h.prob ?? 0)) : null;
-  const rainNextMm = wx ? Math.round(wx.hours.slice(0, 6).reduce((a, h) => a + (h.precip ?? 0), 0) * 10) / 10 : null;
   const latest = posts?.[0];
 
   return (
@@ -37,7 +40,7 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="now-title" className="text-accent">{sim ? `Gurugram on ${day}` : "Right now in Gurugram"}</h2>
         <span className={`text-[13px] ${sim ? "font-semibold text-saffron-ink" : "text-muted"}`}>
-          {sim ? "Simulator on: recorded data from that day" : "Live data, each with its source and time"}
+          {sim ? "Simulator on: IMD rain-gauge data from that day" : "Live data, each with its source and time"}
         </span>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
@@ -54,11 +57,12 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
                 </span>
               </span>
               <span className="mt-3 text-[14px] text-ink-2">
-                Rain in the last hour: <b>{wx.now.precip} mm</b> ·{" "}
-                {wx.recorded ? <>rain in the next 6 hours: <b>{rainNextMm} mm</b> (recorded)</> : <>chance of rain in the next 6 hours: <b>{rainNext ?? "–"}%</b></>}
+                {wx.gauge ? <>Rain in the 24 h to 08:30: <b>{wx.gauge.past24 ?? "–"} mm</b> · in the 24 h from 08:30: <b>{wx.gauge.next24 ?? "–"} mm</b></>
+                  : <>Rain in the last hour: <b>{wx.now.precip} mm</b> · chance of rain in the next 6 hours: <b>{rainNext ?? "–"}%</b></>}
               </span>
               <span className={`mt-auto pt-3 text-[11.5px] ${wx.recorded ? "font-semibold text-saffron-ink" : "text-muted"}`}>
-                {wx.recorded ? `Recorded weather, ${day} (Open-Meteo archive) · open the map for any place` : `Open-Meteo, fetched ${fmtIst(wx.fetchedAt)} IST · open the map for any place`}
+                {wx.gauge ? `Rain: IMD rain gauges${wx.gauge.provisional ? " (provisional)" : ""}; temperature: Open-Meteo archive, ${day} · open the map for any place`
+                  : `Open-Meteo, fetched ${fmtIst(wx.fetchedAt)} IST · open the map for any place`}
               </span>
             </>
           ) : (
@@ -78,9 +82,10 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
               </span>
               <span className="mt-3 text-[14px] text-ink-2">
                 {c.red + c.amber === 0 ? "No hotspot is expected to waterlog in the next 24 hours." : `${c.red + c.amber} hotspot${c.red + c.amber === 1 ? "" : "s"} may waterlog in the next 24 hours.`}
+                {c2 && c2.red + c2.amber > 0 && <> Day 2: <b>{c2.red + c2.amber}</b> may waterlog{c2.red ? ` (${c2.red} High)` : ""}.</>}
               </span>
               <span className={`mt-auto pt-3 text-[11.5px] ${sim || (ageHours !== null && ageHours > 12) ? "font-semibold text-saffron-ink" : "text-muted"}`}>
-                {sim ? `Simulator: Agrim's rules on the rain recorded on ${day}`
+                {sim ? `Simulator: Agrim's rules on IMD rain-gauge totals from 08:30 on ${day}`
                   : `Forecast made ${fmtIst(risk!.meta.generated_at)} IST${ageHours !== null && ageHours > 12 ? ` (${Math.round(ageHours)} h old)` : ""}`}
               </span>
             </>

@@ -56,7 +56,8 @@ Answer only from the DATA below.
 - Keep answers short: at most 6 lines, plain text, simple "- " bullets if needed, no tables, no markdown headings.
 - Reply in the language of the question (Hindi in Devanagari when the question is in Hindi or Hinglish).
 - Never ask for or repeat names, phone numbers or home addresses.
-- If DATA starts with SIMULATOR ON, answer as if today were that date, and say once that the simulator is on: it replays the rain recorded that day, it is not today's forecast."""
+- If DATA starts with SIMULATOR ON, answer as if today were that date, and say once that the simulator is on: it replays the rain IMD's rain gauges recorded that day, it is not today's forecast.
+- MCG RISK ENGINE lines are a second, independent model for MCG's listed spots. Use them alongside Agrim's forecast, name which model says what, and never present their levels as a percentage or probability."""
 
 
 # ---- data sheet --------------------------------------------------------------------------------
@@ -176,14 +177,15 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
     gen = None
     if sim_date:
         day = datetime.fromisoformat(f"{sim_date}T12:00:00+05:30").strftime("%d %b %Y")
-        lines.append(f"SIMULATOR ON: treat today as {day}. Everything below is Gurugram as it was that day: the rain recorded "
-                     f"then, run through Agrim's rules (a replay, not a forecast made in advance).")
+        lines.append(f"SIMULATOR ON: treat today as {day}. Everything below is Gurugram as it was that day: the rain IMD's "
+                     f"rain gauges recorded, run through Agrim's rules (a replay, not a forecast made in advance).")
     if not result:
         lines.append("FORECAST: not available right now.")
     else:
         gen = result.get("meta", {}).get("generated_at")
         if sim_date:
-            lines.append(f"FORECAST: Agrim's rules on the rain recorded on {day} (next 24 h) and the day after (day 2).")
+            lines.append(f"FORECAST: Agrim's rules on IMD rain-gauge totals for the 24 h from 08:30 on {day} (next 24 h) "
+                         f"and the 24 h after (day 2).")
         else:
             now = now or datetime.now(IST)
             age_h = (now - datetime.fromisoformat(gen)).total_seconds() / 3600 if gen else None
@@ -210,10 +212,12 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
             lines.append("Underpasses near a Red place (OpenStreetMap):")
             lines += [f"- {u['name']}, {u['km']} km from {u['near']}" for u in under[:8]]
     if sim_date and result:
-        w = [h["windows"]["next_24h"]["rain"] for h in result.get("hotspots", []) if h.get("scored")]
-        if w:
-            lines.append(f"RAIN ON {day} (recorded): up to {max(x['rain_24h'] for x in w)} mm in 24 hours, "
-                         f"heaviest hour {max(x['peak1h'] for x in w)} mm.")
+        hs = [h for h in result.get("hotspots", []) if h.get("scored")]
+        if hs:
+            mm = {k: max(h["windows"][k]["rain"]["rain_24h"] for h in hs) for k in ("next_24h", "day_2")}
+            lines.append(f"RAIN (IMD rain gauges, daily totals; hourly figures not available): up to {mm['next_24h']} mm "
+                         f"in the 24 h from 08:30 on {day}, up to {mm['day_2']} mm in the 24 h after.")
+        lines += engine_sheet(sim_date)
     elif rain:
         if rain.get("rain_active"):
             lines.append(f"RAIN NOW: yes, up to {rain.get('max_mm_per_h')} mm/h around {_fmt_time(rain.get('at_time'))}.")
@@ -231,6 +235,24 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
             cause = f" Cause given by MCG: {p['cause']}." if p.get("cause") else ""
             lines.append(f"- {p['name']}" + (f" ({where})" if where else "") + f".{cause}")
     return "\n".join(lines), gen
+
+
+def engine_sheet(sim_date: str) -> list[str]:
+    """Simulator only: the MCG flood-risk engine's warnings for MCG's listed hotspots (api/engine.py)."""
+    try:
+        from api import engine
+        e = engine.at(sim_date)
+    except Exception:
+        return []
+    out = ["MCG RISK ENGINE (a second, independent model: IMERG satellite rain x each MCG hotspot's vulnerability; "
+           "relative severity GREEN < YELLOW < ORANGE < RED, not a probability):"]
+    for key, label in (("next_24h", "next 24 h"), ("day_2", "day 2")):
+        w = e["windows"][key]
+        c = w["counts"]
+        worst = [h for h in w["hotspots"] if h["level"] in ("RED", "ORANGE")][:8]
+        out.append(f"- {label}: RED {c['RED']}, ORANGE {c['ORANGE']}, YELLOW {c['YELLOW']}, GREEN {c['GREEN']} of "
+                   f"{sum(c.values())} scored hotspots" + (": " + "; ".join(f"{h['name']} {h['level']}" for h in worst) if worst else "."))
+    return out
 
 
 # ---- limits ---------------------------------------------------------------------------------------

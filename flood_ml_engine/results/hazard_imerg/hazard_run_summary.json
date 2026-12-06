@@ -1,0 +1,29 @@
+{
+ "n_unit_hours": 152256,
+ "n_train": 114192,
+ "n_train_unique": 108115,
+ "n_test": 38064,
+ "thresholds": {
+  "int_lo": 0.22,
+  "int_hi": 21.298,
+  "acc_lo": 7.555,
+  "acc_hi": 69.622,
+  "wet_lo": 0.25,
+  "wet_hi": 0.434,
+  "gate_lo": 0.62,
+  "gate_hi": 15.82
+ },
+ "dry_share_top1pct_2026": 0.0,
+ "band_share_2026": {
+  "none": 0.9372,
+  "low": 0.0344,
+  "moderate": 0.0205,
+  "high": 0.0055,
+  "severe": 0.0023
+ },
+ "max_hazard_dry_hours": 0.0,
+ "data_flags": {
+  "ok": 114192,
+  "imerg_provisional": 38064
+ }
+}

@@ -1,0 +1,11 @@
+scenario,spearman_vs_base,share_hours_moderate_plus,base_share_moderate_plus
+intensity 0.35 / accum 0.45,0.9997,0.0467,0.0454
+no anomaly term,0.9938,0.0408,0.0454
+anomaly 0.35,0.9998,0.0481,0.0454
+wetness floor 0.4,0.9999,0.0442,0.0454
+wetness floor 0.8,0.9999,0.0474,0.0454
+no wetness modifier,0.9998,0.0495,0.0454
+intensity hi 10 mm,0.9998,0.0507,0.0454
+intensity hi 25 mm,0.9997,0.0413,0.0454
+accum hi 40 mm,0.9997,0.0533,0.0454
+accum hi 115.5 mm (IMD v.heavy),0.9995,0.039,0.0454

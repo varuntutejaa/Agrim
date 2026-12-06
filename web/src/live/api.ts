@@ -1,5 +1,5 @@
 // Live-map data: MCG's waterlogging points (static file), resident reports and route checks (Agrim API).
-import { API_URL } from "../api";
+import { API_URL, fetchStored } from "../api";
 import { authHeaders, sessionEnded } from "../auth";
 import { simDate, simNow, simOn } from "../sim";
 import type { Trip } from "./store";
@@ -24,6 +24,59 @@ async function detail(res: Response): Promise<string> {
   if (typeof d.detail === "string") return d.detail;
   if (Array.isArray(d.detail)) return d.detail.map((x: { msg?: string }) => (x.msg ?? "").replace(/^Value error, /, "")).filter(Boolean).join("; ");
   return `Request failed (${res.status})`;
+}
+
+// --- The MCG flood-risk engine (flood_ml_engine/, GET /engine/...) ---------------------------------
+// IMERG satellite rain x each MCG hotspot's static vulnerability. Relative severity, not a probability.
+export type EngineLevel = "GREEN" | "YELLOW" | "ORANGE" | "RED" | "UNAVAILABLE";
+export type EngineRow = {
+  hotspot_id: number; name: string; mcg_ids: string[]; level: EngineLevel; level_upper: EngineLevel;
+  hazard: number | null; hazard_band: string; V: number | null; risk: number | null; risk_lo: number | null; risk_hi: number | null;
+  peak_at: string; flags: string[];
+};
+export type EngineWindow = { start: string; end: string; counts: Record<EngineLevel, number>; provisional: boolean; hotspots: EngineRow[] };
+export type EngineAt = {
+  date: string; source: string; windows: Record<"next_24h" | "day_2", EngineWindow>;
+  not_assessable: { hotspot_id: number; name: string; mcg_ids: string[]; reason: string }[];
+  method: string; actions: Record<string, string>; disclaimer: string;
+};
+export type EngineStatic = {
+  hotspots: { hotspot_id: number; name: string; mcg_ids: string[]; ward: number | null; zone: number | null; V: number | null;
+    tier: string | null; rank: number | null; status: string; cluster: string | null; top_driver: string | null; cause: string | null }[];
+  scored: number; disclaimer: string;
+};
+export const ENGINE_COLOR: Record<EngineLevel, string> = { RED: "#b91c1c", ORANGE: "#f97316", YELLOW: "#facc15", GREEN: "#16a34a", UNAVAILABLE: "#9ca3af" };
+export const ENGINE_ORDER: EngineLevel[] = ["GREEN", "YELLOW", "ORANGE", "RED", "UNAVAILABLE"];
+
+async function storedThenLive<T>(name: string, path: string, ok: (d: T) => boolean = () => true): Promise<T> {
+  // Past results never change: the stored copy (no server wake-up) when it is the right one, else live.
+  try {
+    const d = await fetchStored<T>(name);
+    if (ok(d)) return d;
+  } catch { /* not stored: ask the server */ }
+  const res = await fetch(`${API_URL}${path}`);
+  if (!res.ok) throw new Error(await detail(res));
+  return res.json();
+}
+const engineCache = new Map<string, Promise<unknown>>();
+function once<T>(key: string, f: () => Promise<T>): Promise<T> {
+  if (!engineCache.has(key)) {
+    const p = f();
+    p.catch(() => engineCache.delete(key));
+    engineCache.set(key, p);
+  }
+  return engineCache.get(key) as Promise<T>;
+}
+/** Simulator mode: the engine's peak warning per hotspot for the site's two windows on `date`. */
+export const fetchEngineAt = (date: string) =>
+  once(`at:${date}`, () => storedThenLive<EngineAt>("engine_sim", `/engine/at?date=${date}`, (d) => d.date === date));
+/** Each hotspot's static vulnerability (both modes). */
+export const fetchEngineHotspots = () => once("static", () => storedThenLive<EngineStatic>("engine_hotspots", "/engine/hotspots"));
+/** Map point id -> the engine's row for it. */
+export function byMcgId<T extends { mcg_ids: string[] }>(rows: T[]): Map<string, T> {
+  const m = new Map<string, T>();
+  for (const r of rows) for (const id of r.mcg_ids) m.set(id, r);
+  return m;
 }
 
 export async function fetchMcgPoints(): Promise<McgFile> {

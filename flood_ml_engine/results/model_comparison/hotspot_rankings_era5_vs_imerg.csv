@@ -1,0 +1,156 @@
+hotspot_id,hotspot_name_clean,mean_risk_2023_26_era5,risk_rank_2023_26_era5,hours_orange_plus_2023_26_era5,mean_risk_2023_26_imerg,risk_rank_2023_26_imerg,hours_orange_plus_2023_26_imerg
+126,"Block-B, Gali no. 72, Laxman Vihar",3.737,1.0,583.0,2.551,2.0,393.0
+125,"Gali No. 17, Surat Nagar Phase-I",3.728,2.0,583.0,2.545,3.0,393.0
+139,"Gali No. 3, Surat Nagar Phase-I",3.723,3.0,583.0,2.542,4.0,393.0
+137,"Gali No. 10, Surat Nagar Phase-I",3.71,4.0,583.0,2.533,5.0,393.0
+135,"G-Block, Ekta Market, Rajendra Park",3.672,5.0,583.0,2.507,7.0,393.0
+140,"Gali No. 8, Surat Nagar Phase-I",3.644,6.0,583.0,2.488,8.0,393.0
+132,"A-Block, Park wali gali, Rajendra Park",3.637,7.0,583.0,2.483,9.0,393.0
+138,"Gali No. 9, Surat Nagar Phase-I",3.627,8.0,583.0,2.476,10.0,393.0
+127,"Service road along with flyover, Laxman Vihar",3.625,9.0,583.0,2.475,11.0,393.0
+107,Old DLF Sector 14,3.618,10.0,583.0,2.47,12.0,393.0
+73,Maruti Kunj Main Gate,3.612,11.0,569.0,2.607,1.0,395.0
+133,"Near Vishkarma Mandir, Rajendra Park",3.571,12.0,583.0,2.438,13.0,393.0
+131,"Gopi Pandit Wali Gali, Rajendra Park",3.564,13.0,583.0,2.433,14.0,393.0
+129,"Huda Market near ICICI Bank, Sector 04",3.547,14.0,583.0,2.421,15.0,393.0
+155,Kataria market Sector 7 Extension,3.547,14.0,583.0,2.421,15.0,393.0
+134,"Near Gol Chakkar, Rajendra Park",3.538,16.0,583.0,2.416,17.0,393.0
+75,Village Bhondsi near Govt School,3.534,17.0,576.0,2.518,6.0,392.0
+128,"Main Railway road, Laxman Vihar",3.479,18.0,583.0,2.375,18.0,393.0
+124,"Krishna Colony, Gali No. 09",3.477,19.0,583.0,2.374,19.0,393.0
+19,Dhankot Canal road,3.455,20.0,583.0,2.301,26.0,377.0
+156,New Colony near Gaba Kothi,3.455,21.0,583.0,2.359,20.0,393.0
+3,Sikanderpur entry from Bristal chowk,3.43,22.0,572.0,2.338,23.0,396.0
+141,"Gali No. 17, Surat Nagar Phase-I",3.429,23.0,583.0,2.341,22.0,393.0
+136,"Toyota Showroom wali gali, Rajendra Park",3.419,24.0,583.0,2.334,24.0,393.0
+26,Corner of Sidheshwar School,3.398,25.0,583.0,2.263,30.0,377.0
+20,"Basai Village, near Lakhpat Kataria house",3.381,26.0,583.0,2.251,33.0,377.0
+106,IDC Sector 16,3.378,27.0,572.0,2.303,25.0,396.0
+44,Jubilee park sector 31,3.36,28.0,583.0,2.294,27.0,393.0
+24,"Sector 9A, Community Centre road",3.355,29.0,583.0,2.234,34.0,377.0
+23,In front of Khusbu Apartment,3.323,30.0,583.0,2.213,37.0,377.0
+118,Madanpuri Gali No. 11,3.314,31.0,583.0,2.262,31.0,393.0
+17,Sector 23 near Ansal Plaza,3.313,32.0,583.0,2.205,40.0,373.0
+117,Firoj Gandhi Colony near Bada Park,3.312,33.0,583.0,2.261,32.0,393.0
+88,"Jheel chowk, wazirabad",3.282,34.0,569.0,2.291,28.0,393.0
+9,In front of plot no-75D sector 18,3.265,35.0,572.0,2.226,35.0,396.0
+72,RR Colony,3.262,36.0,569.0,2.354,21.0,395.0
+130,"Huda Market near ICICI Bank, Sector 04",3.249,37.0,583.0,2.218,36.0,393.0
+109,Shiv Mandir,3.226,38.0,583.0,2.202,41.0,393.0
+22,Dhanwapur Village near Bikaner Chowk,3.216,39.0,583.0,2.142,51.0,377.0
+15,Palam Vihar C 2 Block,3.21,40.0,583.0,2.191,42.0,393.0
+116,Raj Nagar Chowk,3.209,41.0,537.0,2.288,29.0,390.0
+14,A block Palam vihar near McDonald's,3.191,42.0,583.0,2.124,55.0,373.0
+21,Basai Village near Community Center,3.186,43.0,583.0,2.122,56.0,377.0
+89,Suncity main entrance and B- Block,3.175,44.0,569.0,2.213,38.0,386.0
+29,In front of HUDA Market Sector 10 (Near Blue Bells & Euro International School),3.172,45.0,583.0,2.166,47.0,393.0
+102,C-Block near H. No. C-111 South City-I,3.168,46.0,572.0,2.159,48.0,396.0
+25,Market road Sector 9A,3.145,47.0,583.0,2.094,61.0,377.0
+6,Sarhol mod Sector 18 T point,3.134,48.0,572.0,2.136,52.0,396.0
+47,"Near House of Smt. Kamla, Retd. IAS",3.126,49.0,583.0,2.134,53.0,393.0
+100,Near H. No. 1637 Sector 45,3.11,50.0,569.0,2.171,45.0,393.0
+12,Near Delhi gate pocket C sector 21,3.106,51.0,572.0,2.063,70.0,376.0
+33,Hans Enclave,3.093,52.0,537.0,2.205,39.0,390.0
+56,Rosewood City D Block,3.084,53.0,569.0,2.153,49.0,393.0
+38,"Near H. no. 559, Sector 39, Bakhtawar Chowk",3.079,54.0,569.0,2.149,50.0,393.0
+34,Govt primary School Naharpur Rupa,3.073,55.0,537.0,2.191,43.0,390.0
+45,Sector 15 part II market road towards skoda showroom,3.071,56.0,182.0,2.097,60.0,106.0
+66,Begampur khatola,3.065,57.0,537.0,2.185,44.0,390.0
+46,Sector 40 house no 1114,3.031,58.0,569.0,2.116,58.0,393.0
+108,CRPF camp chowk,3.03,59.0,182.0,2.069,67.0,106.0
+57,M R Land Sector 65,3.027,60.0,186.0,2.113,59.0,106.0
+74,Saneh Vihar,3.001,61.0,186.0,2.166,46.0,128.0
+16,Palam Vihar D Block near Mother dairy,2.993,62.0,182.0,1.992,83.0,98.0
+119,Madanpuri road Near Madan Lal Grover House,2.986,63.0,182.0,2.039,72.0,106.0
+63,Housing Board Uppal southend,2.98,64.0,537.0,2.124,54.0,390.0
+39,Sector 39 Pocket D near main gate,2.978,65.0,186.0,2.079,63.0,106.0
+77,Village Ghata Under Pass,2.975,66.0,186.0,2.074,65.0,97.0
+62,"Uppal Southend S,W Block",2.972,67.0,537.0,2.119,57.0,390.0
+43,"Bandh road, specifically near H no 1094 Sector 15 Part -II",2.963,68.0,182.0,2.023,74.0,106.0
+94,"A-206 lane, A-Block, sushant Lok-1",2.957,69.0,200.0,2.015,75.0,108.0
+40,Sector 39 E Pocket back side cyber park,2.957,70.0,186.0,2.064,68.0,106.0
+1,Near Budwala Booster,2.942,71.0,200.0,2.001,80.0,95.0
+13,In front of community centre sector 22 B,2.931,72.0,200.0,1.946,94.0,97.0
+30,Sector 10 A Market near Gate No-7,2.923,73.0,168.0,2.084,62.0,107.0
+68,Behrampur,2.913,74.0,168.0,2.077,64.0,107.0
+93,"A-1065 lane, A-Block, Sushant Lok- 1",2.912,75.0,200.0,1.985,84.0,108.0
+35,Naharpur Rupa Main entry,2.904,76.0,168.0,2.07,66.0,107.0
+67,Behrampur,2.895,77.0,168.0,2.064,69.0,107.0
+103,South City main market road,2.891,78.0,200.0,1.97,87.0,108.0
+65,Fazilpur,2.889,79.0,168.0,2.06,71.0,107.0
+10,In front of H.no-1128 sector 21,2.889,80.0,200.0,1.919,100.0,97.0
+87,Wazirabad Dhani chowk,2.882,81.0,186.0,2.012,77.0,106.0
+2,Nathupur near Harijan Basti,2.869,82.0,200.0,1.955,92.0,108.0
+42,Sector 15 part II along citizen park,2.865,83.0,182.0,1.956,91.0,106.0
+99,Near govt school Kanhai,2.863,84.0,186.0,1.999,82.0,106.0
+11,Near radha krishna mandir h.no- 335 sector 21,2.862,85.0,200.0,1.901,102.0,97.0
+64,Vipul World,2.851,86.0,168.0,2.033,73.0,107.0
+98,Gulab Park road near H. No. 336 sushant lok,2.851,87.0,200.0,1.943,95.0,108.0
+97,Chakarpur Mandir,2.844,88.0,200.0,1.939,97.0,108.0
+49,Sector 46,2.839,89.0,186.0,1.981,85.0,106.0
+101,Silokhera village road,2.838,90.0,200.0,1.934,98.0,108.0
+55,Rosewood City C Block,2.834,91.0,186.0,1.978,86.0,106.0
+32,Sector 10 A In front Gandhi Nagar Booster,2.821,92.0,168.0,2.011,79.0,107.0
+28,"In front of Alpine School, Sector 10",2.816,93.0,182.0,1.875,107.0,117.0
+50,Sector 57,2.809,94.0,186.0,1.961,88.0,106.0
+84,Main Road Ullawas,2.805,95.0,186.0,1.958,89.0,106.0
+37,"Back side Govt. School, Islampur",2.805,96.0,168.0,2.0,81.0,107.0
+92,"Near Camera Museum, Village- Chakkarpur",2.8,97.0,200.0,1.908,101.0,108.0
+90,Sector 57 part 1,2.793,98.0,186.0,1.949,93.0,106.0
+71,Tyagiwada,2.791,99.0,186.0,2.014,76.0,128.0
+58,Dhumaspur Village,2.787,100.0,186.0,2.011,78.0,128.0
+51,Sector 51,2.778,101.0,186.0,1.939,96.0,106.0
+31,Sector 10 A Gate No-5,2.77,102.0,168.0,1.928,99.0,115.0
+154,Near Beri wala Bagh Shivaji Nagar,2.758,103.0,182.0,1.883,106.0,106.0
+104,Sector 17A,2.728,104.0,200.0,1.859,108.0,108.0
+27,"Side road (Main Entry From Basai Road) of GMDA Bus Stand, Sector 10",2.718,105.0,168.0,1.892,103.0,115.0
+105,Sector 17B,2.695,106.0,200.0,1.837,111.0,108.0
+91,"F & G block, SL2",2.658,107.0,186.0,1.855,109.0,106.0
+70,Khota Colony,2.655,108.0,168.0,1.956,90.0,129.0
+69,Vatika Chowk,2.643,109.0,168.0,1.884,105.0,107.0
+59,Dhumaspur Village,2.614,110.0,186.0,1.887,104.0,128.0
+80,E Block (Near Creek) Sector 55/56 Road,2.59,111.0,186.0,1.808,113.0,106.0
+36,Sector 47 Near DPS,2.565,112.0,186.0,1.79,115.0,106.0
+82,Kadarpur Mod in front of Baraat Ghar,2.559,113.0,186.0,1.847,110.0,128.0
+61,Umarpur Nangli Nial School,2.552,114.0,186.0,1.782,117.0,106.0
+60,Maidawas Village,2.539,115.0,186.0,1.832,112.0,128.0
+78,Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,2.487,116.0,186.0,1.733,118.0,97.0
+81,CRPF Camp road Kadarpur,2.482,117.0,186.0,1.791,114.0,128.0
+83,Hosiyar Singh Advocate house at Village Behrampur,2.481,118.0,186.0,1.79,116.0,128.0
+4,Sunar wali gali Dundahera,,,,,,
+5,Bank wali gali Dundahera,,,,,,
+7,Indian oil service road sector 18,,,,,,
+8,Near LIC Office Sector 18,,,,,,
+18,Bajhgera Firni,,,,,,
+41,South city near H. no. 42 and 77,,,,,,
+48,Sushant Lok Phase 3,,,,,,
+52,South City A Block,,,,,,
+53,South City A1 Block,,,,,,
+54,South City C Block,,,,,,
+76,"Near Khaliya wala Kuan, Village- Bandhwari",,,,,,
+79,Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,,,,,,
+85,Ardee city gate no.3,,,,,,
+86,"H no.1241 to tempo stand, wazirabad",,,,,,
+95,Sector 28,,,,,,
+96,Sheeba Apartment,,,,,,
+110,Jyoti Hospital Near Ganpati Enclave,3.42,,583.0,2.335,,393.0
+111,"Vinayak plaza, Patel Nagar",3.22,,583.0,2.198,,393.0
+112,Maharaja Agrasen Chowk,3.464,,583.0,2.365,,393.0
+113,Baraf Khana,3.079,,182.0,2.102,,106.0
+114,Court road,3.393,,537.0,2.419,,390.0
+115,"Women Hostel, Civil Line",2.927,,182.0,1.998,,106.0
+120,"Auto Market, Bhim Nagar",,,,,,
+122,Rajwanshi Hotel Subhash Nagar,,,,,,
+123,Miya Wali Colony,3.406,,583.0,2.325,,393.0
+142,"Sector 5, Part 6",,,,,,
+143,"Sector 5, Part 3",,,,,,
+144,Chintpurni mata mandir,3.496,,583.0,2.387,,393.0
+145,Khedi sarkari school,3.705,,583.0,2.53,,393.0
+146,Durga sweets khedi,3.848,,583.0,2.627,,393.0
+147,Bhimgarh khedi ashoka apartment,3.355,,583.0,2.29,,393.0
+148,"Gali no.11,12 bhimgarh kheri",3.703,,583.0,2.528,,393.0
+149,Sector 5 market,,,,,,
+150,Sheetla Mandir Road,,,,,,
+151,"J Block, Ashok Vihar, Phase-III",,,,,,
+152,Shingha Chowk,,,,,,
+153,"Ashok Vihar Phase-II, Near Chotu Ram Chowk",3.323,,583.0,2.269,,393.0

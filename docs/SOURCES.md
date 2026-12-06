@@ -48,6 +48,21 @@ Also derived from source 2 by `model/replay.py`: per-day rain at each hotspot
 for the simulator's replays (`data/model/replay_days.csv`). This is model rain,
 labelled as such in the UI, not rain-gauge readings.
 
+**Simulator mode (the website's date set to a past day)** uses IMD rain-gauge
+rain instead: India Meteorological Department 0.25° gridded daily rainfall,
+built from IMD's rain-gauge network, downloaded with `imdlib` from IMD Pune
+(final yearly files 2018–2025; realtime daily files for Jun–Sep 2026, provisional
+until IMD's final release). `pipeline/imd_rain.py` keeps the cells around
+Gurugram district and each cell's 2018–2025 monsoon percentiles in
+`data/model/imd_rain.json`. IMD's rain day D is the 24 h ending 08:30 IST on D.
+Source: Pai et al. (2014), *Mausam* 65(1), 1–18.
+
+**The MCG flood-risk engine** (`flood_ml_engine/`, served by `api/engine.py`) brings its own
+data, documented in `flood_ml_engine/README.md` and `flood_ml_engine/docs/`: NASA GPM IMERG V07
+half-hourly satellite rain (2026 is the provisional early run), ERA5-Land soil moisture
+(© Copernicus Climate Change Service), SRTM terrain and ESA WorldCover (via Google Earth Engine),
+and MCG's 2025 monsoon hotspot list (the PDF is in `flood_ml_engine/data/source/`).
+
 Fonts (self-hosted via npm @fontsource): Noto Sans and Noto Sans Devanagari,
 both under the SIL Open Font License.
 

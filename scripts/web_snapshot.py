@@ -32,6 +32,9 @@ GETS = {
     "hotspots": "/hotspots",
     "forecast": "/forecast/latest",
     "forecast_sim": "/forecast/at?date=2026-08-23",   # simulator mode (web/src/sim.ts SIM_DATE)
+    "imd_sim": "/rain/imd?date=2026-08-23",           # simulator mode: IMD gauge rain for the panels
+    "engine_sim": "/engine/at?date=2026-08-23",       # simulator mode: the MCG flood-risk engine
+    "engine_hotspots": "/engine/hotspots",            # the engine's static vulnerability per MCG hotspot
     "rain": "/rain/latest",
     "critical": "/network/critical",
     "sensors": "/sensors/proposed",

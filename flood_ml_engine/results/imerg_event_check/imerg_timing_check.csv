@@ -1,0 +1,9 @@
+event,reported timing,IMERG (central city cell),ERA5 peak hour IST,assessment
+R2023-07-09,06:00-08:00 IST (gauge window),rain 05:00-08:00 (<=2.5 mm/h); day peak 14:00,18:30,partial
+R2024-09-06,~06:45 for ~3 h,almost none (2.7 mm day),18:30,IMERG miss
+R2025-07-09,intense 19:30-21:00,"rain from 19:00, 9.7-13.9 mm/h 19:30-23:30",23:30,match (start); peak late
+R2026-07-07,afternoon (cave-in 15:00-16:00),peak 13:00-14:00 (14 mm/h),01:30,match
+R2026-07-28,"afternoon, ~40 min burst",peak 12:30,16:30,approx.
+R2026-08-04,late afternoon ~16:00,peak 17:00,01:30,match
+R2026-08-25,evening,rain 17:00-19:30 (<=3.7 mm/h); day peak 07:00,12:30,"timing yes, magnitude no"
+R2026-09-05,afternoon ~1 h,peak 11:30 (12.3 mm/h),15:30,approx.

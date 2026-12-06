@@ -1,0 +1,129 @@
+{
+ "hotspots_scored": 131,
+ "hotspots_not_assessable": 24,
+ "hourly_rows": 1534272,
+ "vuln_tier_thresholds": [
+  50.34,
+  59.3,
+  70.15
+ ],
+ "vuln_floor": 0.4,
+ "warning_hour_share_2026": {
+  "GREEN": 0.9415,
+  "YELLOW": 0.0266,
+  "ORANGE": 0.0203,
+  "RED": 0.0116
+ },
+ "green_when_hazard_none": true,
+ "max_risk_when_rain24h_lt_1mm": 0.91,
+ "documented_hotspot_event_days_seen": [
+  {
+   "rain_event_id": "R2023-07-04",
+   "date_ist": "2023-07-04",
+   "hotspot_id": 55,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 0.0,
+   "peak_risk": 0.0,
+   "peak_warning": "GREEN"
+  },
+  {
+   "rain_event_id": "R2023-07-04",
+   "date_ist": "2023-07-04",
+   "hotspot_id": 56,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 0.0,
+   "peak_risk": 0.0,
+   "peak_warning": "GREEN"
+  },
+  {
+   "rain_event_id": "R2023-07-09",
+   "date_ist": "2023-07-09",
+   "hotspot_id": 114,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 44.72,
+   "peak_risk": 38.84,
+   "peak_warning": "ORANGE"
+  },
+  {
+   "rain_event_id": "R2023-07-09",
+   "date_ist": "2023-07-09",
+   "hotspot_id": 154,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 50.32,
+   "peak_risk": 34.0,
+   "peak_warning": "ORANGE"
+  },
+  {
+   "rain_event_id": "R2024-09-04",
+   "date_ist": "2024-09-04",
+   "hotspot_id": 6,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 15.45,
+   "peak_risk": 11.79,
+   "peak_warning": "GREEN"
+  },
+  {
+   "rain_event_id": "R2025-07-09",
+   "date_ist": "2025-07-09",
+   "hotspot_id": 69,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 17.19,
+   "peak_risk": 11.63,
+   "peak_warning": "GREEN"
+  },
+  {
+   "rain_event_id": "R2025-07-09",
+   "date_ist": "2025-07-09",
+   "hotspot_id": 108,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 19.53,
+   "peak_risk": 14.49,
+   "peak_warning": "GREEN"
+  },
+  {
+   "rain_event_id": "R2026-07-28",
+   "date_ist": "2026-07-28",
+   "hotspot_id": 118,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 48.93,
+   "peak_risk": 39.72,
+   "peak_warning": "ORANGE"
+  },
+  {
+   "rain_event_id": "R2026-07-28",
+   "date_ist": "2026-07-28",
+   "hotspot_id": 119,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 48.93,
+   "peak_risk": 35.79,
+   "peak_warning": "YELLOW"
+  },
+  {
+   "rain_event_id": "R2026-07-28",
+   "date_ist": "2026-07-28",
+   "hotspot_id": 129,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 48.93,
+   "peak_risk": 42.51,
+   "peak_warning": "ORANGE"
+  },
+  {
+   "rain_event_id": "R2026-07-28",
+   "date_ist": "2026-07-28",
+   "hotspot_id": 130,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 48.93,
+   "peak_risk": 38.93,
+   "peak_warning": "ORANGE"
+  },
+  {
+   "rain_event_id": "R2026-07-28",
+   "date_ist": "2026-07-28",
+   "hotspot_id": 156,
+   "label_class": "probable_positive_needs_verification",
+   "peak_hazard": 48.93,
+   "peak_risk": 41.4,
+   "peak_warning": "ORANGE"
+  }
+ ]
+}

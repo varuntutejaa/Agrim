@@ -1,0 +1,156 @@
+hotspot_id,hotspot_name,latitude,longitude,ward,zone,waterlogging_cause
+1,Near Budwala Booster,28.488572,77.102205,1,3,"Water drain out through sewer line, no master drain is available in adjoining area."
+2,Nathupur near Harijan Basti,28.48003,77.099612,1,3,Water logging occures due to road level difference.
+3,Sikanderpur entry from Bristal chowk,28.479154,77.094202,1,3,"It is a low laying area, no strom water drain is available in adjoining area."
+4,Sunar wali gali Dundahera,28.5157057,77.072096,2,3,"Low laying area, approx 4 feet deeper than main road and strom water is drain out through pumping."
+5,Bank wali gali Dundahera,28.5157057,77.072096,2,3,"Low laying area, main storm water drain is being de-silted."
+6,Sarhol mod sector -18 T point,28.492295,77.058738,2,3,"Low laying area, GMDA has constructed storm water dain along Sanath road, but cleaning of storm water drain is required."
+7,Indian oil service road sector 18,28.481765,77.072026,2,3,"Water logging due to low laying area, storm water drain is silt up and damaged condition."
+8,Near LIC Office sector -18,28.481765,77.072026,2,3,"Water logging due to low laying area, storm water drain is silt up and damaged condition."
+9,In front of plot no-75D sector 18,28.487753,77.064395,2,3,"Water looging due to low laying area, storm water drain has been puposed for the permanent solution of the issue."
+10,In front of H.no-1128 sector 21,28.501758,77.067002,3,3,Water logging occurs due to blockage of GMDA storm water drain.
+11,Near radha krishna mandir h.no- 335 sector 21,28.512149,77.067662,3,3,Water logging occurs due to blockage of GMDA storm water drain.
+12,Near Delhi gate pocket C sector 21,28.50193,77.061334,3,3,Water logging occurs due to blockage of GMDA storm water drain.
+13,In fornt of community centre sector 22 B,28.508526,77.066475,3,3,Water logging occurs due to blockage of GMDA storm water drain.
+14,A block Plam vihar near Macdy,28.504993,77.03767,4,3,Water logging due to low laying area.
+15,Palam Vihar C 2 Block,28.49628333,77.019745,4,3,"Water logging due to low laying area,"
+16,Palam Vihar D Block near Mother dairy,28.51115333,77.031295,4,3,"Water logging due to low laying area,"
+17,Sec 23 near Ansal Plaza,28.510931,77.04226,4,3,"Water logging due to low laying area,"
+18,Bajhgera Firni,,,5,2,Low lying area and silt in drains
+19,Dhankot Canal road,28.471652,76.955926,6,2,Low lying area and silt in drains
+20,"Basai Village, near Lakhpat Kataria house",28.459073,76.9809216,7,2,Low lying area
+21,Basai Village near Community Center,28.4682883,76.9857277,7,2,Low lying area and silt in drains
+22,Dhanwapur Village near Bikaner Chowk,28.478685,76.992743,7,2,Low lying area
+23,Infront of Khusbu Apratment,28.4706201,76.9955748,8,2,low lying area and silt in drains
+24,"Sector-9A, Community Centre road",28.4694946,76.995089,8,2,low lying area and silt in drains
+25,Market road Sector-9A,28.4690379,76.9951976,8,2,low lying area
+26,Corner of Sidheshwar School,28.4686879,76.9957591,8,2,low lying area
+27,"Side road (Main Entry From Basai Road) of GMDA Bus Stand, Sec-10",28.446052,76.991622,9,1,Water logging due to silt in drain
+28,"In front of Alpine School, Sec-10",28.451613,76.995829,9,1,Water logging due to silt in drain
+29,In front of HUDA Market Sec-10 (Near Blue Bells & Euro International School),28.452512,77.004263,9,1,Water logging due to silt in drain
+30,Sector 10 A Market near Gate No-7,28.43887,77.005661,10,1,Water logging due to silt in drain
+31,Sector 10 A Gate No-5,28.444206,76.99975,10,1,Water logging due to silt in drain
+32,Sector 10 A infront Gandhi Nagar Booster,28.449098,77.006008,10,1,Water logging due to silt in drain
+33,Hans Enclave,28.447337,77.025965,11,1,Low Lying area & Drain Block
+34,Govt primary School Naharpur Rupa,28.439266,77.018624,11,1,Low Lying area
+35,Naharpur Rupa Main entry,28.44302,77.018813,11,1,Low Lying area
+36,Sector 47 Near DPS,28.430144,77.0528011,11,1,Drainage block
+37,"Back side Govt. School, Islampur",28.43708,77.035729,12,3,Water logging due to low laying area.
+38,"Near H. no. 559, Sec-39, Bakhtawar Chowk",28.43807,77.052353,12,3,Water logging due to low laying area.
+39,Sec 39 Pocket D near main gate,28.440466,77.054377,12,3,Water logging due to low laying area.
+40,Sec 39 E Pocket back side cyber park,28.446411,77.055261,12,3,Water logging due to low laying area.
+41,South city near H. no. 42 and 77,28.453538,77.058164,12,3,Water logging due to low laying area.
+42,Sector 15 part II along citizen park,28.45457384545627,77.04267416878426,13,3,Water logging due to low laying area.
+43,"Bandh road, specifically near H no 1094 Sec 15 Part -II",28.460983716779324,77.04201403689488,13,3,Water logging due to low laying area.
+44,Jubli park sector 31,28.453822325874043,77.04544938112207,13,3,water occurs due to low laying area in green belt of NH-8 and adjoining area.
+45,Sector 15 part II market road towards skoda showroom,28.46407179037433,77.04857849109919,13,3,Water logging due to low laying area.
+46,Sector 40 house no 1114,28.446715679698045,77.0552324678936,13,3,Water logging due to low laying area.
+47,"Near House of Smt. Kamla, Retd. IAS",28.451675567723687,77.03481040360523,13,3,Water logging due to low laying area.
+48,Soshant Lok Phase 3,28.414718,77.080205,14,1,Low Lying area
+49,Sector 46,28.434887,77.064065,14,1,Low Lying area
+50,Sector 57,28.417193,77.074298,14,1,Low Lying area
+51,Sector 51,28.4321,77.064471,14,1,Low Lying area
+52,South City A Block,28.41879,77.04498,15,1,Low Lying area
+53,South City A1 Block,28.4197,77.048418,15,1,Low Lying area
+54,South City C Block,28.4197,77.048418,15,1,Low Lying area
+55,Rosewood City C Block,28.408213,77.057529,15,1,Low Lying area
+56,Rosewood City D Block,28.412003,77.058406,15,1,Low Lying area
+57,M R Land Sec 65,28.400554,77.05495,15,1,Low Lying area
+58,Dhumaspur Village,28.376033,77.07395,15,1,Low Lying area
+59,Dhumaspur Village,28.377364,77.074752,15,1,Low Lying area
+60,Maidawas Village,28.393465,77.066523,15,1,Drainage block
+61,Umarpur Nangli Nial School,28.406628,77.079962,15,1,No sewer line and drainage
+62,"Uppal Southend S,W Block",28.410535,77.043733,16,1,Low Lying area
+63,Housing Board Uppal southend,28.411234,77.039786,16,1,Low Lying area
+64,Vipul World,28.411269,77.035591,16,1,Low Lying area
+65,Fazilpur,28.409884,77.031686,16,1,Low Lying area
+66,Begampur khatola,28.4145231,77.009124,17,1,Low Lying area
+67,Behrampur,28.428727,77.005692,17,1,Low Lying area
+68,Behrampur,28.422028,77.01369,17,1,Low Lying area
+69,Vatika Chowk,28.4005059,77.0453745,18,1,Low Lying area
+70,Khota Colony,28.390209,77.043861,18,1,Low Lying area
+71,Tyagiwada,28.398156,77.054534,18,1,Low Lying area
+72,RR Colony,28.388121,77.052945,18,1,Low Lying area
+73,Maruti Kunj Main Gate,28.361118,77.078915,19,4,This is newly approved as well as this is low lying. Road surface water accumulates to this point.
+74,Saneh Vihar,28.354326,77.062405,19,4,"This is newly approved as well The area of colony is uneven, due to which, rain water accumulates at diffferent locations."
+75,Village Bhondsi near Govt School,28.348545,77.065527,19,4,Low lying area. The area is newly approved and there is no provision of storm water drainage and sewerage line
+76,"Near Khaliya wala Kuan, Village- Bandhwari",,,20,4,Low lying area
+77,Village Ghata Under Pass,28.42204,77.1096,20,4,Low lying area
+78,Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,28.429778333,77.14457666,20,4,Low lying area
+79,Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,28.429778333,77.14457666,20,4,Low lying area
+80,E Block (Near Creek) Sec-55/56 Road,28.420036,77.094937,20,4,Low lying area
+81,CRPF Camp road Kadarpur,28.393222,77.096659,20,4,Low lying area
+82,Kadarpur Mod in front of Baraat Ghar,28.393006,77.097278,20,4,Low lying area
+83,Hosiyar Singh Advocate house at Village Behrampur,28.39301,77.096738,20,4,Low lying area
+84,Main Road Ullawas,28.405003,77.095611,20,4,Low lying area
+85,Ardee city gate no.3,28.441702,77.071894,21,4,Low lying area and all the rain water runoff on the internal society roads and accumulated to this point
+86,"H no.1241 to tempo stand, wazirabad",28.44183,77.082482,21,4,"The surface of this road is uneven due to which, water accumulated at different patches"
+87,Wazirabad Dhani chowk,28.4394786,77.0888355,21,4,"GMDA master line backflows during rain. Once the drain start taking water, water logging cleared from this point"
+88,"Jheel chowk, wazirabad",28.4300435,77.0810635,21,4,Low lying area and water runoff of the village accumulates at this point.
+89,Suncity main entrance and B- Block,28.434908634057738,77.10503222,21,4,Low lying area and water runoff of the society accumulates at this point.
+90,Sector 57 part 1,28.4206034,77.0741072,21,4,Storm drainage cleaning required
+91,"F & G block, SL2,",28.4163823,77.085117,21,4,Storm drainage cleaning required
+92,"Near Camera Museum, Village- Chakkarpur",28.468223,77.079777,22,4,Water comes from chakkarpur village
+93,"A-1065 lane, A-Block, Sushant Lok- 1",28.47669,77.077308,22,4,Water comes from chakkarpur village
+94,"A-206 lane, A-Block, sushant Lok-1",28.469133,77.079653,22,4,Low lying area
+95,Sector-28,28.4680992,77.0882716,23,4,GMDA Chakkarpur Bandh overflow
+96,Sheeba Appartment,28.4680992,77.0882716,23,4,GMDA Chakkarpur Bandh overflow
+97,Chakarpur Mandir,28.4740801,77.0904361,23,4,Low lying area
+98,"Gulab Park road near H. No. 336 sushant lok,",28.45418,77.081424,24,4,Low lying area
+99,Near govt school Kanhai,28.447259,77.07237,24,4,Low lying area
+100,"Near H. No. 1637 Sector-45,",28.447367,77.064886,24,4,Low lying area
+101,Silokhera village road,28.458293,77.060052,24,4,Overflow of main GMDA line
+102,C-Block near H. No. C-111 South City-I,28.4590552,77.0611712,24,4,Low lying area
+103,South City mian market road,28.457384198,77.06314722,24,4,Low lying area
+104,Sec 17A,28.4762397,77.05405,25,4,De silting of drains and proper contivity with Master drain
+105,Sec 17B,28.4848073,77.0618971,25,4,Telecom cables are crossing the drainage line and producing the hurdle in de watering
+106,IDC Sec 16,28.4715522,77.0507599,25,4,topographoical road level is low from main road and non functional of drainage system
+107,Old DLF sec 14,28.4711101,77.0402416,25,4,topographoical road level is low from main road and non functional of drainage system
+108,"CRPF camp chowk,",28.478481,77.035213,26,4,Low lying area
+109,Shiv Mandir,28.476209,77.034906,26,4,Low lying area
+110,Jyoti Hospital Near Ganpati Enclave,28.4574472,77.0362136,27,3,Critical point
+111,"Vinayak plaza, Patel Nagar",28.4567118,77.0369076,27,3,Normal point
+112,Maharaja Agrasen Chowk,28.4623387,77.0322882,27,3,Critical point
+113,Baraf Khana,28.4585113,77.0314581,27,3,Normal point
+114,Court road,28.4480373,77.0296787,27,3,Normal point
+115,"Women Hostel, Civil Line",28.4528888,77.0325189,27,3,Normal point
+116,Raj Nagar Chowk,28.449237,77.016491,28,2,Low lying area and silt in drains
+117,Firoj Gandhi Colony near Bada Park,28.457897,77.010123,29,2,Low Lying area
+118,Madanpuri Gali No. 11,28.460398,77.01203,30,2,Low lying area
+119,Madanpuri road Near Madan Lal Grover House,28.462491,77.018694,30,2,Low lying area
+120,"Auto Market, Bhim Nagar",28.4646027,77.0221146,31,3,Critical point
+122,Rajwanshi Hotel Subhash Nagar,28.4646027,77.0221146,31,3,Normal point
+123,Miya Wali Colony,28.4682442,77.0278116,31,3,Normal point
+124,"Krishna Colony, Gali No. 09",28.465266,77.011929,32,2,low lying area and silt in drains
+125,"Gali No. 17, Surat Nagar Phase-I",28.48708,77.006215,33,2,Low lying area and silt in drains
+126,"Block-B, Gali no. 72, Laxman Vihar",28.481755,77.006475,33,2,Low lying area and silt in drains
+127,"Service road along with flyover, Laxman Vihar",28.485158,77.001113,33,2,Low lying area and silt in drains
+128,"Main Railway road, Laxman Vihar",28.484325,77.012811,33,2,Low lying area and silt in drains
+129,"Huda Market near ICICI Bank, Sector-04",28.47511,77.009221,33,2,Low lying area and silt in drains
+130,"Huda Market near ICICI Bank, Sector-04",28.47511,77.009221,33,2,Low lying area
+131,"Gopi Pandit Wali Gali, Rajendra Park",28.495367,77.006334,34,2,Low lying area and silt in drains
+132,"A-Block, Park wali gali, Rajendra Park",28.493615,77.006604,34,2,Low lying area and silt in drains
+133,"Near Vishkarma Mandir, Rajendra Park",28.492844,77.005764,34,2,Low lying area and silt in drains
+134,"Near Gol Chakkar, Rajendra Park",28.49233,77.00564,34,2,Low lying area and silt in drains
+135,"G-Block, Ekta Market, Rajendra Park",28.490451,77.004828,34,2,Low lying area and silt in drains
+136,"Toyta Showroom wali gali, Rajendra Park",28.490176,77.00206,34,2,Low lying area and silt in drains
+137,"Gali No. 10, Surat Nagar Phase-I",28.483926,77.005922,34,2,Low lying area and silt in drains
+138,"Gali No. 9, Surat Nagar Phase-I",28.483984,77.005733,34,2,Low lying area and silt in drains
+139,"Gali No. 3, Surat Nagar Phase-I",28.486648,77.007244,34,2,Low lying area and silt in drains
+140,"Gali No. 8, Surat Nagar Phase-I",28.48673,77.006831,34,2,Low lying area and silt in drains
+141,"Gali No. 17, Surat Nagar Phase-I",28.48708,77.006215,34,2,Low lying area
+142,"Sector 5, Part 6",28.4831172,77.016437,35,3,Normal point
+143,"Sector 5, Part 3",28.47891765,77.02005159,35,3,Normal point
+144,Chintpurni mata mandir,28.477787,77.016686,35,3,Normal point
+145,Khedi sarkari school,28.490243,77.015282,35,3,Normal point
+146,Durga sweets khedi,28.486968,77.011921,35,3,Normal point
+147,Bhimgarh khedi ashoka apartment,28.48786,77.011567,35,3,Normal point
+148,"Gali no.11 ,12 bhimgarh kheri.",28.490448,77.013175,35,3,Normal point
+149,Sec 5 marcket,28.47891765,77.02005159,35,3,Normal point
+150,Sheetla Mandir Road,28.492045,77.021112,36,3,Critical point
+151,"J Block, Ashok Vihar, Phase-III",28.492045,77.0211112,36,3,Normal point
+152,Shingha Chowk,28.474647,77.029829,36,3,Normal point
+153,"Ashok Vihar Phase-II, Near Chotu Ram Chowk",28.490075,77.02287,36,3,Normal point
+154,Near Beri wala Bagh Shivaji Nagar,28.452418,77.02628,29,2,Low Lying area
+155,Kataria market Sector-7 Extension,28.468794,77.00941,32,2,low lying area and silt in drains
+156,New Colony near Gaba Kothi,28.468684,77.014062,32,2,low lying area and silt in drains
