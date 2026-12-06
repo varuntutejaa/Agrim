@@ -51,7 +51,6 @@ QUERY = {
     "MCG-076": "Bandhwari, Gurugram",
     "MCG-085": "Ardee City, Gurugram",
     "MCG-086": "Wazirabad, Gurugram",
-    "MCG-095": "Sector 28, Gurugram",
     "MCG-122": "Subhash Nagar, Gurugram",
     "MCG-142": "Sector 5, Gurugram",
     "MCG-152": "Shingha Chowk, Gurugram",
@@ -61,7 +60,9 @@ QUERY = {
 WIKIDATA = {"MCG-076": "Q4854574"}
 
 # Unnumbered lines of the list that carry a numbered entry's GPS: (line's name, entry it belongs to).
-MERGE = {"Opposite Sheeba Apartment GH-I sector 28": "MCG-096"}
+# None now: the two such lines were merged PDF cells (rows 78-79, rows 95-96) that text extraction moved
+# to the end of their page; data/mcg_hotspots.csv now gives those values on their own rows.
+MERGE: dict[str, str] = {}
 
 COLUMNS = ["id", "name", "printed_gps", "status", "lat", "lon", "method", "evidence", "osm_query", "osm_label", "osm_km"]
 

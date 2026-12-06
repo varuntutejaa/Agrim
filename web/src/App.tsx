@@ -150,8 +150,8 @@ export default function App() {
       <b className="text-saffron-ink">{SIM_LABEL[langChoice]}</b>
       <span className="text-ink-2">
         {langChoice === "hi"
-          ? "पूरी साइट उस दिन का गुरुग्राम दिखा रही है: IMD के रेन गेज में दर्ज बारिश, अग्रिम के नियमों से। यह आज का पूर्वानुमान नहीं है।"
-          : "The whole site shows Gurugram as it was that day: the rain IMD's rain gauges recorded, run through Agrim's rules. Not today's forecast."}
+          ? "ऐतिहासिक रीप्ले: उस दिन के बाद IMD के रेन गेज (और MCG इंजन के लिए NASA सैटेलाइट) में दर्ज बारिश, मॉडलों से चलाई गई। यह बारिश पहले से किसी के पास नहीं थी, इसलिए यह उस समय उपलब्ध पूर्वानुमान नहीं है, और आज का पूर्वानुमान भी नहीं।"
+          : "Historical replay: the rain IMD's gauges (and, for the MCG engine, NASA's satellite) recorded that day and after, run through the models. Nobody had that rain in advance, so this is not a forecast that was available at the time, and not today's forecast."}
       </span>
       <button type="button" className="btn btn--sm ml-auto bg-paper" onClick={() => setSim(false)}>
         {langChoice === "hi" ? "आज पर लौटें" : "Back to today"}

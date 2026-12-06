@@ -32,10 +32,11 @@ def test_entries_without_evidence_stay_off_the_map():
     fixes = {r["id"]: r for r in csv.DictReader(fx.OUT.open())}
     assert fixes["MCG-076"]["status"] == "approximate"          # Bandhwari: village centre from Wikidata (OSM has no village)
     assert "Wikidata Q4854574" in fixes["MCG-076"]["evidence"]
-    assert fixes["MCG-078"]["status"] == fixes["MCG-079"]["status"] == "not_found"   # no place name in the source
+    assert fixes["MCG-079"]["status"] == "not_found"            # row 79 shares row 78's merged cell
+    assert not {"MCG-078", "MCG-095", "MCG-096", "MCG-X2"} & set(fixes)   # GPS printed in merged cells, no fix needed
     points, skipped = tt.read_list()
     shown, bad = tt.check_points(points)
-    assert {x["id"] for x in skipped + bad} == {"MCG-078", "MCG-079"}
+    assert {x["id"] for x in skipped + bad} == {"MCG-079"}
 
 
 def test_serials_shared_by_several_lines_get_letters():

@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 
 import { COSTS } from "../../costs";
+import M from "./engineMetrics.json";
 
 const A = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noreferrer" className="link">{children}</a>
@@ -28,9 +29,9 @@ const DATA: [string, ReactNode, string][] = [
     "Municipal Corporation of Gurugram, public notice. A few GPS typos fixed only with evidence (another row of the list, OpenStreetMap, or Wikidata), each shown on the point"],
   ["Simulator rain (IMD rain gauges)", <><A href="https://www.imdpune.gov.in/">IMD Pune</A> 0.25° gridded daily rainfall from rain gauges, read with imdlib; Pai et al. (2014), Mausam 65(1)</>,
     "India Meteorological Department. 2026 values are IMD's provisional realtime data"],
-  ["MCG risk engine (simulator colours of MCG's points, vulnerability on each point)",
-    <>Agrim's flood_ml_engine: <A href="https://gpm.nasa.gov/data/imerg">NASA GPM IMERG V07</A> satellite rain, <A href="https://cds.climate.copernicus.eu/">ERA5-Land</A> soil moisture, SRTM terrain and ESA WorldCover via Google Earth Engine, MCG's 2025 hotspot list</>,
-    "IMERG: NASA, free; ERA5-Land © Copernicus Climate Change Service; SRTM: NASA/USGS; WorldCover CC BY 4.0. 2026 IMERG is the provisional early run"],
+  ["MCG risk engine (colours of MCG's points, vulnerability on each point)",
+    <>Agrim's flood_ml_engine: <A href="https://gpm.nasa.gov/data/imerg">NASA GPM IMERG V07</A> satellite rain, <A href="https://cds.climate.copernicus.eu/">ERA5-Land</A> soil moisture, SRTM terrain and ESA WorldCover via Google Earth Engine, MCG's 2025 hotspot list. Simulator: a replay on the IMERG rain recorded then. Live: the engine's ERA5 model on <A href="https://open-meteo.com/">Open-Meteo</A> forecasts (ECMWF IFS, GFS, ICON), inputs calibrated to its ERA5 training data</>,
+    "IMERG: NASA, free; ERA5-Land © Copernicus Climate Change Service; SRTM: NASA/USGS; WorldCover CC BY 4.0; Open-Meteo CC BY 4.0. 2026 IMERG is the provisional early run"],
   ["Live weather on the map (now, 12 hours, 3 days)", <><A href="https://open-meteo.com/">Open-Meteo</A> forecast API, fetched in your browser when you open a place</>, "CC BY 4.0"],
   ["Place search", <><A href="https://photon.komoot.io/">Photon</A> (komoot), OpenStreetMap search</>, "© OpenStreetMap contributors, ODbL"],
   ["Routes and travel times", <><A href="https://project-osrm.org/">OSRM</A> on OpenStreetMap roads (public demo server)</>, "© OpenStreetMap contributors, ODbL. Typical road speeds, not live traffic"],
@@ -68,6 +69,44 @@ export default function SourcesPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="mt-16" aria-labelledby="engine-eval">
+        <h2 id="engine-eval" className="h-sub">MCG risk engine: alignment with past storms</h2>
+        <p className="mt-3 max-w-[75ch] text-[15px] leading-relaxed text-ink-2">
+          <b>These are historical event-alignment figures, not prediction accuracy.</b> The engine was replayed on the satellite rain
+          that was actually recorded, not on forecasts, and its warnings were compared with a small set of documented storms and
+          news-matched waterlogging reports. Days with warnings but no report are not labelled, so there is no false-alarm rate.
+        </p>
+        <ul className="m-0 mt-5 grid list-none gap-0 border-t border-rule p-0 md:grid-cols-3 md:gap-6 md:border-t-0">
+          {([
+            [`${M.probable.imerg_pct}%`,
+              <>of probable waterlogging cases ({M.probable.imerg} of {M.probable.n} hotspot-days) had an Orange or Red warning on the
+                documented day, against <b>{M.probable.era5_pct}%</b> ({M.probable.era5} of {M.probable.n}) for the baseline, the engine's
+                earlier ERA5 model.</>,
+              <>"Probable, needs verification": news-matched, not checked on the ground. {M.probable.n} hotspot-days on {M.probable.dates} storm
+                dates ({M.probable.largest_date_n} on {new Date(M.probable.largest_date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}).
+                The engine's write-up gives 58.3% for the baseline; its stored results give {M.probable.era5} of {M.probable.n} at Orange or
+                Red ({M.probable.era5_yellow_or_above} only if Yellow is counted), so {M.probable.era5_pct}% is shown.</>],
+            [`${M.top10_2026.imerg} of ${M.top10_2026.n}`,
+              <>held-out 2026 storm dates ranked in the top 10% of that monsoon's days by hazard (baseline: {M.top10_2026.era5} of {M.top10_2026.n}).</>,
+              <>2026 was not used to set any threshold. Its satellite rain is still NASA's provisional early run.</>],
+            [`${M.high_severe.imerg} of ${M.high_severe.n}`,
+              <>documented storm dates (2023–2026) reached high or severe hazard (baseline: {M.high_severe.era5} of {M.high_severe.n}).</>,
+              <>{M.high_severe.in_sample} of the {M.high_severe.n} dates are from 2023–25, the years the thresholds were fitted on.</>],
+          ] as const).map(([big, what, basis]) => (
+            <li key={big} className="border-b border-rule py-4 md:border-b-0 md:border-t md:pt-4">
+              <span className="block text-[32px] font-bold leading-none tabular-nums text-accent">{big}</span>
+              <p className="mt-2 text-[15px] text-ink">{what}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">{basis}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 max-w-[75ch] text-[13px] leading-relaxed text-muted">
+          Recomputed from the engine's stored results ({M.sources.join(", ")}); method in flood_ml_engine/docs/IMERG_PIPELINE_AND_RESULTS.md.
+          Small samples and unverified labels: read these as a sign the engine responds to real storms, not as a hit rate.
+          The live forecast colours on the map have not been evaluated.
+        </p>
       </section>
 
       <section className="mt-16 grid grid-cols-[minmax(0,1fr)] gap-14 md:grid-cols-2">

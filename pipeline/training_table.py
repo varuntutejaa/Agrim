@@ -158,7 +158,7 @@ def read_list(path=HOTSPOT_LIST, apply_fixes=True, fixes_path=GPS_FIXES):
                            "gps_status": fix["status"], "gps_note": fix["evidence"]})
             continue
         if not r["gps_text"].strip():
-            skipped.append({"id": base, "name": name or "(no name)", "gps": "", "why": "no GPS in the source"})
+            skipped.append({"id": base, "name": name or "(no name)", "gps": "", "why": r["note"].strip() or "no GPS in the source"})
             continue
         pairs = parse_gps(r["gps_text"])
         if pairs is None:

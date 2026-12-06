@@ -76,8 +76,8 @@ sr_no,ward,zone,hotspot_name,gps_text,landmark,cause,note
 75,19,4,Village Bhondsi near Govt School,"28.348545,77.065527",Near Govt School,Low lying area. The area is newly approved and there is no provision of storm water drainage and sewerage line,
 76,20,4,"Near Khaliya wala Kuan, VillageBandhwari","28.247N,77.855E","Near Khaliya wala Kuan, VillageBandhwari",Low lying area,
 77,20,4,Village Ghata Under Pass,"28.42204,77.1096",Village Ghata Under Pass,Low lying area,
-78,20,4,,,,,row has no place name or GPS in the source
-79,20,4,,,,,row has no place name or GPS in the source
+78,20,4,Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,"28.429778333,77.14457666",Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,Low lying area,"rows 78 and 79 share one merged place, GPS, landmark and cause cell in the source (page 3)"
+79,20,4,,,,,"same merged cell as row 78 in the source (one place under two serials, a second supervisor); shown once, as MCG-078"
 80,20,4,E Block (Near Creek) Sec-55/56 Road,"28.420036,77.094937",E Block (Near Creek,Low lying area,
 81,20,4,CRPF Camp road Kadarpur,"28.393222,77.096659",Main CRPF Camp Road,Low lying area,
 82,20,4,Kadarpur Mod in front of Baraat Ghar,"28.393006,77.097278",Front of Baraat Ghar,Low lying area,
@@ -85,7 +85,6 @@ sr_no,ward,zone,hotspot_name,gps_text,landmark,cause,note
 84,20,4,Main Road Ullawas,"28.405003,77.095611",Main Road Ullawas,Low lying area,
 85,21,4,Ardee city gate no.3,"28.441702 ,73.071894",Ardee city gate no.3,Low lying area and all the rain water runoff on the internal society roads and accumulated to this point,
 86,21,4,"H no.1241 to tempo stand, wazirabad","28.44183 ,77.82482","H no.1241 to tempo stand, wazirabad","The surface of this road is uneven due to which, water accumulated at different patches",
-,,,Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,"28.429778333,77.14457666",Teri Gram Faridabad road Village Baliyawas and Mujjafar Ali Farm house New Gwal Pahari,Low lying area,"no serial, ward or zone in the source (printed between rows 86 and 87)"
 87,21,4,Wazirabad Dhani chowk,"28.4394786 ,77.0888355",Front of Community Center,"GMDA master line backflows during rain. Once the drain start taking water, water logging cleared from this point",
 88,21,4,"Jheel chowk, wazirabad","28.4300435 ,77.0810635",Sec.-57 Main Entry,Low lying area and water runoff of the village accumulates at this point.,
 89,21,4,Suncity main entrance and BBlock,"28.434908634057738 ,77.10503222",Near Sec.-54 Metro Station,Low lying area and water runoff of the society accumulates at this point.,
@@ -94,8 +93,8 @@ sr_no,ward,zone,hotspot_name,gps_text,landmark,cause,note
 92,22,4,"Near Camera Museum, VillageChakkarpur","28.468223 ,77.079777",Camera Museum,Water comes from chakkarpur village,
 93,22,4,"A-1065 lane, A-Block, Sushant Lok1","28.47669 ,77.077308",H.No.-1065,Water comes from chakkarpur village,
 94,22,4,"A-206 lane, A-Block, sushant Lok-1","28.469133 , 77.079653",H.No.-206,Low lying area,
-95,23,4,Sector-28,,,,no GPS in the source
-96,23,4,Sheeba Appartment,,,,no GPS in the source (an unnumbered line 'Opposite Sheeba Apartment GH-I sector 28' with GPS appears after row 115)
+95,23,4,Sector-28,"28.4680992, 77.0882716",Opposite Sheeba Apartment GH-I sector 28,GMDA Chakkarpur Bandh overflow,"GPS, landmark and cause cells merged with row 96 in the source (page 4)"
+96,23,4,Sheeba Appartment,"28.4680992, 77.0882716",Opposite Sheeba Apartment GH-I sector 28,GMDA Chakkarpur Bandh overflow,"GPS, landmark and cause cells merged with row 95 in the source (page 4)"
 97,23,4,Chakarpur Mandir,"28.4740801, 77.0904361",Near DLF-I,Low lying area,
 98,24,4,"Gulab Park road near H. No. 336 sushant lok,","28.45418, 77.081424",H.no 336,Low lying area,
 99,24,4,Near govt school Kanhai,"28.447259, 77.07237",Near tularam market,Low lying area,
@@ -115,7 +114,6 @@ sr_no,ward,zone,hotspot_name,gps_text,landmark,cause,note
 113,27,3,Baraf Khana,"28.4585113 , 77.0314581",Baraf Khana,Normal point,
 114,27,3,Court road,"28.4480373 , 77.0296787",Court road,Normal point,
 115,27,3,"Women Hostel, Civil Line","28.4528888 , 77.0325189","Women Hostel, Civil Line",Normal point,
-,,,Opposite Sheeba Apartment GH-I sector 28,"28.4680992, 77.0882716",Opposite Sheeba Apartment GH-I sector 28,GMDA Chakkarpur Bandh overflow,"no serial, ward or zone on this line in the source (printed after row 115); it may belong to row 96"
 116,28,2,Raj Nagar Chowk,28.449237 77.016491,28.449237 77.016491,Low lying area and silt in drains,
 117,29,2,Firoj Gandhi Colony near Bada Park,28.457897 77.010123,28.457897 77.010123,Low Lying area,"serial, ward, zone and cause from the detached line '117 29 2 Low Lying area', printed between rows 116 and 118 (merged cells in the source)"
 117,29,2,Near Beri wala Bagh Shivaji Nagar,28.452418 77.02628,28.452418 77.02628,Low Lying area,"serial, ward, zone and cause from the detached line '117 29 2 Low Lying area', printed between rows 116 and 118 (merged cells in the source)"

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
 import type { HotspotCollection, RiskResult, RiskWindowKey } from "../types";
-import { ENGINE_COLOR, type EngineAt, type EngineLevel, type EngineStatic, type McgPoint, type Post, byMcgId, fetchEngineHotspots, photoSrc } from "./api";
+import { ENGINE_COLOR, type EngineAny, type EngineLevel, type EngineLiveRow, type EngineRow, type EngineStatic, type McgPoint, type Post, byMcgId, fetchEngineHotspots, isLiveEngine, photoSrc } from "./api";
 import { fmtDistance, metres } from "./places";
 import type { Place } from "./store";
 import { type Weather, fetchWeather, weatherIcon, weatherText } from "./weather";
@@ -16,42 +16,50 @@ const T = {
     next: "Next 12 hours", days: "Next 3 days", updated: "Live from Open-Meteo, fetched", wxFail: "Couldn't load the weather.",
     retry: "Try again", loading: "Loading live weather…", agrim: "Agrim waterlogging forecast", nearestScored: "Nearest scored hotspot",
     next24: "Next 24 h", day2: "Day 2", made: "Forecast made", old: "old", mcg: "Nearest waterlogging points (MCG list)",
-    recorded: (d: string, prov: boolean) => `Simulator, ${d}: rain from IMD's rain gauges (0.25° grid, 24 h from 08:30 IST${prov ? ", provisional" : ""}); temperature, humidity, wind and sky from the Open-Meteo archive`,
-    simForecast: (d: string) => `Simulator: Agrim's rules on IMD rain-gauge totals from 08:30 on ${d} (next 24 h) and the 24 h after (day 2)`,
+    recorded: (d: string, prov: boolean) => `Replay of ${d}: rain measured by IMD's rain gauges (0.25° grid, 24 h from 08:30 IST${prov ? ", provisional" : ""}); temperature, humidity, wind and sky from the Open-Meteo archive`,
+    simForecast: (d: string) => `Replay, not a forecast: Agrim's rules on the IMD rain-gauge totals measured for the 24 h from 08:30 on ${d} and the 24 h after. Nobody had these totals in advance.`,
+    simAgrim: "Agrim replay on recorded rain", simNext24: "24 h from 08:30", simDay2: "The 24 h after",
     rainGauge: "Rain, 24 h to 08:30 (IMD)",
     mcgNote: "Places MCG lists as waterlogging-prone in past monsoons. Not today's forecast.", posts: "Resident reports within 2 km (48 h)",
     noPosts: "No resident reports near here in the last 48 hours.", thisPoint: "About this point", cause: "Cause (MCG)", ward: "Ward",
     zone: "Zone", approx: "Approximate place (village or sector centre), not the exact spot.", unverified: "Unverified resident report",
     level: { red: "High", amber: "Medium", green: "Low", none: "Not scored" } as Record<string, string>, today: "Today",
     engine: "MCG risk engine", eLevel: { RED: "Red", ORANGE: "Orange", YELLOW: "Yellow", GREEN: "Green", UNAVAILABLE: "Not available" } as Record<string, string>,
-    eRisk: (r: number, h: number, v: number) => `risk ${r} = hazard ${h} × vulnerability ${v}/100`, ePeak: "peak", eAction: "MCG action",
+    eRisk: (r: number, h: number, v: number, f: number) => `risk ${r} = hazard ${h} × (${f} + ${+(1 - f).toFixed(2)} × vulnerability ${v}/100)`, ePeak: "peak", eAction: "MCG action",
     eVuln: (v: number, tier: string, rank: number, n: number) => `Vulnerability ${v}/100 (${tier}, rank ${rank} of ${n})`,
     eDriver: "main driver", eNot: "Not scored by the engine: its coordinates aren't verified yet.",
-    eNote: "Relative severity from IMERG satellite rain and the spot's terrain and drainage causes, not a probability.",
+    eNote: "Replay on the IMERG satellite rain recorded then, not a forecast that was available at the time. Relative severity from rain and the spot's terrain and drainage causes, not a probability.",
+    eNoteLive: "Forecast rain from three weather models, run through the engine's ERA5 model, inputs calibrated to its training data. Relative severity, not a probability; not validated on forecasts.",
+    eReplay: "replay", eForecast: "forecast", eRun: "run", eSeason: "Outside the June–September monsoon the engine was built for.",
     eFlags: { "weather_qc:imerg_provisional": "2026 satellite rain is provisional", near_weather_cell_edge: "near the edge of a weather cell",
       vulnerability_rank_unstable: "vulnerability rank unstable", vulnerability_cause_unknown_range: "MCG cause unknown, so risk is a range",
-      hazard_unavailable: "weather data missing" } as Record<string, string>,
+      hazard_unavailable: "weather data missing", "weather_qc:forecast": "forecast rain", models_disagree: "weather models disagree",
+      some_models_unavailable: "a weather model's data is missing", hours_missing: "some hours couldn't be scored (data missing)" } as Record<string, string>,
   },
   hi: {
     close: "बंद करें", now: "अभी का मौसम", feels: "महसूस", humidity: "नमी", rain: "बारिश (पिछला घंटा)", wind: "हवा",
     next: "अगले 12 घंटे", days: "अगले 3 दिन", updated: "Open-Meteo से लाइव, लिया गया", wxFail: "मौसम लोड नहीं हुआ।",
     retry: "फिर कोशिश करें", loading: "लाइव मौसम लोड हो रहा है…", agrim: "अग्रिम जलभराव पूर्वानुमान", nearestScored: "सबसे पास का स्कोर वाला हॉटस्पॉट",
     next24: "अगले 24 घंटे", day2: "दूसरा दिन", made: "पूर्वानुमान बना", old: "पुराना", mcg: "सबसे पास की जलभराव जगहें (MCG सूची)",
-    recorded: (d: string, prov: boolean) => `सिम्युलेटर, ${d}: बारिश IMD के रेन गेज से (0.25° ग्रिड, सुबह 08:30 से 24 घंटे${prov ? ", अस्थायी" : ""}); तापमान, नमी, हवा और आसमान Open-Meteo आर्काइव से`,
-    simForecast: (d: string) => `सिम्युलेटर: ${d} सुबह 08:30 से IMD रेन गेज की बारिश पर अग्रिम के नियम (अगले 24 घंटे) और उसके बाद के 24 घंटे (दूसरा दिन)`,
+    recorded: (d: string, prov: boolean) => `${d} का रीप्ले: IMD के रेन गेज में मापी गई बारिश (0.25° ग्रिड, सुबह 08:30 से 24 घंटे${prov ? ", अस्थायी" : ""}); तापमान, नमी, हवा और आसमान Open-Meteo आर्काइव से`,
+    simForecast: (d: string) => `रीप्ले, पूर्वानुमान नहीं: ${d} सुबह 08:30 से 24 घंटे और उसके बाद के 24 घंटे में IMD रेन गेज में मापी गई बारिश पर अग्रिम के नियम। यह आंकड़े पहले से किसी के पास नहीं थे।`,
+    simAgrim: "दर्ज बारिश पर अग्रिम रीप्ले", simNext24: "08:30 से 24 घंटे", simDay2: "उसके बाद 24 घंटे",
     rainGauge: "बारिश, 08:30 तक 24 घंटे (IMD)",
     mcgNote: "पिछले मानसून में MCG की सूची वाली जलभराव जगहें। आज का पूर्वानुमान नहीं।", posts: "2 किमी के अंदर लोगों की रिपोर्ट (48 घंटे)",
     noPosts: "पिछले 48 घंटों में यहाँ पास कोई रिपोर्ट नहीं।", thisPoint: "इस जगह के बारे में", cause: "कारण (MCG)", ward: "वार्ड",
     zone: "ज़ोन", approx: "अनुमानित जगह (गाँव या सेक्टर का केंद्र), सटीक जगह नहीं।", unverified: "बिना जाँची रिपोर्ट",
     level: { red: "ज़्यादा", amber: "मध्यम", green: "कम", none: "स्कोर नहीं" } as Record<string, string>, today: "आज",
     engine: "MCG रिस्क इंजन", eLevel: { RED: "लाल", ORANGE: "नारंगी", YELLOW: "पीला", GREEN: "हरा", UNAVAILABLE: "उपलब्ध नहीं" } as Record<string, string>,
-    eRisk: (r: number, h: number, v: number) => `जोखिम ${r} = ख़तरा ${h} × संवेदनशीलता ${v}/100`, ePeak: "सबसे ज़्यादा", eAction: "MCG कार्रवाई",
+    eRisk: (r: number, h: number, v: number, f: number) => `जोखिम ${r} = ख़तरा ${h} × (${f} + ${+(1 - f).toFixed(2)} × संवेदनशीलता ${v}/100)`, ePeak: "सबसे ज़्यादा", eAction: "MCG कार्रवाई",
     eVuln: (v: number, tier: string, rank: number, n: number) => `संवेदनशीलता ${v}/100 (${tier}, ${n} में ${rank}वाँ)`,
     eDriver: "मुख्य कारण", eNot: "इंजन ने स्कोर नहीं किया: इसके निर्देशांक अभी जाँचे नहीं गए।",
-    eNote: "IMERG सैटेलाइट बारिश और जगह की ज़मीन व नाली के कारणों से तुलनात्मक गंभीरता, संभावना नहीं।",
+    eNote: "उस समय दर्ज IMERG सैटेलाइट बारिश पर रीप्ले, उस समय उपलब्ध पूर्वानुमान नहीं। बारिश और जगह की ज़मीन व नाली के कारणों से तुलनात्मक गंभीरता, संभावना नहीं।",
+    eNoteLive: "तीन मौसम मॉडलों की पूर्वानुमानित बारिश, इंजन के ERA5 मॉडल से; इनपुट उसके प्रशिक्षण डेटा के अनुसार कैलिब्रेट। तुलनात्मक गंभीरता, संभावना नहीं; पूर्वानुमान पर जाँचा नहीं गया।",
+    eReplay: "रीप्ले", eForecast: "पूर्वानुमान", eRun: "चला", eSeason: "जून–सितंबर मानसून के बाहर, जिसके लिए इंजन बना था।",
     eFlags: { "weather_qc:imerg_provisional": "2026 की सैटेलाइट बारिश अस्थायी", near_weather_cell_edge: "मौसम ग्रिड के किनारे पर",
       vulnerability_rank_unstable: "संवेदनशीलता रैंक अस्थिर", vulnerability_cause_unknown_range: "MCG कारण अज्ञात, जोखिम एक दायरे में",
-      hazard_unavailable: "मौसम डेटा नहीं" } as Record<string, string>,
+      hazard_unavailable: "मौसम डेटा नहीं", "weather_qc:forecast": "पूर्वानुमानित बारिश", models_disagree: "मौसम मॉडल असहमत",
+      some_models_unavailable: "एक मौसम मॉडल का डेटा नहीं", hours_missing: "कुछ घंटों का आकलन नहीं हो सका (डेटा नहीं)" } as Record<string, string>,
   },
 };
 const LEVEL_DOT: Record<string, string> = { red: "bg-dot-red", amber: "bg-dot-amber", green: "bg-dot-green" };
@@ -65,7 +73,7 @@ const dayName = (d: string, lang: Lang, today: string, sim: boolean) =>
 
 export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, engine, win, onClose, onPick }: {
   place: Place; lang: Lang; risk: RiskResult | null; hotspots: HotspotCollection | null; mcg: McgPoint[]; posts: Post[];
-  engine: EngineAt | null; win: RiskWindowKey; onClose: () => void; onPick: (p: Place) => void;
+  engine: EngineAny | null; win: RiskWindowKey; onClose: () => void; onPick: (p: Place) => void;
 }) {
   const s = T[lang];
   const [wx, setWx] = useState<Weather | null>(null);
@@ -76,7 +84,7 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, en
   const [vuln, setVuln] = useState<EngineStatic | null>(null);
   useEffect(() => { fetchEngineHotspots().then(setVuln).catch(() => {}); }, []);
   const eStatic = useMemo(() => (vuln ? byMcgId(vuln.hotspots) : null), [vuln]);
-  const eWin = useMemo(() => (engine ? { next_24h: byMcgId(engine.windows.next_24h.hotspots), day_2: byMcgId(engine.windows.day_2.hotspots) } : null), [engine]);
+  const eWin = useMemo(() => (engine ? { next_24h: byMcgId<EngineRow | EngineLiveRow>(engine.windows.next_24h.hotspots), day_2: byMcgId<EngineRow | EngineLiveRow>(engine.windows.day_2.hotspots) } : null), [engine]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -143,13 +151,18 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, en
               const flags = [...new Set(rows.flatMap(([, r]) => r?.flags ?? []))];
               return (
                 <div className="mt-2.5 border-t border-rule pt-2">
-                  <h4 className="text-[12px] font-bold uppercase tracking-wide text-muted">{s.engine}</h4>
+                  <h4 className="text-[12px] font-bold uppercase tracking-wide text-muted">
+                    {s.engine}{engine ? ` · ${isLiveEngine(engine) ? `${s.eForecast}, ${s.eRun} ${fmtIst(engine.issued_at)}` : s.eReplay}` : ""}
+                  </h4>
                   {rows.map(([w, r]) => (
                     <p key={w} className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px]">
                       <i className="inline-block h-2.5 w-2.5 rounded-full border border-[#083344]" style={{ background: ENGINE_COLOR[r?.level ?? "UNAVAILABLE"] }} aria-hidden />
-                      <span>{w === "next_24h" ? s.next24 : s.day2}:</span> <b>{s.eLevel[r?.level ?? "UNAVAILABLE"]}</b>
-                      {r && r.risk !== null && r.hazard !== null && r.V !== null && (
-                        <span className="text-[12px] text-ink-2">· {s.eRisk(r.risk, r.hazard, r.V)}{r.level !== "GREEN" ? ` · ${s.ePeak} ${fmtIst(r.peak_at)}` : ""}</span>
+                      <span>{w === "next_24h" ? (sim ? s.simNext24 : s.next24) : (sim ? s.simDay2 : s.day2)}:</span> <b>{s.eLevel[r?.level ?? "UNAVAILABLE"]}</b>
+                      {r && "models" in r && engine && isLiveEngine(engine) && (
+                        <span className="text-[12px] text-ink-2">· {Object.entries(r.models).map(([m, v]) => `${engine.models[m] ?? m} ${s.eLevel[v.level]}`).join(", ")}</span>
+                      )}
+                      {r && !("models" in r) && r.risk !== null && r.hazard !== null && r.V !== null && (
+                        <span className="text-[12px] text-ink-2">· {s.eRisk(r.risk, r.hazard, r.V, engine?.vuln_floor ?? 0.4)}{r.level !== "GREEN" ? ` · ${s.ePeak} ${fmtIst(r.peak_at)}` : ""}</span>
                       )}
                     </p>
                   ))}
@@ -158,7 +171,8 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, en
                     ? <p className="mt-1 text-[12.5px] text-ink-2">{s.eVuln(st.V, st.tier, st.rank, vuln?.scored ?? 0)}{st.top_driver ? ` · ${s.eDriver}: ${st.top_driver.replace(/_/g, " ")}` : ""}</p>
                     : <p className="mt-1 text-[12.5px] text-saffron-ink">{s.eNot}</p>)}
                   {flags.length > 0 && <p className="mt-1 text-[11.5px] text-muted">{flags.map((f) => s.eFlags[f] ?? f).join(" · ")}</p>}
-                  <p className="mt-1 text-[11px] text-muted">{s.eNote}</p>
+                  {isLiveEngine(engine) && engine.caveats.some((c) => c.startsWith("Outside")) && <p className="mt-1 text-[11.5px] font-semibold text-saffron-ink">{s.eSeason}</p>}
+                  <p className="mt-1 text-[11px] text-muted">{isLiveEngine(engine) ? s.eNoteLive : s.eNote}</p>
                 </div>
               );
             })()}
@@ -228,7 +242,7 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, en
         </section>
 
         <section>
-          <h3 className="text-[13px] font-bold uppercase tracking-wide text-muted">{s.agrim}</h3>
+          <h3 className="text-[13px] font-bold uppercase tracking-wide text-muted">{sim ? s.simAgrim : s.agrim}</h3>
           {scored ? (
             <div className="mt-2 rounded-inner border border-rule px-3 py-2.5">
               <button type="button" className="text-left font-semibold text-accent hover:underline"
@@ -242,14 +256,14 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, en
                   {(["next_24h", "day_2"] as const).map((w) => (
                     <span key={w} className="inline-flex items-center gap-1.5">
                       <span className={`inline-block h-2.5 w-2.5 rounded-full ${LEVEL_DOT[sh.windows[w].level] ?? "bg-muted"}`} aria-hidden />
-                      {w === "next_24h" ? s.next24 : s.day2}: <b>{s.level[sh.windows[w].level] ?? s.level.none}</b>
+                      {w === "next_24h" ? (sim ? s.simNext24 : s.next24) : (sim ? s.simDay2 : s.day2)}: <b>{s.level[sh.windows[w].level] ?? s.level.none}</b>
                     </span>
                   ))}
                 </div>
               )}
               {sh && sh.windows[worst].drivers.length > 0 && (
                 <p className="mt-1 text-[12px] text-ink-2">
-                  {worst === "day_2" && <b>{s.day2}: </b>}{sh.windows[worst].drivers.slice(0, 2).join(" · ")}
+                  {worst === "day_2" && <b>{sim ? s.simDay2 : s.day2}: </b>}{sh.windows[worst].drivers.slice(0, 2).join(" · ")}
                 </p>
               )}
               {risk && sim && <p className="mt-1.5 text-[11.5px] font-semibold text-saffron-ink">{s.simForecast(SIM_LABEL[lang])}</p>}

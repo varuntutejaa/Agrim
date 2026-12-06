@@ -55,7 +55,38 @@ def _engine():
 @lru_cache(maxsize=1)
 def _features():
     """The stored IMERG + soil features, read once."""
-    return _engine().stored_features()
+    f = _engine().stored_features()
+    _exact_percentiles(_engine(), f)
+    return f
+
+
+def _exact_percentiles(e, f):
+    """Replays match the engine's pipeline exactly (flood_ml_engine/results/, which its evaluation used).
+    The engine's runtime maps Isolation Forest scores to percentiles through 1,001 saved quantiles, so
+    a hazard near a band edge (e.g. 24.99 vs 25.00) can land in the next band. The pipeline used the
+    share of all 2023-25 training scores below each score, rounded to 5 places; rebuild that reference
+    from the same model and stored features (114k rows, under a second, about 1 MB)."""
+    import numpy as np
+
+    def inputs(df):
+        X = df[e.features].astype(float).copy()
+        for c in e.log1p:
+            X[c] = np.log1p(X[c].clip(lower=0))
+        return X
+
+    ok = f[e.features].notna().all(axis=1)
+    train = ok & f.timestamp_utc.dt.year.isin(e.cfg["train_years"])
+    ref = np.sort(-e.model.score_samples(inputs(f[train])))
+
+    def percentile(feats):
+        good = feats[e.features].notna().all(axis=1).to_numpy()
+        pct = np.full(len(feats), np.nan)
+        if good.any():
+            raw = -e.model.score_samples(inputs(feats.loc[good]))
+            pct[good] = np.round(np.searchsorted(ref, raw, side="left") / len(ref), 5)
+        return pct
+
+    e.anomaly_percentile = percentile
 
 
 def _norm(s: str) -> str:
@@ -159,6 +190,7 @@ def at(date: str) -> dict:
                            for r in unscored.itertuples()],
         "method": "IMERG V07 satellite rain + ERA5-Land soil moisture, Isolation Forest anomaly, x static vulnerability",
         "actions": _engine().risk_cfg["operational_actions"],      # what MCG should do at each level
+        "vuln_floor": float(_engine().risk_cfg["vuln_floor"]),     # risk = hazard x (floor + (1 - floor) x V/100)
         "disclaimer": DISCLAIMER,
     }
 

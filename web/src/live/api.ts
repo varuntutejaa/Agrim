@@ -27,7 +27,8 @@ async function detail(res: Response): Promise<string> {
 }
 
 // --- The MCG flood-risk engine (flood_ml_engine/, GET /engine/...) ---------------------------------
-// IMERG satellite rain x each MCG hotspot's static vulnerability. Relative severity, not a probability.
+// Rain x each MCG hotspot's static vulnerability. Relative severity, not a probability. Simulator: a replay on
+// the IMERG satellite rain recorded then; live: the engine's ERA5 model on forecast rain (ECMWF, GFS, ICON).
 export type EngineLevel = "GREEN" | "YELLOW" | "ORANGE" | "RED" | "UNAVAILABLE";
 export type EngineRow = {
   hotspot_id: number; name: string; mcg_ids: string[]; level: EngineLevel; level_upper: EngineLevel;
@@ -38,13 +39,28 @@ export type EngineWindow = { start: string; end: string; counts: Record<EngineLe
 export type EngineAt = {
   date: string; source: string; windows: Record<"next_24h" | "day_2", EngineWindow>;
   not_assessable: { hotspot_id: number; name: string; mcg_ids: string[]; reason: string }[];
-  method: string; actions: Record<string, string>; disclaimer: string;
+  method: string; actions: Record<string, string>; vuln_floor: number; disclaimer: string;
 };
 export type EngineStatic = {
   hotspots: { hotspot_id: number; name: string; mcg_ids: string[]; ward: number | null; zone: number | null; V: number | null;
     tier: string | null; rank: number | null; status: string; cluster: string | null; top_driver: string | null; cause: string | null }[];
   scored: number; disclaimer: string;
 };
+/** Live mode: the engine's ERA5 model on forecast rain from three weather models (GET /engine/live). */
+export type EngineModelRun = { level: EngineLevel; risk?: number; hazard?: number; peak_at?: string; hours?: number };
+export type EngineLiveRow = {
+  hotspot_id: number; name: string; mcg_ids: string[]; level: EngineLevel; level_max: EngineLevel; V: number | null;
+  models: Record<string, EngineModelRun>; flags: string[];
+};
+export type EngineLive = {
+  issued_at: string; kind: "forecast"; stale: boolean; source: string; models: Record<string, string>; engine_model: string;
+  calibration: { fit_years: number[]; built_at: string } | null;
+  windows: Record<"next_24h" | "day_2", { start: string; end: string; counts: Record<EngineLevel, number>; hotspots: EngineLiveRow[] }>;
+  not_assessable: { hotspot_id: number; name: string; mcg_ids: string[]; reason: string }[];
+  actions: Record<string, string>; vuln_floor: number; caveats: string[]; disclaimer: string;
+};
+export type EngineAny = EngineAt | EngineLive;
+export const isLiveEngine = (e: EngineAny | null): e is EngineLive => !!e && "issued_at" in e;
 export const ENGINE_COLOR: Record<EngineLevel, string> = { RED: "#b91c1c", ORANGE: "#f97316", YELLOW: "#facc15", GREEN: "#16a34a", UNAVAILABLE: "#9ca3af" };
 export const ENGINE_ORDER: EngineLevel[] = ["GREEN", "YELLOW", "ORANGE", "RED", "UNAVAILABLE"];
 
@@ -70,6 +86,13 @@ function once<T>(key: string, f: () => Promise<T>): Promise<T> {
 /** Simulator mode: the engine's peak warning per hotspot for the site's two windows on `date`. */
 export const fetchEngineAt = (date: string) =>
   once(`at:${date}`, () => storedThenLive<EngineAt>("engine_sim", `/engine/at?date=${date}`, (d) => d.date === date));
+/** Live mode: the engine on forecast rain. The server recomputes it once an hour; asked again after 10 minutes. */
+export const fetchEngineLive = () =>
+  once(`live:${Math.floor(Date.now() / 600_000)}`, async () => {
+    const res = await fetch(`${API_URL}/engine/live`);
+    if (!res.ok) throw new Error(await detail(res));
+    return (await res.json()) as EngineLive;
+  });
 /** Each hotspot's static vulnerability (both modes). */
 export const fetchEngineHotspots = () => once("static", () => storedThenLive<EngineStatic>("engine_hotspots", "/engine/hotspots"));
 /** Map point id -> the engine's row for it. */

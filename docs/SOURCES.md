@@ -61,7 +61,9 @@ Source: Pai et al. (2014), *Mausam* 65(1), 1–18.
 data, documented in `flood_ml_engine/README.md` and `flood_ml_engine/docs/`: NASA GPM IMERG V07
 half-hourly satellite rain (2026 is the provisional early run), ERA5-Land soil moisture
 (© Copernicus Climate Change Service), SRTM terrain and ESA WorldCover (via Google Earth Engine),
-and MCG's 2025 monsoon hotspot list (the PDF is in `flood_ml_engine/data/source/`).
+and MCG's 2025 monsoon hotspot list (the PDF is in `flood_ml_engine/data/source/`). Live, the engine's ERA5 model
+runs on Open-Meteo forecasts (ECMWF IFS, GFS, ICON; CC BY 4.0), calibrated against Open-Meteo's archive of
+past forecasts (`api/engine_live.py`, `docs/ENGINE_LIVE_CALIBRATION.md`).
 
 Fonts (self-hosted via npm @fontsource): Noto Sans and Noto Sans Devanagari,
 both under the SIL Open Font License.

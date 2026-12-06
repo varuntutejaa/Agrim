@@ -16,6 +16,18 @@ def test_every_map_point_is_joined_to_one_engine_hotspot():
     assert links[48] == ["MCG-048a", "MCG-048b", "MCG-048c"]          # one listed entry, three map points
     assert links[154] == ["MCG-117b"] and links[117] == ["MCG-117a"]  # detached lines kept apart
     assert links[141] == ["MCG-141"] and links[125] == ["MCG-125"]    # MCG's duplicate entries stay separate
+    assert links[78] == ["MCG-078"] and 79 not in links                # rows 78-79: one merged cell, one point
+    assert links[95] == ["MCG-095"] and links[96] == ["MCG-096"]      # rows 95-96: one GPS, two named entries
+
+
+def test_mapping_audit_checks_pass():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("audit", engine.ROOT / "scripts" / "engine_mapping_audit.py")
+    audit = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(audit)
+    pts, rows, recs, _ = audit.audit()
+    assert all(ok for _, ok in audit.checks(pts, rows, recs))
+    assert [r["map_id"] for r in rows if r["verdict"] != "OK"] == []
 
 
 def test_simulator_windows_are_the_sites_08_30_windows():
@@ -67,3 +79,41 @@ def test_sathi_gets_the_engine_in_simulator_mode():
     assert lines[0].startswith("MCG RISK ENGINE") and "not a probability" in lines[0]
     assert lines[1].startswith("- next 24 h: RED 0") and lines[2].startswith("- day 2:")
     assert sathi.engine_sheet("2026-12-01") == []                     # outside the record: nothing, no error
+
+
+def test_risk_is_hazard_times_floored_vulnerability_not_hazard_times_v():
+    """risk = H x (0.4 + 0.6 x V/100) (flood_ml_engine/config/risk_engine_config.json), not H x V/100."""
+    a = engine.at("2026-08-23")
+    f = a["vuln_floor"]
+    assert f == 0.4
+    rows = [h for w in a["windows"].values() for h in w["hotspots"]]
+    assert any(h["hazard"] > 10 for h in rows)
+    for h in rows:                                    # hazard, V, risk are each rounded to 0.1 for the site
+        assert abs(h["risk"] - h["hazard"] * (f + (1 - f) * h["V"] / 100)) < 0.15
+    worst = max(rows, key=lambda h: abs(h["hazard"] * h["V"] / 100 - h["risk"]))
+    assert abs(worst["hazard"] * worst["V"] / 100 - worst["risk"]) > 1   # the wrong formula really is different
+
+
+def test_simulator_reproduces_the_engines_own_stored_results():
+    """scripts/engine_replay_check.py runs every day of the record; here a sample, plus every stored hour of hazard."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("replay", engine.ROOT / "scripts" / "engine_replay_check.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    hz = check.check_hazard()
+    assert hz["ok"] and hz["band_bad"] == 0 and hz["max_diff"] <= 0.01
+    wn = check.check_windows(days=6)
+    assert wn["ok"] and wn["windows"] >= 6, wn["examples"]
+
+
+def test_sources_page_engine_figures_match_the_engines_stored_results():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("metrics", engine.ROOT / "scripts" / "engine_metrics.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    shown = json.loads(m.OUT.read_text())
+    assert m.compute() == shown
+    assert (shown["probable"]["imerg"], shown["probable"]["n"], shown["probable"]["imerg_pct"]) == (11, 12, 91.7)
+    assert shown["probable"]["era5_pct"] == 50.0                 # not the write-up's 58.3% (its table adds to 13)
+    assert (shown["top10_2026"]["imerg"], shown["top10_2026"]["n"]) == (6, 7)
+    assert (shown["high_severe"]["imerg"], shown["high_severe"]["n"]) == (12, 16)

@@ -7,14 +7,15 @@
 //   routes between two places with their times and the risks on each (from the form or Agrim Sathi)
 //   the outline of Gurugram district (OpenStreetMap); click any spot for its live details
 //   simulator mode: IMD's rain-gauge totals per 0.25° cell for the chosen 24 h, and MCG's points
-//   coloured by the MCG flood-risk engine (IMERG satellite rain x vulnerability) for that 24 h
+//   coloured by the MCG flood-risk engine for that 24 h: live, its ERA5 model on forecast rain (ECMWF,
+//   GFS, ICON); in the simulator, a replay on the IMERG satellite rain recorded then
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ImdGrid, fetchHotspots, fetchImdRain, fetchRisk, fetchRiskAt, imdCategory, liveOrStored } from "../api";
 import { SIM_DATE, SIM_LABEL, useSim } from "../sim";
 import type { Lang } from "../i18n";
 import type { HotspotCollection, RiskResult, RiskWindowKey } from "../types";
-import { ENGINE_COLOR, type EngineAt, type McgPoint, type Post, byMcgId, checkRoute, fetchEngineAt, fetchMcgPoints, fetchPosts } from "./api";
+import { ENGINE_COLOR, type EngineAny, type McgPoint, type Post, byMcgId, checkRoute, fetchEngineAt, fetchEngineLive, fetchMcgPoints, fetchPosts, isLiveEngine } from "./api";
 import PlacePanel from "./PlacePanel";
 import { nameOf } from "./places";
 import { type Place, setPlace, setTrip, usePlace, useTrip } from "./store";
@@ -35,30 +36,34 @@ const T = {
   en: {
     title: "Live map", sub: "Real data only: Agrim's forecast, MCG's waterlogging points, residents' reports. All of Gurugram district (dashed line); click any spot for its weather.",
     made: "Agrim forecast made", old: "old", agrim: "Agrim forecast hotspots", mcg: "MCG waterlogging points",
-    simLine: (d: string) => `Simulator: Agrim's rules on the rain IMD's rain gauges recorded from 08:30 on ${d}`,
+    simLine: (d: string) => `Replay, not a forecast: Agrim's rules on the rain IMD's gauges recorded from 08:30 on ${d}. That rain was measured afterwards; no one had it in advance.`,
     posts: "Residents' reports, last 48 h", approx: "white ring = approximate place", me: "Show my live location",
     meOn: "Your live location is on", meDenied: "Location permission was refused in this browser.",
     trip: "Check a trip", from: "From", to: "To", useMe: "Use my location", go: "Show routes", busy: "Checking…",
     clear: "Clear routes", rec: "Recommended", min: "min", km: "km", flagged: (n: number) => `${n} flagged place${n === 1 ? "" : "s"} on the way`,
     none: "No flagged place on the way", tripNote: "Times: typical road speeds (OSRM, OpenStreetMap), not live traffic; no waterlogging delay included.",
     detour: "detour", high: "High", medium: "Medium", low: "Low",
-    next24: "Next 24 h", day2: "Day 2", imd: "IMD rain gauges, 24 h total",
-    engine: "Coloured by MCG's risk engine (satellite rain × vulnerability)",
+    next24: "Next 24 h", day2: "Day 2", simNext24: "24 h from 08:30", simDay2: "The 24 h after", imd: "IMD rain gauges, 24 h total",
+    engine: "Coloured by MCG's risk engine, replayed on the satellite rain recorded then (× vulnerability)",
+    engineLive: "Coloured by MCG's risk engine on forecast rain (ECMWF, GFS, ICON: the level most of them reach). Not validated on forecasts.",
+    engineRun: (t: string, stale: boolean) => `Engine run ${t} IST${stale ? " (couldn't refresh)" : ""}`,
     engineLevels: { RED: "Red", ORANGE: "Orange", YELLOW: "Yellow", GREEN: "Green", UNAVAILABLE: "not assessable" } as Record<string, string>,
     imdNote: (prov: boolean) => `0.25° grid (about 25 km), daily totals${prov ? ", provisional" : ""}`,
   },
   hi: {
     title: "लाइव नक्शा", sub: "सिर्फ़ असली डेटा: अग्रिम पूर्वानुमान, MCG की जलभराव जगहें, लोगों की रिपोर्ट। पूरा गुरुग्राम ज़िला (डैश लाइन); किसी भी जगह क्लिक करें।",
     made: "अग्रिम पूर्वानुमान बना", old: "पुराना", agrim: "अग्रिम पूर्वानुमान हॉटस्पॉट", mcg: "MCG जलभराव जगहें",
-    simLine: (d: string) => `सिम्युलेटर: ${d} सुबह 08:30 से IMD रेन गेज में दर्ज बारिश पर अग्रिम के नियम`,
+    simLine: (d: string) => `रीप्ले, पूर्वानुमान नहीं: ${d} सुबह 08:30 से IMD रेन गेज में दर्ज बारिश पर अग्रिम के नियम। यह बारिश बाद में मापी गई; पहले से किसी के पास नहीं थी।`,
     posts: "लोगों की रिपोर्ट, पिछले 48 घंटे", approx: "सफ़ेद घेरा = अनुमानित जगह", me: "मेरी लाइव लोकेशन दिखाएँ",
     meOn: "आपकी लाइव लोकेशन चालू है", meDenied: "इस ब्राउज़र में लोकेशन की अनुमति नहीं मिली।",
     trip: "यात्रा जाँचें", from: "कहाँ से", to: "कहाँ तक", useMe: "मेरी लोकेशन", go: "रास्ते दिखाएँ", busy: "जाँच हो रही है…",
     clear: "रास्ते हटाएँ", rec: "सुझाया गया", min: "मिनट", km: "किमी", flagged: (n: number) => `रास्ते में ${n} चिह्नित जगह`,
     none: "रास्ते में कोई चिह्नित जगह नहीं", tripNote: "समय: सामान्य सड़क गति (OSRM, OpenStreetMap), लाइव ट्रैफ़िक नहीं; जलभराव की देरी शामिल नहीं।",
     detour: "घुमाव", high: "ज़्यादा", medium: "मध्यम", low: "कम",
-    next24: "अगले 24 घंटे", day2: "दूसरा दिन", imd: "IMD रेन गेज, 24 घंटे की कुल बारिश",
-    engine: "MCG रिस्क इंजन के रंग (सैटेलाइट बारिश × संवेदनशीलता)",
+    next24: "अगले 24 घंटे", day2: "दूसरा दिन", simNext24: "08:30 से 24 घंटे", simDay2: "उसके बाद 24 घंटे", imd: "IMD रेन गेज, 24 घंटे की कुल बारिश",
+    engine: "MCG रिस्क इंजन के रंग, उस समय दर्ज सैटेलाइट बारिश पर रीप्ले (× संवेदनशीलता)",
+    engineLive: "MCG रिस्क इंजन के रंग, पूर्वानुमानित बारिश पर (ECMWF, GFS, ICON: ज़्यादातर मॉडल जिस स्तर तक पहुँचें)। पूर्वानुमान पर जाँचा नहीं गया।",
+    engineRun: (t: string, stale: boolean) => `इंजन चला ${t} IST${stale ? " (अपडेट नहीं हो सका)" : ""}`,
     engineLevels: { RED: "लाल", ORANGE: "नारंगी", YELLOW: "पीला", GREEN: "हरा", UNAVAILABLE: "आकलन नहीं" } as Record<string, string>,
     imdNote: (prov: boolean) => `0.25° ग्रिड (लगभग 25 किमी), दैनिक कुल${prov ? ", अस्थायी" : ""}`,
   },
@@ -78,7 +83,7 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
   const [show, setShow] = useState({ agrim: true, mcg: true, posts: true, rain: true });
   const [win, setWin] = useState<RiskWindowKey>("next_24h");
   const [imd, setImd] = useState<ImdGrid | null>(null);
-  const [engine, setEngine] = useState<EngineAt | null>(null);
+  const [engine, setEngine] = useState<EngineAny | null>(null);
   const [me, setMe] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [meState, setMeState] = useState<"off" | "on" | "denied">("off");
   const watch = useRef<number | null>(null);
@@ -104,6 +109,8 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
     if (sim) {
       fetchImdRain(SIM_DATE).then((g) => { if (alive) setImd(g); }).catch(() => {});
       fetchEngineAt(SIM_DATE).then((e) => { if (alive) setEngine(e); }).catch(() => {});
+    } else {
+      fetchEngineLive().then((e) => { if (alive) setEngine(e); }).catch(() => {});
     }
     const load = () => fetchPosts(48).then((p) => { if (alive) setPosts(p); }).catch(() => {});
     load();
@@ -223,8 +230,8 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
     // One label per cell, at its centre (a polygon label would repeat on every map tile).
     src("imd-pts")?.setData(fc(on ? imd.cells.map(([la, lo], i) => pt(lo, la, { label: imdWin.mm[i] === null ? "" : `${imdWin.mm[i]} mm` })) : []));
   }, [ready, sim, show.rain, imd, imdWin]);
-  // MCG points: cyan, or in the simulator the engine's warning for the chosen 24 h (grey: not assessable).
-  const engineRows = useMemo(() => (engine ? byMcgId(engine.windows[win].hotspots) : null), [engine, win]);
+  // MCG points: the engine's warning for the chosen 24 h (grey: not assessable); cyan until it has loaded.
+  const engineRows = useMemo(() => (engine ? byMcgId<{ mcg_ids: string[]; level: keyof typeof ENGINE_COLOR }>(engine.windows[win].hotspots) : null), [engine, win]);
   useEffect(() => {
     if (ready) src("mcg")?.setData(fc(show.mcg ? mcg.map((p) => pt(p.lon, p.lat, {
       id: p.id, name: p.name, landmark: p.landmark, approx: p.gps_status === "approximate" ? 1 : 0,
@@ -299,7 +306,7 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
           {(["next_24h", "day_2"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={win === k} onClick={() => setWin(k)}
               className={`btn btn--sm flex-1 ${win === k ? "btn--primary" : ""}`}>
-              {k === "next_24h" ? s.next24 : s.day2}
+              {k === "next_24h" ? (sim ? s.simNext24 : s.next24) : (sim ? s.simDay2 : s.day2)}
               {risk && <span className="ml-1 font-normal opacity-80">({(risk.meta.counts[k]?.red ?? 0) + (risk.meta.counts[k]?.amber ?? 0)})</span>}
             </button>
           ))}
@@ -320,7 +327,12 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
             <p className="ml-6 text-[11.5px] text-muted">{s.approx}</p>
             {engine && (
               <>
-                <p className="ml-6 mt-1 text-[11.5px] font-semibold text-ink-2">{s.engine}</p>
+                <p className="ml-6 mt-1 text-[11.5px] font-semibold text-ink-2">{isLiveEngine(engine) ? s.engineLive : s.engine}</p>
+                {isLiveEngine(engine) && (
+                  <p className={`ml-6 text-[11px] ${engine.stale ? "font-semibold text-saffron-ink" : "text-muted"}`}>
+                    {s.engineRun(fmtIst(engine.issued_at), engine.stale)} · {fmtIst(engine.windows[win].start)} → {fmtIst(engine.windows[win].end)}
+                  </p>
+                )}
                 <p className="ml-6 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-ink-2">
                   {(["RED", "ORANGE", "YELLOW", "GREEN", "UNAVAILABLE"] as const).map((k) => (
                     <span key={k} className="inline-flex items-center gap-1">

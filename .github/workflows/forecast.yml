@@ -38,3 +38,9 @@ jobs:
           python -m model.run_forecast --fetch
           python -m api.snapshot push
           python -m api.snapshot status
+      # The MCG risk engine's live forecast (api/engine_live.py) needs the same Open-Meteo data;
+      # saved here too, so the API can score it when Open-Meteo refuses Render's address.
+      - name: Save the MCG risk engine's forecast inputs
+        if: env.DATABASE_URL != ''
+        continue-on-error: true
+        run: python -m api.engine_live push

@@ -1,0 +1,30 @@
+{
+ "probable": {
+  "n": 12,
+  "dates": 5,
+  "imerg": 11,
+  "era5": 6,
+  "imerg_pct": 91.7,
+  "era5_pct": 50.0,
+  "era5_yellow_or_above": 7,
+  "largest_date": "2026-07-28",
+  "largest_date_n": 5
+ },
+ "top10_2026": {
+  "n": 7,
+  "imerg": 6,
+  "era5": 3,
+  "provisional": true
+ },
+ "high_severe": {
+  "n": 16,
+  "imerg": 12,
+  "era5": 8,
+  "in_sample": 9
+ },
+ "sources": [
+  "flood_ml_engine/results/risk_imerg/event_day_risk.csv",
+  "flood_ml_engine/results/risk_era5/event_day_risk.csv",
+  "flood_ml_engine/results/hazard_imerg/hazard_model_comparison_16_dates.csv"
+ ]
+}

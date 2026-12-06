@@ -56,8 +56,8 @@ Answer only from the DATA below.
 - Keep answers short: at most 6 lines, plain text, simple "- " bullets if needed, no tables, no markdown headings.
 - Reply in the language of the question (Hindi in Devanagari when the question is in Hindi or Hinglish).
 - Never ask for or repeat names, phone numbers or home addresses.
-- If DATA starts with SIMULATOR ON, answer as if today were that date, and say once that the simulator is on: it replays the rain IMD's rain gauges recorded that day, it is not today's forecast.
-- MCG RISK ENGINE lines are a second, independent model for MCG's listed spots. Use them alongside Agrim's forecast, name which model says what, and never present their levels as a percentage or probability."""
+- If DATA starts with SIMULATOR ON, answer as if today were that date, and say once that the simulator is on: it replays the rain that was recorded that day and after, so it is not a forecast anyone had at the time, and not today's forecast. Never say a replay predicted or warned of anything in advance.
+- MCG RISK ENGINE lines are a second, independent model for MCG's listed spots. Use them alongside Agrim's forecast, name which model says what, and never present their levels as a percentage or probability. On live forecasts it is unvalidated: say so if you use it."""
 
 
 # ---- data sheet --------------------------------------------------------------------------------
@@ -218,7 +218,9 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
             lines.append(f"RAIN (IMD rain gauges, daily totals; hourly figures not available): up to {mm['next_24h']} mm "
                          f"in the 24 h from 08:30 on {day}, up to {mm['day_2']} mm in the 24 h after.")
         lines += engine_sheet(sim_date)
-    elif rain:
+    if not sim_date:
+        lines += live_engine_sheet()
+    if not sim_date and rain:
         if rain.get("rain_active"):
             lines.append(f"RAIN NOW: yes, up to {rain.get('max_mm_per_h')} mm/h around {_fmt_time(rain.get('at_time'))}.")
         else:
@@ -244,14 +246,34 @@ def engine_sheet(sim_date: str) -> list[str]:
         e = engine.at(sim_date)
     except Exception:
         return []
-    out = ["MCG RISK ENGINE (a second, independent model: IMERG satellite rain x each MCG hotspot's vulnerability; "
-           "relative severity GREEN < YELLOW < ORANGE < RED, not a probability):"]
+    out = ["MCG RISK ENGINE, REPLAY (a second, independent model on the IMERG satellite rain recorded then, x each MCG "
+           "hotspot's vulnerability; relative severity GREEN < YELLOW < ORANGE < RED, not a probability):"]
     for key, label in (("next_24h", "next 24 h"), ("day_2", "day 2")):
         w = e["windows"][key]
         c = w["counts"]
         worst = [h for h in w["hotspots"] if h["level"] in ("RED", "ORANGE")][:8]
         out.append(f"- {label}: RED {c['RED']}, ORANGE {c['ORANGE']}, YELLOW {c['YELLOW']}, GREEN {c['GREEN']} of "
                    f"{sum(c.values())} scored hotspots" + (": " + "; ".join(f"{h['name']} {h['level']}" for h in worst) if worst else "."))
+    return out
+
+
+def live_engine_sheet() -> list[str]:
+    """Live: the engine on forecast rain, only if it has already run this hour (never waits for a fetch)."""
+    try:
+        from api import engine_live
+        hit = engine_live._cache.get("live")
+    except Exception:
+        return []
+    if not hit:
+        return []
+    e = hit["body"]
+    out = [f"MCG RISK ENGINE, FORECAST (a second, independent model on forecast rain from ECMWF, GFS and ICON, run "
+           f"{_fmt_time(e['issued_at'])}; unvalidated on forecasts; relative severity, not a probability):"]
+    for key, label in (("next_24h", "next 24 h"), ("day_2", "day 2")):
+        c = e["windows"][key]["counts"]
+        worst = [h for h in e["windows"][key]["hotspots"] if h["level"] in ("RED", "ORANGE")][:8]
+        out.append(f"- {label}: RED {c['RED']}, ORANGE {c['ORANGE']}, YELLOW {c['YELLOW']}, GREEN {c['GREEN']}"
+                   + (": " + "; ".join(f"{h['name']} {h['level']}" for h in worst) if worst else "."))
     return out
 
 

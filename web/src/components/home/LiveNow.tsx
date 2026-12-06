@@ -40,7 +40,7 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="now-title" className="text-accent">{sim ? `Gurugram on ${day}` : "Right now in Gurugram"}</h2>
         <span className={`text-[13px] ${sim ? "font-semibold text-saffron-ink" : "text-muted"}`}>
-          {sim ? "Simulator on: IMD rain-gauge data from that day" : "Live data, each with its source and time"}
+          {sim ? "Simulator on: a replay with the rain IMD's gauges recorded, not a forecast from that day" : "Live data, each with its source and time"}
         </span>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
@@ -72,7 +72,7 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
 
         {/* Agrim forecast */}
         <button type="button" onClick={openMap} className="lift row-btn flex flex-col rounded-card border border-rule bg-paper p-5 text-left">
-          <span className="text-[12px] font-bold uppercase tracking-wide text-muted">Agrim waterlogging forecast</span>
+          <span className="text-[12px] font-bold uppercase tracking-wide text-muted">{sim ? "Agrim replay on recorded rain" : "Agrim waterlogging forecast"}</span>
           {c ? (
             <>
               <span className="mt-2 flex items-end gap-5 tabular-nums">
@@ -81,11 +81,13 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
                 <span><span className="block text-[32px] font-bold leading-none text-risk-green">{c.green}</span><span className="text-[13px] text-ink-2">Low</span></span>
               </span>
               <span className="mt-3 text-[14px] text-ink-2">
-                {c.red + c.amber === 0 ? "No hotspot is expected to waterlog in the next 24 hours." : `${c.red + c.amber} hotspot${c.red + c.amber === 1 ? "" : "s"} may waterlog in the next 24 hours.`}
-                {c2 && c2.red + c2.amber > 0 && <> Day 2: <b>{c2.red + c2.amber}</b> may waterlog{c2.red ? ` (${c2.red} High)` : ""}.</>}
+                {sim
+                  ? (c.red + c.amber === 0 ? `With the rain recorded, no hotspot flagged for the 24 h from 08:30 on ${day}.` : `With the rain recorded, ${c.red + c.amber} hotspot${c.red + c.amber === 1 ? "" : "s"} flagged for the 24 h from 08:30 on ${day}.`)
+                  : (c.red + c.amber === 0 ? "No hotspot is expected to waterlog in the next 24 hours." : `${c.red + c.amber} hotspot${c.red + c.amber === 1 ? "" : "s"} may waterlog in the next 24 hours.`)}
+                {c2 && c2.red + c2.amber > 0 && <> {sim ? "The 24 h after" : "Day 2"}: <b>{c2.red + c2.amber}</b> {sim ? "flagged" : "may waterlog"}{c2.red ? ` (${c2.red} High)` : ""}.</>}
               </span>
               <span className={`mt-auto pt-3 text-[11.5px] ${sim || (ageHours !== null && ageHours > 12) ? "font-semibold text-saffron-ink" : "text-muted"}`}>
-                {sim ? `Simulator: Agrim's rules on IMD rain-gauge totals from 08:30 on ${day}`
+                {sim ? `Replay: Agrim's rules on IMD rain-gauge totals measured afterwards, not a forecast available on ${day}`
                   : `Forecast made ${fmtIst(risk!.meta.generated_at)} IST${ageHours !== null && ageHours > 12 ? ` (${Math.round(ageHours)} h old)` : ""}`}
               </span>
             </>

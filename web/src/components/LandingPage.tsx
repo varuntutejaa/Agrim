@@ -44,7 +44,7 @@ function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; a
         <span className="flex items-center gap-2.5 text-[18px] font-display font-medium tracking-[-0.02em]">
           {sim ? <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent-2" aria-hidden />
             : live && <span className="live-dot inline-block h-2.5 w-2.5 rounded-full bg-dot-green" aria-hidden />}
-          {sim ? `Simulator · ${SIM_LABEL.en}` : risk && (old || stored) ? `Forecast of ${updated}` : "Today, next 24 h"}
+          {sim ? `Replay · ${SIM_LABEL.en}` : risk && (old || stored) ? `Forecast of ${updated}` : "Today, next 24 h"}
         </span>
         <span className="text-[13px] text-paper-dim">Gurugram</span>
       </div>
@@ -90,7 +90,7 @@ function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; a
             </tbody>
           </table>
           <figcaption className={`border-t border-ink-rule px-5 py-3 text-[13px] ${old || stored ? "font-semibold text-accent-2" : "text-paper-dim"}`}>
-            {sim ? `Simulator: Agrim's rules on the rain IMD's rain gauges recorded from ${SIM_LABEL.en}, not today's forecast.`
+            {sim ? `Simulator replay: Agrim's rules on the rain IMD's gauges recorded from ${SIM_LABEL.en}. That rain was measured afterwards, so this is not a forecast available then, nor today's.`
               : `${stored ? "Stored copy" : "Live forecast"}, updated ${updated} IST${old || stored ? ` (${ago})` : ""}.`} The {rows.length} hotspots most at risk; click one to see it on the map.
           </figcaption>
         </>
@@ -116,7 +116,7 @@ function Numbers({ risk }: { risk: RiskResult | null }) {
   const items: [number, string, string][] = [
     [mapped, "hotspots forecast", "Red, Amber or Green for the next 48 hours"],
     [mcg ?? 0, "MCG waterlogging points", "on the map, from MCG's monsoon list"],
-    sim ? [1, "rain source", "IMD's rain gauges, for the simulator's day"] : [models, "weather models", "ECMWF, GFS and ICON vote on every hotspot"],
+    sim ? [1, "rain source", "IMD's rain gauges, recorded (a replay, not a forecast)"] : [models, "weather models", "ECMWF, GFS and ICON vote on every hotspot"],
     [reports ?? 0, "residents' reports", "posted in the last 7 days (unverified)"],
   ];
   return (

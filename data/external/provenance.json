@@ -70,5 +70,20 @@
       "features_downloaded": 4778
     },
     "notes": "catalogue listing refused (HTTP 403); checked the services named in the brief only. The server needs a legacy TLS handshake, allowed for this host only."
+  },
+  "fabdem": {
+    "status": "ok",
+    "url": "https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/N20E070-N30E080_FABDEM_V1-2.zip",
+    "fetched_at": "2026-12-04T20:55:41+05:30",
+    "licence": "CC BY-NC-SA 4.0 (non-commercial)",
+    "attribution": "FABDEM V1-2: Hawker, L., Uhe, P., Paulo, L., Sosa, J., Savage, J., Sampson, C., Neal, J. (2022). A 30 m global map of elevation with forests and buildings removed. Environ. Res. Lett. 17 024016. University of Bristol. Contains Copernicus DEM data (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the EU and ESA).",
+    "outputs": [
+      "data/dem/fabdem_utm30.tif"
+    ],
+    "counts": {
+      "tiles": 2,
+      "cells": 1912744
+    },
+    "notes": "Two 1x1 degree tiles read from the 10x10 degree zip by HTTP range requests; bilinear to the UTM 43N 30 m grid."
   }
 }

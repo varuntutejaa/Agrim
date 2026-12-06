@@ -159,13 +159,31 @@ and flagged `is_synthetic: true`.
   Forest for unusual rain), times each hotspot's static vulnerability; warning
   levels GREEN / YELLOW / ORANGE / RED with MCG actions. Relative severity, not a
   probability, and not validated against outcomes (see `flood_ml_engine/INTEGRATION.md`).
-  It replays its stored record (Jun–Sep 2023–2026), so the site uses it in
-  simulator mode: `GET /engine/at?date=` gives each hotspot's peak warning in
-  the same two 08:30-to-08:30 windows, joined to the map's MCG points by place
-  and name, else by serial number. `GET /engine/hotspots` gives the static
-  vulnerability, shown on every MCG point. In simulator mode, route checks weigh
-  an MCG point by its engine level (Red 5, Orange 3, Yellow 1.5, Green 1) and
-  Agrim Sathi gets the engine's counts and worst places.
+  Risk = hazard × (0.4 + 0.6 × V/100). Two uses on the site:
+  - **Simulator (replay):** `GET /engine/at?date=` gives each hotspot's peak warning in
+    the same two 08:30-to-08:30 windows, from the IMERG rain recorded then. It is a
+    replay: that rain was measured afterwards, so it is not a forecast anyone had at
+    the time. It reproduces the engine's own stored results exactly
+    (`scripts/engine_replay_check.py`, `docs/ENGINE_REPLAY_CHECK.md`).
+  - **Live (forecast):** `GET /engine/live` runs the engine's ERA5 model (the IMERG
+    model needs half-hourly rain rates no forecast gives) on Open-Meteo forecasts at
+    its 5 cells: hourly rain from ECMWF IFS, GFS and ICON, each scored separately,
+    with 168 h of history from the same models' recent runs, ECMWF IFS 0–7 cm soil
+    moisture, rain moved back 1 h to the engine's [H, H+1) hours, and inputs
+    quantile-mapped to its ERA5 training data (`scripts/engine_live_calibration.py`,
+    `docs/ENGINE_LIVE_CALIBRATION.md`). Missing hours stay missing. The colour is the
+    level most models reach; every model's level is shown. Computed once an hour.
+    Open-Meteo refuses Render's address at times, so the scheduled job
+    (`forecast.yml`, `python -m api.engine_live push`) saves the raw forecast to
+    the database and the server scores that copy (at most 23 h old) when it can't
+    fetch. Not validated on forecasts.
+  The map's MCG points are joined to the engine's list by place and name, else by
+  serial number (`docs/ENGINE_MAPPING_AUDIT.md`). `GET /engine/hotspots` gives the
+  static vulnerability, shown on every MCG point. In simulator mode, route checks
+  weigh an MCG point by its engine level (Red 5, Orange 3, Yellow 1.5, Green 1).
+  Agrim Sathi gets the engine's counts and worst places (live: only once the hourly
+  run exists). Historical event-alignment figures (About > Sources) come from the
+  engine's stored results (`scripts/engine_metrics.py`).
 - **Replay a day:** any monsoon day 2018–2026 with rain, from
   `data/model/replay_days.csv` (ECMWF, IST calendar day). Upstream rain is
   the average over the hotspot and its upstream hotspots. Curated days live
