@@ -165,6 +165,16 @@ class RunRequest(BaseModel):
     fetch: bool = False   # also download a fresh forecast from Open-Meteo
 
 
+@app.get("/forecast/at")
+def forecast_at(date: str):
+    """Simulator mode: the forecast as the site shows it on a past day (model/simulate.py as_of)."""
+    from model import simulate as sim
+    try:
+        return sim.as_of(date)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 @app.post("/forecast/run")
 def forecast_run(body: RunRequest, x_agrim_token: str | None = Header(default=None)):
     token = os.getenv("RUN_TOKEN", "")

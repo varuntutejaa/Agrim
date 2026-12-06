@@ -29,7 +29,7 @@ const STR = {
     flag: "Flag of India",
     storedLabel: "Stored copy",
     tabs: { home: "Home", forecast: "Map", simulator: "Simulator", drainage: "Drainage", ops: "MCG desk", field: "Field check", about: "About", login: "MCG staff login", community: "Community" },
-    staff: { login: "MCG staff login", signOut: "Sign out", area: "MCG staff", signedInAs: "Signed in as", simOff: "Off", simOffNote: "The simulator is switched off for now" },
+    staff: { login: "MCG staff login", signOut: "Sign out", area: "MCG staff", signedInAs: "Signed in as", simOff: "Off", simOn: "On", simOffNote: "Simulator off: the site shows today. Click to show 23 Aug 2026.", simOnNote: "Simulator on: the site shows 23 Aug 2026. Click to go back to today.", simPill: "Simulator" },
     showDrainage: "Show drainage",
     nav: {
       mapMenu: "Map views", aboutMenu: "About pages", live: "Live forecast", liveShort: "Live", old: "Old forecast",
@@ -124,7 +124,7 @@ const STR = {
     flag: "भारत का राष्ट्रीय ध्वज",
     storedLabel: "सहेजी गई प्रति",
     tabs: { home: "होम", forecast: "नक्शा", simulator: "सिम्युलेटर", drainage: "जल निकासी", ops: "MCG डेस्क", field: "फ़ील्ड जाँच", about: "परिचय", login: "MCG स्टाफ़ लॉगिन", community: "समुदाय" },
-    staff: { login: "MCG स्टाफ़ लॉगिन", signOut: "साइन आउट", area: "MCG स्टाफ़", signedInAs: "साइन इन:", simOff: "बंद", simOffNote: "सिम्युलेटर अभी बंद है" },
+    staff: { login: "MCG स्टाफ़ लॉगिन", signOut: "साइन आउट", area: "MCG स्टाफ़", signedInAs: "साइन इन:", simOff: "बंद", simOn: "चालू", simOffNote: "सिम्युलेटर बंद: साइट आज का दिन दिखा रही है। 23 अगस्त 2026 देखने के लिए क्लिक करें।", simOnNote: "सिम्युलेटर चालू: साइट 23 अगस्त 2026 दिखा रही है। आज पर लौटने के लिए क्लिक करें।", simPill: "सिम्युलेटर" },
     showDrainage: "जल निकासी दिखाएँ",
     nav: {
       mapMenu: "नक्शे के दृश्य", aboutMenu: "परिचय के पन्ने", live: "लाइव पूर्वानुमान", liveShort: "लाइव", old: "पुराना पूर्वानुमान",

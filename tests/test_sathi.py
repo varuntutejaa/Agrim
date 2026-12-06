@@ -150,7 +150,22 @@ def test_trip_question_brings_routes_for_the_map(env, monkeypatch):
                         "flagged": [], "geometry": [[77.03, 28.44], [77.04, 28.42]]}]}
     monkeypatch.setattr(routes, "geocode", lambda q: {"name": q, "label": q, "lat": 28.44, "lon": 77.03})
     monkeypatch.setattr(routes, "check", lambda a, b, f, p: trip)
-    monkeypatch.setattr(routes, "recent_posts", lambda hours=24: [])
+    monkeypatch.setattr(routes, "recent_posts", lambda hours=24, sim_date=None: [])
     out = ask("Any complications from Rajiv Chowk to Sohna Road?")
     assert out["trip"] is trip
     assert "Route 1 RECOMMENDED: via Sohna Road, 5.1 km, about 11 min." in env["body"]["messages"][0]["content"]
+
+
+def test_simulator_mode_answers_as_of_that_day(env, monkeypatch):
+    from api import routes
+    seen = {}
+    monkeypatch.setattr(routes, "forecast_for", lambda d: seen.setdefault("date", d) and RESULT)
+    out = sathi.chat(sathi.ChatIn(messages=[{"role": "user", "content": "Which roads to avoid?"}], sim_date="2026-08-23"), req())
+    assert seen["date"] == "2026-08-23" and out["reply"]
+    system = env["body"]["messages"][0]["content"]
+    assert system.split("DATA:\n", 1)[1].startswith("SIMULATOR ON: treat today as 23 Aug 2026")
+    data = system.split("DATA:\n", 1)[1]
+    assert "RAIN ON 23 Aug 2026 (recorded)" in data and "RAIN NOW" not in data and "OLD" not in data
+    assert "Red (High): Sohna Road" in data                                   # the day's places to avoid are there
+    with pytest.raises(Exception):
+        sathi.ChatIn(messages=[{"role": "user", "content": "x"}], sim_date="23-08-2026")

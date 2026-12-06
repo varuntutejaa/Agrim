@@ -1,5 +1,8 @@
 """The simulator: run the same rules on rain the presenter chooses.
 
+The website's simulator mode uses as_of(date): the site as it would have looked on a
+past day (GET /forecast/at): the rules on that day's recorded rain, the next day's as day 2.
+
 Two modes (both used by POST /simulate):
   storm   rain amount, heaviest hour and wet ground set by sliders; either
           even across the city or centred on a point (rain falls off with
@@ -13,6 +16,7 @@ Nothing here is stored or presented as real data.
 import csv
 import json
 import math
+from datetime import date as _date, timedelta
 from functools import lru_cache
 
 from model import rules
@@ -147,6 +151,54 @@ def run_storm(rain_24h: float, peak1h: float, past_72h: float,
         "params": {"rain_24h": rain_24h, "peak1h": peak1h, "past_72h": past_72h,
                    "centre": list(centre) if centre else None, "radius_km": radius_km},
     })
+
+
+def _day_rain(day: dict):
+    """Rain function for score_all from one day of the record (hotspot id -> rain)."""
+    def rain_for(hid, t, _w):
+        own = day.get(hid, {"rain_24h": 0.0, "peak1h": 0.0, "past_72h": 0.0})
+        ups = [day[u]["rain_24h"] for u in [hid, *t["upstream_ids"]] if u in day]
+        return {"rain_24h": own["rain_24h"], "peak1h": own["peak1h"],
+                "upstream_rain_24h": round(sum(ups) / len(ups), 1) if ups else own["rain_24h"],
+                "rain_past_72h": own["past_72h"], "rain_24h_by_model": {}, "wet_window": None}
+    return rain_for
+
+
+@lru_cache(maxsize=16)
+def as_of(date: str) -> dict:
+    """The forecast as the website shows it, on a past day: the rules on that day's
+    recorded rain (next 24 h) and the next day's (day 2). The record lists only days
+    with rain, so a day missing from it is scored as dry. Same shape as the live forecast."""
+    d = _date.fromisoformat(date)
+    days = _replay_days()
+    first, last = min(days), max(days)
+    if not first <= date <= last:
+        raise ValueError(f"The rain record covers {first} to {last}")
+    terrain, clim, hotspots, _, _ = _static()
+    history = flood_history()
+    nxt = (d + timedelta(days=1)).isoformat()
+    r0, c0 = score_all(_day_rain(days.get(date, {})), [WINDOW], terrain, clim, hotspots, history, frozenset())
+    r1, c1 = score_all(_day_rain(days.get(nxt, {})), [WINDOW], terrain, clim, hotspots, history, frozenset())
+    second = {h["id"]: h for h in r1}
+    out = []
+    for h in r0:
+        h = dict(h)
+        if h.get("scored"):
+            h["windows"] = {"next_24h": h["windows"][WINDOW], "day_2": second[h["id"]]["windows"][WINDOW]}
+        out.append(h)
+    return {
+        "meta": {
+            "run_id": f"as-of-{date}", "generated_at": f"{date}T00:00:00+05:30", "forecast_fetched_at": f"{date}T00:00:00+05:30",
+            "forecast_models": ["ecmwf_ifs"], "windows": ["next_24h", "day_2"],
+            "counts": {"next_24h": c0[WINDOW], "day_2": c1[WINDOW]},
+            "method": rules.SCORING, "calibrated": False, "ml": ml_summary(),
+            "is_simulation": True, "is_synthetic": False, "simulated_date": date,
+            "rain_on_record": {date: date in days, nxt: nxt in days},
+            "source": "Rain recorded by ECMWF IFS (via Open-Meteo) on that day and the next, run through Agrim's rules",
+            "note": "Simulator: Gurugram as it was on that day. A replay with the rain that fell, not a forecast made in advance.",
+        },
+        "hotspots": out,
+    }
 
 
 def run_replay(date: str, blocked: list[str] | None = None) -> dict:

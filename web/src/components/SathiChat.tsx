@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { API_URL } from "../api";
 import type { Lang } from "../i18n";
 import { type Trip, setTrip } from "../live/store";
+import { simDate } from "../sim";
 
 type Msg = { role: "user" | "assistant"; content: string; trip?: Trip };
 const KEY = "agrim.sathi";
@@ -82,7 +83,7 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
     try {
       const res = await fetch(`${API_URL}/sathi/chat`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.slice(-13).map(({ role, content }) => ({ role, content })), lang }),
+        body: JSON.stringify({ messages: next.slice(-13).map(({ role, content }) => ({ role, content })), lang, sim_date: simDate() }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : s.failed);

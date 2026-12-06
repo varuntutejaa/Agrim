@@ -15,6 +15,7 @@ Used by the map ("Show routes") and by Agrim Sathi. Limit: ROUTES_PER_IP per 10 
 """
 import json
 import os
+import re
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
@@ -173,13 +174,32 @@ def _distinct(routes: list[dict]) -> list[dict]:
     return kept
 
 
-def recent_posts(hours: int = 24) -> list[dict]:
+def recent_posts(hours: int = 24, sim_date: str | None = None) -> list[dict]:
+    """Residents' reports from the `hours` before now, or before the end of the simulator's day."""
     try:
         from api import community
-        since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="seconds")
-        return community.store().posts(since, 200, include_hidden=False)
+        until = (datetime.fromisoformat(f"{sim_date}T23:59:59+05:30").astimezone(timezone.utc) if sim_date
+                 else datetime.now(timezone.utc))
+        since = (until - timedelta(hours=hours)).isoformat(timespec="seconds")
+        return [p for p in community.store().posts(since, 200, include_hidden=False)
+                if p["created_at"] <= until.isoformat(timespec="seconds")]
     except Exception:
         return []
+
+
+def forecast_for(sim_date: str | None) -> dict | None:
+    """The live forecast, or in simulator mode the one for that day (model/simulate.py as_of)."""
+    try:
+        if sim_date:
+            from model import simulate as sim
+            return sim.as_of(sim_date)
+        from api import scheduler
+        return scheduler.ensure_forecast()
+    except Exception:
+        return None
+
+
+SIM_DATE = re.compile(r"^20\d\d-\d\d-\d\d$")
 
 
 def check(origin: dict, dest: dict, forecast: dict | None, posts: list[dict]) -> dict:
@@ -195,18 +215,13 @@ def check(origin: dict, dest: dict, forecast: dict | None, posts: list[dict]) ->
     return {"from": origin, "to": dest, "routes": routes, "forecast_time": gen, "note": SOURCE_NOTE}
 
 
-def check_places(from_q: str, to_q: str) -> dict:
+def check_places(from_q: str, to_q: str, sim_date: str | None = None) -> dict:
     """Find both places, then check the routes. Raises RouteError with a plain message."""
     a, b = geocode(from_q), geocode(to_q)
     if not a or not b:
         missing = " and ".join(f'"{q}"' for q, x in ((from_q, a), (to_q, b)) if not x)
         raise RouteError(f"Couldn't find {missing} in Gurugram on the map.")
-    from api import scheduler
-    try:
-        forecast = scheduler.ensure_forecast()
-    except Exception:
-        forecast = None
-    return check(a, b, forecast, recent_posts())
+    return check(a, b, forecast_for(sim_date), recent_posts(sim_date=sim_date))
 
 
 # ---- limits and route -----------------------------------------------------------------------------
@@ -230,18 +245,19 @@ router = APIRouter(prefix="/routes")
 @router.get("/check")
 def route_check(request: Request, from_: str | None = Query(default=None, alias="from"), to: str | None = None,
                 from_lat: float | None = None, from_lon: float | None = None,
-                to_lat: float | None = None, to_lon: float | None = None):
+                to_lat: float | None = None, to_lon: float | None = None, sim_date: str | None = None):
     if not allowed(request.client.host if request.client else "-"):
         raise HTTPException(429, "Too many route checks just now. Please wait a few minutes.")
+    if sim_date and not SIM_DATE.match(sim_date):
+        raise HTTPException(422, "sim_date must look like 2026-08-23.")
     try:
         if None not in (from_lat, from_lon, to_lat, to_lon):
-            from api import scheduler
             a = {"name": "Start", "label": "Start", "lat": from_lat, "lon": from_lon}
             b = {"name": "Destination", "label": "Destination", "lat": to_lat, "lon": to_lon}
-            return check(a, b, scheduler.ensure_forecast(), recent_posts())
+            return check(a, b, forecast_for(sim_date), recent_posts(sim_date=sim_date))
         if not (from_ and to):
             raise HTTPException(422, "Give two places: from and to.")
-        return check_places(from_, to)
+        return check_places(from_, to, sim_date)
     except RouteError as e:
         raise HTTPException(404, str(e))
     except requests.RequestException:

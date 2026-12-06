@@ -8,6 +8,7 @@ import type { Lang } from "../i18n";
 import { type NewPost, type Post, fetchPosts, fetchStaffPosts, moderatePost, photoSrc, sendPost } from "../live/api";
 import { nameOf, searchPlaces } from "../live/places";
 import { type Place, setPlace } from "../live/store";
+import { SIM_LABEL, setSim, simNow, useSim } from "../sim";
 
 const PinMap = lazy(() => import("../field/PinMap"));
 
@@ -32,6 +33,9 @@ const T = {
     feed: "Latest reports", feedNote: "Unverified reports from residents, newest first. Not checked by MCG.", empty: "No reports yet. Yours could be the first.",
     showMap: "Show on map", hide: "Hide", unhide: "Show again", hidden: "Hidden by MCG staff", staffView: "Staff view: contact details are visible to you only.",
     privacy: "Photos are posted without hidden location data. Don't photograph faces or number plates up close.",
+    simEmpty: (d: string) => `No reports on or before ${d} (simulator on).`,
+    simNoPost: (d: string) => `The simulator is on (${d}). A real report is posted with today's date, so switch the simulator off first.`,
+    simBack: "Back to today",
   },
   hi: {
     title: "समुदाय", lead: "अपने पास के जलभराव की रिपोर्ट करें और दूसरों की रिपोर्ट देखें। रिपोर्ट तुरंत दिखती है और बिना जाँची के रूप में चिह्नित होती है।",
@@ -49,6 +53,9 @@ const T = {
     feed: "ताज़ा रिपोर्ट", feedNote: "लोगों की बिना जाँची रिपोर्ट, नई सबसे ऊपर। MCG ने जाँची नहीं हैं।", empty: "अभी कोई रिपोर्ट नहीं। पहली रिपोर्ट आपकी हो सकती है।",
     showMap: "नक्शे पर देखें", hide: "छिपाएँ", unhide: "फिर दिखाएँ", hidden: "MCG स्टाफ़ ने छिपाया", staffView: "स्टाफ़ दृश्य: संपर्क जानकारी सिर्फ़ आपको दिखती है।",
     privacy: "फ़ोटो बिना छिपी लोकेशन जानकारी के पोस्ट होती हैं। चेहरे या नंबर प्लेट की नज़दीकी फ़ोटो न लें।",
+    simEmpty: (d: string) => `${d} या उससे पहले की कोई रिपोर्ट नहीं (सिम्युलेटर चालू)।`,
+    simNoPost: (d: string) => `सिम्युलेटर चालू है (${d})। असली रिपोर्ट आज की तारीख़ से पोस्ट होती है, इसलिए पहले सिम्युलेटर बंद करें।`,
+    simBack: "आज पर लौटें",
   },
 };
 
@@ -62,9 +69,13 @@ export default function CommunityPage({ lang, openMap }: { lang: Lang; openMap: 
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedErr, setFeedErr] = useState<string | null>(null);
 
+  const sim = useSim();
   const load = useCallback(() => {
-    (isStaff ? fetchStaffPosts() : fetchPosts(168)).then((p) => { setPosts(p); setFeedErr(null); }).catch((e) => setFeedErr(String(e.message ?? e)));
-  }, [isStaff]);
+    (isStaff ? fetchStaffPosts() : fetchPosts(168))
+      // Simulator: only reports from on or before the simulator's day.
+      .then((p) => { setPosts(sim ? p.filter((x) => new Date(x.created_at).getTime() <= simNow().getTime()) : p); setFeedErr(null); })
+      .catch((e) => setFeedErr(String(e.message ?? e)));
+  }, [isStaff, sim]);
   useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
 
   return (
@@ -78,7 +89,7 @@ export default function CommunityPage({ lang, openMap }: { lang: Lang; openMap: 
           <p className="text-[13px] text-muted">{s.feedNote}</p>
           {isStaff && <p className="mt-1 text-[12.5px] font-semibold text-saffron-ink">{s.staffView}</p>}
           {feedErr && <p role="alert" className="mt-3 text-[14px] text-risk-red">{feedErr}</p>}
-          {!feedErr && posts.length === 0 && <p className="mt-4 rounded-card border border-dashed border-rule p-6 text-center text-[15px] text-muted">{s.empty}</p>}
+          {!feedErr && posts.length === 0 && <p className="mt-4 rounded-card border border-dashed border-rule p-6 text-center text-[15px] text-muted">{sim ? s.simEmpty(SIM_LABEL[lang]) : s.empty}</p>}
           <ul className="mt-4 space-y-4">
             {posts.map((p) => (
               <li key={p.id} className={`grid grid-cols-[120px_minmax(0,1fr)] gap-4 rounded-card border p-3 ${p.status === "hidden" ? "border-dashed border-rule opacity-60" : "border-rule bg-paper"}`}>
@@ -119,6 +130,7 @@ export default function CommunityPage({ lang, openMap }: { lang: Lang; openMap: 
 
 function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => void }) {
   const s = T[lang];
+  const sim = useSim();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [showName, setShowName] = useState(false);
@@ -283,7 +295,13 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
         <input type="checkbox" className="check mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{s.consent}
       </label>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`mt-3 rounded-inner border-2 px-3 py-2 text-[14px] font-semibold ${msg.ok ? "border-risk-green text-risk-green" : "border-risk-red text-risk-red"}`}>{msg.text}</p>}
-      <button type="button" className="btn btn--primary btn--lg mt-4 w-full" disabled={busy} onClick={submit}>{busy ? s.sending : s.send}</button>
+      {sim && (
+        <p className="mt-3 rounded-inner border-2 border-accent-2 bg-saffron-soft px-3 py-2 text-[13.5px] font-semibold text-saffron-ink">
+          {s.simNoPost(SIM_LABEL[lang])}{" "}
+          <button type="button" className="underline" onClick={() => setSim(false)}>{s.simBack}</button>
+        </p>
+      )}
+      <button type="button" className="btn btn--primary btn--lg mt-4 w-full" disabled={busy || sim} onClick={submit}>{busy ? s.sending : s.send}</button>
     </section>
   );
 }

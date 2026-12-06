@@ -8,6 +8,7 @@ import { type McgPoint, type Post, photoSrc } from "./api";
 import { fmtDistance, metres } from "./places";
 import type { Place } from "./store";
 import { type Weather, fetchWeather, weatherIcon, weatherText } from "./weather";
+import { SIM_DATE, SIM_LABEL, useSim } from "../sim";
 
 const T = {
   en: {
@@ -15,6 +16,8 @@ const T = {
     next: "Next 12 hours", days: "Next 3 days", updated: "Live from Open-Meteo, fetched", wxFail: "Couldn't load the weather. Try again.",
     loading: "Loading live weather…", agrim: "Agrim waterlogging forecast", nearestScored: "Nearest scored hotspot",
     next24: "Next 24 h", day2: "Day 2", made: "Forecast made", old: "old", mcg: "Nearest waterlogging points (MCG list)",
+    recorded: (d: string) => `Simulator: weather recorded on ${d} (Open-Meteo archive)`,
+    simForecast: (d: string) => `Simulator: Agrim's rules on the rain recorded on ${d} and the day after`,
     mcgNote: "Places MCG lists as waterlogging-prone in past monsoons. Not today's forecast.", posts: "Resident reports within 2 km (48 h)",
     noPosts: "No resident reports near here in the last 48 hours.", thisPoint: "About this point", cause: "Cause (MCG)", ward: "Ward",
     zone: "Zone", approx: "Approximate place (village or sector centre), not the exact spot.", unverified: "Unverified resident report",
@@ -25,6 +28,8 @@ const T = {
     next: "अगले 12 घंटे", days: "अगले 3 दिन", updated: "Open-Meteo से लाइव, लिया गया", wxFail: "मौसम लोड नहीं हुआ। फिर कोशिश करें।",
     loading: "लाइव मौसम लोड हो रहा है…", agrim: "अग्रिम जलभराव पूर्वानुमान", nearestScored: "सबसे पास का स्कोर वाला हॉटस्पॉट",
     next24: "अगले 24 घंटे", day2: "दूसरा दिन", made: "पूर्वानुमान बना", old: "पुराना", mcg: "सबसे पास की जलभराव जगहें (MCG सूची)",
+    recorded: (d: string) => `सिम्युलेटर: ${d} को दर्ज मौसम (Open-Meteo आर्काइव)`,
+    simForecast: (d: string) => `सिम्युलेटर: ${d} और अगले दिन दर्ज बारिश पर अग्रिम के नियम`,
     mcgNote: "पिछले मानसून में MCG की सूची वाली जलभराव जगहें। आज का पूर्वानुमान नहीं।", posts: "2 किमी के अंदर लोगों की रिपोर्ट (48 घंटे)",
     noPosts: "पिछले 48 घंटों में यहाँ पास कोई रिपोर्ट नहीं।", thisPoint: "इस जगह के बारे में", cause: "कारण (MCG)", ward: "वार्ड",
     zone: "ज़ोन", approx: "अनुमानित जगह (गाँव या सेक्टर का केंद्र), सटीक जगह नहीं।", unverified: "बिना जाँची रिपोर्ट",
@@ -35,8 +40,8 @@ const LEVEL_DOT: Record<string, string> = { red: "bg-dot-red", amber: "bg-dot-am
 
 const hhmm = (iso: string) => iso.slice(11, 16);
 const fmtIst = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-const dayName = (d: string, lang: Lang, today: string) =>
-  d === new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) ? today
+const dayName = (d: string, lang: Lang, today: string, sim: boolean) =>
+  d === (sim ? SIM_DATE : new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })) ? today
     : new Date(`${d}T12:00:00+05:30`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { weekday: "short", day: "numeric", month: "short" });
 
 export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, onClose, onPick }: {
@@ -46,13 +51,14 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, on
   const s = T[lang];
   const [wx, setWx] = useState<Weather | null>(null);
   const [wxErr, setWxErr] = useState(false);
+  const sim = useSim();
 
   useEffect(() => {
     const ctrl = new AbortController();
     setWx(null); setWxErr(false);
     fetchWeather(place.lat, place.lon, ctrl.signal).then(setWx).catch((e) => { if (e.name !== "AbortError") setWxErr(true); });
     return () => ctrl.abort();
-  }, [place.lat, place.lon]);
+  }, [place.lat, place.lon, sim]);
 
   const nearestMcg = useMemo(() => mcg.map((p) => ({ p, d: metres(place.lat, place.lon, p.lat, p.lon) }))
     .filter((x) => !(place.kind === "mcg" && x.p.id === place.ref)).sort((a, b) => a.d - b.d).slice(0, 3), [mcg, place]);
@@ -142,7 +148,7 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, on
               <ul className="mt-1 divide-y divide-rule text-[13px] tabular-nums">
                 {wx.days.map((d) => (
                   <li key={d.date} className="flex items-center gap-2 py-1.5">
-                    <span className="w-24 shrink-0">{dayName(d.date, lang, s.today)}</span>
+                    <span className="w-24 shrink-0">{dayName(d.date, lang, s.today, sim)}</span>
                     <span aria-hidden>{weatherIcon(d.code)}</span>
                     <span className="min-w-0 flex-1 truncate text-ink-2">{weatherText(d.code, lang)}</span>
                     <span className="font-semibold">{Math.round(d.tmax)}° / {Math.round(d.tmin)}°</span>
@@ -150,7 +156,9 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, on
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px] text-muted">{s.updated} {fmtIst(wx.fetchedAt)} IST</p>
+              <p className={`mt-2 text-[11px] ${wx.recorded ? "font-semibold text-saffron-ink" : "text-muted"}`}>
+                {wx.recorded ? s.recorded(SIM_LABEL[lang]) : `${s.updated} ${fmtIst(wx.fetchedAt)} IST`}
+              </p>
             </>
           )}
         </section>
@@ -178,7 +186,8 @@ export default function PlacePanel({ place, lang, risk, hotspots, mcg, posts, on
               {sh && sh.windows.next_24h.drivers.length > 0 && (
                 <p className="mt-1 text-[12px] text-ink-2">{sh.windows.next_24h.drivers.slice(0, 2).join(" · ")}</p>
               )}
-              {risk && (
+              {risk && sim && <p className="mt-1.5 text-[11.5px] font-semibold text-saffron-ink">{s.simForecast(SIM_LABEL[lang])}</p>}
+              {risk && !sim && (
                 <p className={`mt-1.5 text-[11.5px] ${ageH !== null && ageH > 12 ? "font-semibold text-saffron-ink" : "text-muted"}`}>
                   {s.made} {fmtIst(risk.meta.generated_at)} IST{ageH !== null && ageH > 12 ? ` (${Math.round(ageH)} h ${s.old})` : ""}
                 </p>

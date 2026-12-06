@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { type Post, fetchPosts, photoSrc } from "../../live/api";
 import { type Weather, fetchWeather, weatherIcon, weatherText } from "../../live/weather";
+import { SIM_LABEL, useSim } from "../../sim";
 import type { RiskResult } from "../../types";
 
 const CENTRE = { lat: 28.4595, lon: 77.0266 };     // Gurugram city centre (for the weather card)
@@ -17,26 +18,32 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
   const [wx, setWx] = useState<Weather | null>(null);
   const [wxFail, setWxFail] = useState(false);
   const [posts, setPosts] = useState<Post[] | null>(null);
+  const sim = useSim();           // simulator mode: everything as of the simulator's day
   useEffect(() => {
     const ctrl = new AbortController();
+    setWx(null); setWxFail(false);
     fetchWeather(CENTRE.lat, CENTRE.lon, ctrl.signal).then(setWx).catch((e) => { if (e.name !== "AbortError") setWxFail(true); });
     fetchPosts(48).then(setPosts).catch(() => setPosts(null));
     return () => ctrl.abort();
-  }, []);
+  }, [sim]);
+  const day = SIM_LABEL.en;
   const c = risk?.meta.counts.next_24h;
   const rainNext = wx ? Math.max(...wx.hours.slice(0, 6).map((h) => h.prob ?? 0)) : null;
+  const rainNextMm = wx ? Math.round(wx.hours.slice(0, 6).reduce((a, h) => a + (h.precip ?? 0), 0) * 10) / 10 : null;
   const latest = posts?.[0];
 
   return (
     <section aria-labelledby="now-title">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="now-title" className="text-accent">Right now in Gurugram</h2>
-        <span className="text-[13px] text-muted">Live data, each with its source and time</span>
+        <h2 id="now-title" className="text-accent">{sim ? `Gurugram on ${day}` : "Right now in Gurugram"}</h2>
+        <span className={`text-[13px] ${sim ? "font-semibold text-saffron-ink" : "text-muted"}`}>
+          {sim ? "Simulator on: recorded data from that day" : "Live data, each with its source and time"}
+        </span>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
         {/* Weather */}
         <button type="button" onClick={openMap} className="lift row-btn flex flex-col rounded-card border border-rule bg-paper p-5 text-left">
-          <span className="text-[12px] font-bold uppercase tracking-wide text-muted">Weather, city centre</span>
+          <span className="text-[12px] font-bold uppercase tracking-wide text-muted">{sim ? `Weather on ${day}, city centre` : "Weather, city centre"}</span>
           {wx ? (
             <>
               <span className="mt-2 flex items-center gap-3">
@@ -47,9 +54,12 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
                 </span>
               </span>
               <span className="mt-3 text-[14px] text-ink-2">
-                Rain in the last hour: <b>{wx.now.precip} mm</b> · chance of rain in the next 6 hours: <b>{rainNext ?? "–"}%</b>
+                Rain in the last hour: <b>{wx.now.precip} mm</b> ·{" "}
+                {wx.recorded ? <>rain in the next 6 hours: <b>{rainNextMm} mm</b> (recorded)</> : <>chance of rain in the next 6 hours: <b>{rainNext ?? "–"}%</b></>}
               </span>
-              <span className="mt-auto pt-3 text-[11.5px] text-muted">Open-Meteo, fetched {fmtIst(wx.fetchedAt)} IST · open the map for any place</span>
+              <span className={`mt-auto pt-3 text-[11.5px] ${wx.recorded ? "font-semibold text-saffron-ink" : "text-muted"}`}>
+                {wx.recorded ? `Recorded weather, ${day} (Open-Meteo archive) · open the map for any place` : `Open-Meteo, fetched ${fmtIst(wx.fetchedAt)} IST · open the map for any place`}
+              </span>
             </>
           ) : (
             <span className="mt-3 text-[14px] text-muted">{wxFail ? "The weather service didn't answer. Open the map to try a place." : "Loading live weather…"}</span>
@@ -69,8 +79,9 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
               <span className="mt-3 text-[14px] text-ink-2">
                 {c.red + c.amber === 0 ? "No hotspot is expected to waterlog in the next 24 hours." : `${c.red + c.amber} hotspot${c.red + c.amber === 1 ? "" : "s"} may waterlog in the next 24 hours.`}
               </span>
-              <span className={`mt-auto pt-3 text-[11.5px] ${ageHours !== null && ageHours > 12 ? "font-semibold text-saffron-ink" : "text-muted"}`}>
-                Forecast made {fmtIst(risk!.meta.generated_at)} IST{ageHours !== null && ageHours > 12 ? ` (${Math.round(ageHours)} h old)` : ""}
+              <span className={`mt-auto pt-3 text-[11.5px] ${sim || (ageHours !== null && ageHours > 12) ? "font-semibold text-saffron-ink" : "text-muted"}`}>
+                {sim ? `Simulator: Agrim's rules on the rain recorded on ${day}`
+                  : `Forecast made ${fmtIst(risk!.meta.generated_at)} IST${ageHours !== null && ageHours > 12 ? ` (${Math.round(ageHours)} h old)` : ""}`}
               </span>
             </>
           ) : <span className="mt-3 text-[14px] text-muted">Loading today's forecast… (the free server can take up to a minute to wake)</span>}
@@ -78,7 +89,7 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
 
         {/* Latest resident report */}
         <button type="button" onClick={openCommunity} className="lift row-btn flex flex-col rounded-card border border-rule bg-paper p-5 text-left">
-          <span className="text-[12px] font-bold uppercase tracking-wide text-muted">Residents' reports, last 48 hours</span>
+          <span className="text-[12px] font-bold uppercase tracking-wide text-muted">{sim ? `Residents' reports, 48 hours to ${day}` : "Residents' reports, last 48 hours"}</span>
           {posts === null ? (
             <span className="mt-3 text-[14px] text-muted">Reports couldn't be loaded just now.</span>
           ) : latest ? (
@@ -95,7 +106,7 @@ export default function LiveNow({ risk, ageHours, openMap, openCommunity }: {
             </>
           ) : (
             <>
-              <span className="mt-2 text-[15px] font-semibold text-ink">No reports in the last 48 hours.</span>
+              <span className="mt-2 text-[15px] font-semibold text-ink">{sim ? `No reports in the 48 hours to ${day}.` : "No reports in the last 48 hours."}</span>
               <span className="mt-1 text-[14px] text-ink-2">Seen water on a road? Post a photo and the exact spot.</span>
               <span className="mt-auto pt-3 text-[13px] font-semibold text-accent">Report waterlogging →</span>
             </>

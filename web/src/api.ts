@@ -49,6 +49,8 @@ export function liveOrStored<T>(live: () => Promise<T>, name: string, on: (data:
 export const fetchHotspots = () => getJson<HotspotCollection>("/hotspots");
 export const fetchRain = () => getJson<RainCollection>("/rain/latest");
 export const fetchRisk = () => getJson<RiskResult>("/forecast/latest");
+/** Simulator mode: the forecast as the site shows it on a past day (the rain recorded then). */
+export const fetchRiskAt = (date: string) => getJson<RiskResult>(`/forecast/at?date=${date}`);
 
 // The drainage layers are ~0.6 MB, so they are fetched only when the drainage view is opened.
 export async function fetchDrainage(): Promise<DrainageLayers> {

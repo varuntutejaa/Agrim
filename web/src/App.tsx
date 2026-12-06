@@ -9,7 +9,8 @@
 //   Field      the crew's field flood report
 //   Login      the preset sign-in page (credentials are issued by MCG)
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchRisk, liveOrStored } from "./api";
+import { fetchRisk, fetchRiskAt, liveOrStored } from "./api";
+import { SIM_DATE, SIM_LABEL, setSim, simOn, useSim } from "./sim";
 import { ROLE_LABEL, can, refreshStaff, signOut, useStaff } from "./auth";
 import AboutSection from "./components/about/AboutSection";
 import FieldReportPage from "./field/FieldReportPage";
@@ -31,7 +32,7 @@ import { type Lang, savedLang, saveLang, t } from "./i18n";
 import { useRoute } from "./route";
 import { useServerState } from "./server";
 import SIM_DEFAULTS from "./simDefaults.json";
-import type { AboutTab, RiskResult, RiskWindowKey, SimRequest, StormParams, View } from "./types";
+import type { AboutTab, RiskResult, RiskWindowKey, SimRequest, SimResult, StormParams, View } from "./types";
 
 // The map (MapLibre) is most of the code, so it loads as its own file: Home, About and
 // the desk open without it, and it is fetched in the background a moment later.
@@ -82,6 +83,9 @@ export default function App() {
   const [risk, setRisk] = useState<RiskResult | null>(null);
   const [riskStored, setRiskStored] = useState(false);   // showing the stored copy, not live data
   const riskLive = useRef(false);
+  const riskGen = useRef(0);          // answers from before a simulator switch are ignored
+  // Simulator mode: the whole site as it was on SIM_DATE (sim.ts).
+  const sim = useSim();
   const server = useServerState();
   useEffect(() => {
     const timer = setTimeout(() => { loadMap().catch(() => {}); }, 1500);
@@ -92,7 +96,10 @@ export default function App() {
   // Live data where the server answers; the stored copy meanwhile (never over live data).
   // Connection problems are shown by the ServerBanner, not as errors.
   const refreshRisk = useCallback(() => {
-    liveOrStored(fetchRisk, "forecast", (r, stored) => {
+    const gen = riskGen.current;
+    const at = simOn() ? SIM_DATE : null;
+    liveOrStored(at ? () => fetchRiskAt(at) : fetchRisk, at ? "forecast_sim" : "forecast", (r, stored) => {
+      if (gen !== riskGen.current) return;
       if (stored && riskLive.current) return;
       if (!stored) riskLive.current = true;
       setRisk(r);
@@ -100,16 +107,20 @@ export default function App() {
     }).catch((e) => { if (/503/.test(String(e))) setError("The forecast is being refreshed. Try again in a minute."); });
   }, []);
   useEffect(() => {
+    riskGen.current += 1;
+    riskLive.current = false;
+    setRisk(null);
     refreshRisk();
-  }, [refreshRisk]);
+  }, [refreshRisk, sim]);
 
   const ageHours = risk ? (Date.now() - new Date(risk.meta.generated_at).getTime()) / 3.6e6 : null;
-  const stale = ageHours !== null && ageHours > STALE_HOURS;
+  const stale = !sim && ageHours !== null && ageHours > STALE_HOURS;
 
-  // The simulator is off for now: the desk runs on the live forecast only.
-  const simRequest: SimRequest = useMemo(() => ({ mode: "storm" as const, ...DEFAULT_STORM, blocked: [] }), []);
+  // The desk: the live forecast, or in simulator mode the simulator's day, run as a drill.
+  const simRequest: SimRequest = useMemo(() => (sim ? { mode: "replay" as const, date: SIM_DATE, blocked: [] }
+    : { mode: "storm" as const, ...DEFAULT_STORM, blocked: [] }), [sim]);
 
-  const updated = risk
+  const updated = sim ? SIM_LABEL[langChoice] : risk
     ? new Date(risk.meta.generated_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST"
     : undefined;
   // Old links that ask for "drainage" or "simulator" open the Map.
@@ -127,12 +138,30 @@ export default function App() {
     <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} stale={stale} stored={riskStored}
       aboutTab={route.tab} onAbout={(tab) => goTo("about", tab)}
       staff={staff} onSignIn={() => go("login")} onSignOut={() => { signOut(); go("home"); }}
-      onSearch={() => { if (view !== "forecast") go("forecast"); }} />
+      onSearch={() => { if (view !== "forecast") go("forecast"); }}
+      sim={sim} onSim={setSim} />
+  );
+  // Simulator on: every page says so, with the way back to today.
+  const simBanner = sim && (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-accent-2 bg-saffron-soft px-4 py-2 text-[14px] md:px-6">
+      <span className="rounded-full bg-accent-2 px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-wide text-white">
+        {langChoice === "hi" ? "सिम्युलेटर चालू" : "Simulator on"}
+      </span>
+      <b className="text-saffron-ink">{SIM_LABEL[langChoice]}</b>
+      <span className="text-ink-2">
+        {langChoice === "hi"
+          ? "पूरी साइट उस दिन का गुरुग्राम दिखा रही है: उस दिन दर्ज बारिश और मौसम, अग्रिम के नियमों से। यह आज का पूर्वानुमान नहीं है।"
+          : "The whole site shows Gurugram as it was that day: the rain and weather recorded then, run through Agrim's rules. Not today's forecast."}
+      </span>
+      <button type="button" className="btn btn--sm ml-auto bg-paper" onClick={() => setSim(false)}>
+        {langChoice === "hi" ? "आज पर लौटें" : "Back to today"}
+      </button>
+    </div>
   );
   const storedNote = riskStored && ageHours !== null && view === "home" ? t(lang).storedNote(t(lang).ago(ageHours)) : null;
   const banner = <ServerBanner state={server} lang={lang} note={storedNote} />;
   // Rain trigger: while it rains in Gurugram, ask crews for field checks (not on the form itself).
-  const rainBanner = rainStatus?.rain_active && view !== "field" && (
+  const rainBanner = !sim && rainStatus?.rain_active && view !== "field" && (
     <div role="status" className="flex flex-wrap items-center gap-3 border-b border-accent bg-accent-soft px-4 py-2.5 text-[14px] md:px-6">
       <span className="font-semibold text-accent">🌧 {fieldText(lang).rainBanner}</span>
       <button type="button" className="btn btn--sm btn--primary ml-auto" onClick={() => { setFieldTrigger("rain_banner"); go("field"); }}>
@@ -177,6 +206,7 @@ export default function App() {
     return (
       <div className="flex h-full flex-col">
         {masthead}
+        {simBanner}
         {banner}
         {rainBanner}
         {errorBar}
@@ -197,12 +227,12 @@ export default function App() {
           {view === "ops" && !staffGate("ops") && deskTab === "field" && can(staff, "field:read") && <FieldReviewTab />}
           {view === "ops" && !staffGate("ops") && (deskTab === "ops" || !can(staff, "field:read")) && (
             <OpsDesk
-              source="live"
+              source={sim ? "exercise" : "live"}
               onSource={() => {}}
               risk={risk}
               riskWindow={riskWindow}
               onRiskWindow={setRiskWindow}
-              simResult={null}
+              simResult={sim ? (risk as unknown as SimResult) : null}
               simRequest={simRequest}
               onChanged={refreshRisk}
             />
@@ -220,6 +250,7 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       {masthead}
+      {simBanner}
       {banner}
       {rainBanner}
       {errorBar}

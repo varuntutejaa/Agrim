@@ -1,6 +1,7 @@
 // Live-map data: MCG's waterlogging points (static file), resident reports and route checks (Agrim API).
 import { API_URL } from "../api";
 import { authHeaders, sessionEnded } from "../auth";
+import { simDate, simNow, simOn } from "../sim";
 import type { Trip } from "./store";
 
 export type McgPoint = {
@@ -32,9 +33,13 @@ export async function fetchMcgPoints(): Promise<McgFile> {
 }
 
 export async function fetchPosts(hours = 168): Promise<Post[]> {
-  const res = await fetch(`${API_URL}/community/posts?hours=${hours}&limit=100`);
+  const res = await fetch(`${API_URL}/community/posts?hours=${simOn() ? 24 * 30 : hours}&limit=100`);
   if (!res.ok) throw new Error(await detail(res));
-  return (await res.json()).posts;
+  const posts: Post[] = (await res.json()).posts;
+  if (!simOn()) return posts;
+  // Simulator: only reports from the `hours` before "now" on the simulator's day.
+  const until = simNow().getTime(), since = until - hours * 3600_000;
+  return posts.filter((p) => { const t = new Date(p.created_at).getTime(); return t >= since && t <= until; });
 }
 
 export async function fetchStaffPosts(): Promise<Post[]> {
@@ -69,6 +74,8 @@ export async function sendPost(body: NewPost): Promise<Post> {
 
 export async function checkRoute(q: { from?: string; to?: string; from_lat?: number; from_lon?: number; to_lat?: number; to_lon?: number }): Promise<Trip> {
   const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+  const d = simDate();
+  if (d) params.set("sim_date", d);
   let res: Response;
   try {
     res = await fetch(`${API_URL}/routes/check?${params}`);

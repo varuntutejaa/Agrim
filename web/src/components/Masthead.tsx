@@ -46,6 +46,8 @@ type Props = {
   onSignIn?: () => void;
   onSignOut?: () => void;
   onSearch?: () => void;   // a place was picked in the top search
+  sim?: boolean;           // simulator mode: the site shows a past day (sim.ts)
+  onSim?: (on: boolean) => void;
 };
 
 // A− A A+: scales the reading panels (see .text-scale in index.css), remembered in this browser.
@@ -99,7 +101,7 @@ function useMarker(dep: unknown) {
 }
 
 export default function Masthead({ view, onView, updated, lang, onLang, stale = false, stored = false,
-  mapState, onMapMode, aboutTab, onAbout, staff = null, onSignIn, onSignOut, onSearch }: Props) {
+  mapState, onMapMode, aboutTab, onAbout, staff = null, onSignIn, onSignOut, onSearch, sim = false, onSim }: Props) {
   const s = t(lang);
   const nav = useActiveInView<HTMLElement>(view);
   const [zoom, setZoom] = useTextZoom();
@@ -120,7 +122,8 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
     key: k, label, note, checked: view === "about" && aboutTab === k, onSelect: () => onAbout(k),
   })) : null;
 
-  const statusTone = stored || stale ? "warn" : "live";
+  const statusTone = sim || stored || stale ? "warn" : "live";
+  const statusWord = sim ? s.staff.simPill : stored ? s.storedLabel : stale ? s.nav.old : s.nav.liveShort;
   return (
     <header className="bg-paper text-ink">
       {/* Tricolour band */}
@@ -197,7 +200,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
         {updated && (
           <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] md:hidden ${statusTone === "warn" ? "border-accent-2 bg-saffron-soft font-semibold text-saffron-ink" : "border-rule text-ink-2"}`}>
             <span className={`inline-block h-1.5 w-1.5 rounded-full ${statusTone === "warn" ? "bg-accent-2" : "bg-dot-green"}`} aria-hidden />
-            {stored ? s.storedLabel : stale ? s.nav.old : s.nav.liveShort} · {updated.split(",")[0]}
+            {statusWord} · {sim ? updated : updated.split(",")[0]}
           </span>
         )}
       </div>
@@ -226,14 +229,19 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
                 </div>
                 {key === "about" && (
                   <>
-              {/* The simulator: shown, but switched off for now (no simulated data anywhere on the site). */}
-              <div className="nav-item" title={s.staff.simOffNote}>
-                <span className="nav-link cursor-not-allowed opacity-50" aria-disabled="true" role="link" aria-label={`${s.tabs.simulator}: ${s.staff.simOffNote}`}>
+              {/* The simulator: a switch, not a page. On, the whole site shows a past day (sim.ts). */}
+              <div className={`nav-item ${sim ? "bg-accent-2/90" : ""}`} title={sim ? s.staff.simOnNote : s.staff.simOffNote}>
+                <button type="button" className="nav-link" aria-pressed={sim} onClick={() => onSim?.(!sim)}
+                  aria-label={`${s.tabs.simulator}: ${sim ? s.staff.simOnNote : s.staff.simOffNote}`}>
                   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"
                     strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON.simulator}</svg>
                   <span>{s.tabs.simulator}</span>
-                  <span className="rounded-full border border-white/40 px-1.5 text-[10px] font-bold uppercase tracking-wide">{s.staff.simOff}</span>
-                </span>
+                  {/* the switch */}
+                  <span className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors ${sim ? "border-white bg-white" : "border-white/50 bg-white/10"}`} aria-hidden>
+                    <span className={`absolute h-3.5 w-3.5 rounded-full transition-all ${sim ? "left-[18px] bg-accent-2" : "left-[2px] bg-white/80"}`} />
+                  </span>
+                  <span className="text-[11px] font-bold uppercase tracking-wide">{sim ? s.staff.simOn : s.staff.simOff}</span>
+                </button>
               </div>
                   </>
                 )}
@@ -245,7 +253,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
           {updated && (
             <span className={`nav-status hidden md:inline-flex ${statusTone === "warn" ? "is-warn" : ""}`} role="status">
               <span className={`inline-block h-2 w-2 rounded-full ${statusTone === "warn" ? "bg-accent-2" : "live-dot bg-dot-green"}`} aria-hidden />
-              <span className="font-semibold">{stored ? s.storedLabel : stale ? s.nav.old : s.nav.liveShort}</span>
+              <span className="font-semibold">{statusWord}</span>
               <span className="opacity-80">· {updated}</span>
             </span>
           )}

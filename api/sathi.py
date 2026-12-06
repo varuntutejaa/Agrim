@@ -55,7 +55,8 @@ Answer only from the DATA below.
 - Safety you may always give: don't drive or walk through water when you can't see the bottom, keep away from open drains and fallen electric wires, call 112 in an emergency.
 - Keep answers short: at most 6 lines, plain text, simple "- " bullets if needed, no tables, no markdown headings.
 - Reply in the language of the question (Hindi in Devanagari when the question is in Hindi or Hinglish).
-- Never ask for or repeat names, phone numbers or home addresses."""
+- Never ask for or repeat names, phone numbers or home addresses.
+- If DATA starts with SIMULATOR ON, answer as if today were that date, and say once that the simulator is on: it replays the rain recorded that day, it is not today's forecast."""
 
 
 # ---- data sheet --------------------------------------------------------------------------------
@@ -168,19 +169,26 @@ def find_trip(question: str) -> tuple[str, str] | None:
 
 
 def data_sheet(question: str, result: dict | None, rain: dict | None, now: datetime | None = None,
-               trip: dict | None = None) -> tuple[str, str | None]:
+               trip: dict | None = None, sim_date: str | None = None) -> tuple[str, str | None]:
     """The facts the model may use, as plain text. Returns (sheet, forecast time)."""
     from model.alerts import citizen_items, underpasses_near_red
     lines: list[str] = []
     gen = None
+    if sim_date:
+        day = datetime.fromisoformat(f"{sim_date}T12:00:00+05:30").strftime("%d %b %Y")
+        lines.append(f"SIMULATOR ON: treat today as {day}. Everything below is Gurugram as it was that day: the rain recorded "
+                     f"then, run through Agrim's rules (a replay, not a forecast made in advance).")
     if not result:
         lines.append("FORECAST: not available right now.")
     else:
         gen = result.get("meta", {}).get("generated_at")
-        now = now or datetime.now(IST)
-        age_h = (now - datetime.fromisoformat(gen)).total_seconds() / 3600 if gen else None
-        old = f" This forecast is OLD ({age_h:.0f} hours)." if age_h is not None and age_h > STALE_H else ""
-        lines.append(f"FORECAST: Agrim pilot, made {_fmt_time(gen)}.{old}")
+        if sim_date:
+            lines.append(f"FORECAST: Agrim's rules on the rain recorded on {day} (next 24 h) and the day after (day 2).")
+        else:
+            now = now or datetime.now(IST)
+            age_h = (now - datetime.fromisoformat(gen)).total_seconds() / 3600 if gen else None
+            old = f" This forecast is OLD ({age_h:.0f} hours)." if age_h is not None and age_h > STALE_H else ""
+            lines.append(f"FORECAST: Agrim pilot, made {_fmt_time(gen)}.{old}")
         for window, label in (("next_24h", "Next 24 hours"), ("day_2", "Day 2 (24 to 48 hours)")):
             items = citizen_items(result, window)
             if items:
@@ -201,7 +209,12 @@ def data_sheet(question: str, result: dict | None, rain: dict | None, now: datet
         if under:
             lines.append("Underpasses near a Red place (OpenStreetMap):")
             lines += [f"- {u['name']}, {u['km']} km from {u['near']}" for u in under[:8]]
-    if rain:
+    if sim_date and result:
+        w = [h["windows"]["next_24h"]["rain"] for h in result.get("hotspots", []) if h.get("scored")]
+        if w:
+            lines.append(f"RAIN ON {day} (recorded): up to {max(x['rain_24h'] for x in w)} mm in 24 hours, "
+                         f"heaviest hour {max(x['peak1h'] for x in w)} mm.")
+    elif rain:
         if rain.get("rain_active"):
             lines.append(f"RAIN NOW: yes, up to {rain.get('max_mm_per_h')} mm/h around {_fmt_time(rain.get('at_time'))}.")
         else:
@@ -268,6 +281,7 @@ class Msg(BaseModel):
 class ChatIn(BaseModel):
     messages: list[Msg] = Field(min_length=1, max_length=20)
     lang: Literal["en", "hi"] = "en"
+    sim_date: str | None = Field(default=None, pattern=r"^20\d\d-\d\d-\d\d$")   # the website's simulator mode
 
 
 def _groq(key: str, body: dict, timeout: int = 30):
@@ -313,15 +327,14 @@ def chat(body: ChatIn, request: Request):
     if not _allowed(request.client.host if request.client else "-"):
         raise HTTPException(429, "Too many questions just now. Please wait a few minutes.")
     question = body.messages[-1].content
-    from api import field, scheduler
-    try:
-        result = scheduler.ensure_forecast()
-    except Exception:
-        result = None
-    try:
-        rain = field.rain_status()
-    except Exception:
-        rain = None
+    from api import field, routes
+    result = routes.forecast_for(body.sim_date)
+    rain = None
+    if not body.sim_date:
+        try:
+            rain = field.rain_status()
+        except Exception:
+            rain = None
     model = _model()
     trip = None
     if re.search("[\u0900-\u097f]", question):         # Hindi: the model gives English place names for the search
@@ -329,14 +342,13 @@ def chat(body: ChatIn, request: Request):
     else:
         places = find_trip(question) or (extract_trip(key, model, question) if ROUTE_WORDS.search(question) else None)
     if places:
-        from api import routes
         try:
-            trip = routes.check(*_found(routes, places), result, routes.recent_posts())
+            trip = routes.check(*_found(routes, places), result, routes.recent_posts(sim_date=body.sim_date))
         except routes.RouteError as e:
             trip = {"error": str(e)}
         except requests.RequestException:
             trip = {"error": "the routing service didn't answer just now"}
-    sheet, gen = data_sheet(question, result, rain, trip=trip)
+    sheet, gen = data_sheet(question, result, rain, trip=trip, sim_date=body.sim_date)
     lang_note = "The page is in Hindi." if body.lang == "hi" else "The page is in English."
     messages = [{"role": "system", "content": f"{RULES}\n{lang_note}\n\nDATA:\n{sheet}"}]
     messages += [m.model_dump() for m in body.messages[-(HISTORY_TURNS + 1):]]

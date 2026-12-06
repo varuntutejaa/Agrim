@@ -31,6 +31,7 @@ TIMEOUT_S = 120          # a sleeping free server takes up to a minute to answer
 GETS = {
     "hotspots": "/hotspots",
     "forecast": "/forecast/latest",
+    "forecast_sim": "/forecast/at?date=2026-08-23",   # simulator mode (web/src/sim.ts SIM_DATE)
     "rain": "/rain/latest",
     "critical": "/network/critical",
     "sensors": "/sensors/proposed",

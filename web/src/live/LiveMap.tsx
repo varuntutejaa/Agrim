@@ -8,7 +8,8 @@
 //   the outline of Gurugram district (OpenStreetMap); click any spot for its live details
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchHotspots, fetchRisk, liveOrStored } from "../api";
+import { fetchHotspots, fetchRisk, fetchRiskAt, liveOrStored } from "../api";
+import { SIM_DATE, SIM_LABEL, useSim } from "../sim";
 import type { Lang } from "../i18n";
 import type { HotspotCollection, RiskResult } from "../types";
 import { type McgPoint, type Post, checkRoute, fetchMcgPoints, fetchPosts } from "./api";
@@ -29,6 +30,7 @@ const T = {
   en: {
     title: "Live map", sub: "Real data only: Agrim's forecast, MCG's waterlogging points, residents' reports. All of Gurugram district (dashed line); click any spot for its weather.",
     made: "Agrim forecast made", old: "old", agrim: "Agrim forecast hotspots", mcg: "MCG waterlogging points",
+    simLine: (d: string) => `Simulator: Agrim's rules on the rain recorded on ${d}`,
     posts: "Residents' reports, last 48 h", approx: "white ring = approximate place", me: "Show my live location",
     meOn: "Your live location is on", meDenied: "Location permission was refused in this browser.",
     trip: "Check a trip", from: "From", to: "To", useMe: "Use my location", go: "Show routes", busy: "Checking…",
@@ -39,6 +41,7 @@ const T = {
   hi: {
     title: "लाइव नक्शा", sub: "सिर्फ़ असली डेटा: अग्रिम पूर्वानुमान, MCG की जलभराव जगहें, लोगों की रिपोर्ट। पूरा गुरुग्राम ज़िला (डैश लाइन); किसी भी जगह क्लिक करें।",
     made: "अग्रिम पूर्वानुमान बना", old: "पुराना", agrim: "अग्रिम पूर्वानुमान हॉटस्पॉट", mcg: "MCG जलभराव जगहें",
+    simLine: (d: string) => `सिम्युलेटर: ${d} को दर्ज बारिश पर अग्रिम के नियम`,
     posts: "लोगों की रिपोर्ट, पिछले 48 घंटे", approx: "सफ़ेद घेरा = अनुमानित जगह", me: "मेरी लाइव लोकेशन दिखाएँ",
     meOn: "आपकी लाइव लोकेशन चालू है", meDenied: "इस ब्राउज़र में लोकेशन की अनुमति नहीं मिली।",
     trip: "यात्रा जाँचें", from: "कहाँ से", to: "कहाँ तक", useMe: "मेरी लोकेशन", go: "रास्ते दिखाएँ", busy: "जाँच हो रही है…",
@@ -70,16 +73,22 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
   const [tripBusy, setTripBusy] = useState(false);
   const [tripErr, setTripErr] = useState<string | null>(null);
 
-  // Data: the live forecast (stored copy while the server wakes), MCG points, residents' reports.
+  // Data: the forecast (live, or the simulator's day; a stored copy while the server wakes),
+  // MCG points and residents' reports (as of the simulator's day when it is on).
+  const sim = useSim();
   useEffect(() => {
-    liveOrStored(fetchRisk, "forecast", (r) => setRisk(r)).catch(() => {});
     liveOrStored(fetchHotspots, "hotspots", setHotspots).catch(() => {});
     fetchMcgPoints().then((f) => setMcg(f.points)).catch(() => {});
-    const load = () => fetchPosts(48).then(setPosts).catch(() => {});
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    setRisk(null);
+    liveOrStored(sim ? () => fetchRiskAt(SIM_DATE) : fetchRisk, sim ? "forecast_sim" : "forecast", (r) => { if (alive) setRisk(r); }).catch(() => {});
+    const load = () => fetchPosts(48).then((p) => { if (alive) setPosts(p); }).catch(() => {});
     load();
     const t = setInterval(load, 2 * 60_000);
-    return () => clearInterval(t);
-  }, []);
+    return () => { alive = false; clearInterval(t); };
+  }, [sim]);
 
   // Live location: starts by itself only if this browser already allowed it.
   const startWatch = () => {
@@ -234,7 +243,10 @@ export default function LiveMap({ lang, focus }: { lang: Lang; focus?: string | 
       <section aria-label={s.title} className="absolute left-4 top-4 z-10 max-h-[calc(100%-170px)] w-[340px] overflow-y-auto rounded-card border border-rule bg-paper/95 p-4 shadow-lg backdrop-blur">
         <h2 className="text-[17px] font-bold text-accent">{s.title}</h2>
         <p className="mt-0.5 text-[12.5px] text-ink-2">{s.sub}</p>
-        {risk && (
+        {risk && sim && (
+          <p className="mt-2 text-[12.5px] font-semibold text-saffron-ink">{s.simLine(SIM_LABEL[lang])}</p>
+        )}
+        {risk && !sim && (
           <p className={`mt-2 text-[12.5px] ${ageH !== null && ageH > 12 ? "font-semibold text-saffron-ink" : "text-ink-2"}`}>
             {s.made} {fmtIst(risk.meta.generated_at)} IST{ageH !== null && ageH > 12 ? ` (${Math.round(ageH)} h ${s.old})` : ""}
           </p>

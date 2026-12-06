@@ -4,6 +4,7 @@
 // screenshots, and the ways in. Nothing simulated. Motion stops for "reduce motion" visitors.
 import { useEffect, useState } from "react";
 import { fetchMcgPoints, fetchPosts } from "../live/api";
+import { SIM_LABEL, useSim } from "../sim";
 import type { HotspotRisk, RiskLevel, RiskResult, View } from "../types";
 import { LEVEL_BG, LEVEL_LABEL } from "../risk";
 import { t } from "../i18n";
@@ -30,18 +31,20 @@ function Status({ level }: { level: RiskLevel }) {
 /** Today's forecast as a board: counts that count up, then the hotspots most at risk (each opens on the map). */
 function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; ageHours: number | null; stored: boolean; openMap: Props["openMap"] }) {
   const [ref, seen] = useInView<HTMLElement>();
+  const sim = useSim();
   const c = risk?.meta.counts.next_24h;
   const rows = (risk?.hotspots ?? []).filter((h): h is Extract<HotspotRisk, { scored: true }> => h.scored).slice(0, BOARD_ROWS);
   const updated = risk && new Date(risk.meta.generated_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-  const old = ageHours !== null && ageHours > 12;
+  const old = !sim && ageHours !== null && ageHours > 12;
   const ago = ageHours !== null ? t("en").ago(ageHours) : "";
   const live = risk && !old && !stored;
   return (
     <figure ref={ref} className="plate relative z-10 m-0 w-full" aria-label="Today's forecast board">
       <div className="flex items-baseline justify-between gap-4 border-b border-ink-rule px-5 py-4">
         <span className="flex items-center gap-2.5 text-[18px] font-display font-medium tracking-[-0.02em]">
-          {live && <span className="live-dot inline-block h-2.5 w-2.5 rounded-full bg-dot-green" aria-hidden />}
-          {risk && (old || stored) ? `Forecast of ${updated}` : "Today, next 24 h"}
+          {sim ? <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent-2" aria-hidden />
+            : live && <span className="live-dot inline-block h-2.5 w-2.5 rounded-full bg-dot-green" aria-hidden />}
+          {sim ? `Simulator · ${SIM_LABEL.en}` : risk && (old || stored) ? `Forecast of ${updated}` : "Today, next 24 h"}
         </span>
         <span className="text-[13px] text-paper-dim">Gurugram</span>
       </div>
@@ -87,7 +90,8 @@ function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; a
             </tbody>
           </table>
           <figcaption className={`border-t border-ink-rule px-5 py-3 text-[13px] ${old || stored ? "font-semibold text-accent-2" : "text-paper-dim"}`}>
-            {stored ? "Stored copy" : "Live forecast"}, updated {updated} IST{old || stored ? ` (${ago})` : ""}. The {rows.length} hotspots most at risk; click one to see it on the map.
+            {sim ? `Simulator: Agrim's rules on the rain recorded on ${SIM_LABEL.en}, not today's forecast.`
+              : `${stored ? "Stored copy" : "Live forecast"}, updated ${updated} IST${old || stored ? ` (${ago})` : ""}.`} The {rows.length} hotspots most at risk; click one to see it on the map.
           </figcaption>
         </>
       ) : (
@@ -104,10 +108,9 @@ function Numbers({ risk }: { risk: RiskResult | null }) {
   const [ref, seen] = useInView<HTMLDListElement>();
   const [mcg, setMcg] = useState<number | null>(null);
   const [reports, setReports] = useState<number | null>(null);
-  useEffect(() => {
-    fetchMcgPoints().then((f) => setMcg(f.points.length)).catch(() => {});
-    fetchPosts(168).then((p) => setReports(p.length)).catch(() => {});
-  }, []);
+  const sim = useSim();
+  useEffect(() => { fetchMcgPoints().then((f) => setMcg(f.points.length)).catch(() => {}); }, []);
+  useEffect(() => { fetchPosts(168).then((p) => setReports(p.length)).catch(() => {}); }, [sim]);
   const mapped = risk ? risk.hotspots.filter((h) => h.scored).length : 0;
   const models = risk?.meta.forecast_models.length ?? 0;
   const items: [number, string, string][] = [
