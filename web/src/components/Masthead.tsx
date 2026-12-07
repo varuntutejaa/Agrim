@@ -1,5 +1,5 @@
 // The header on every page: one row with the Agrim logo, the main pages, place search, the
-// Live / Storm replay switch, the language and staff sign-in.
+// Live / Storm replay switch, the language and MCG sign-in.
 // On phones and small tablets the pages, search and switches move into a menu.
 // Public pages (Home, Map, Community, About) are open to everyone. MCG staff sign in from the
 // button on the right; their pages appear only for the roles that may use them (api/auth.py).
@@ -57,7 +57,7 @@ const ABOUT_ITEMS: Record<Lang, [AboutTab, string][]> = {
 };
 
 const linkClass = (current: boolean) =>
-  `inline-flex h-9 items-center gap-1.5 rounded-inner px-3 text-[14.5px] font-semibold transition-colors ${
+  `inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-inner px-2.5 text-[14.5px] font-semibold xl:px-3 transition-colors ${
     current ? "bg-accent-soft text-accent" : "text-ink-2 hover:bg-paper-2 hover:text-ink"}`;
 
 /** Live or the historical storm replay, as two segments. */
@@ -152,13 +152,13 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
         className="sr-only z-50 rounded-inner bg-accent px-3 py-2 font-semibold text-accent-ink focus:not-sr-only focus:absolute focus:left-3 focus:top-2">
         {s.skip}
       </a>
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-3 px-4 lg:gap-6 lg:px-7">
+      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-3 px-4 lg:gap-4 lg:px-5 xl:gap-6 xl:px-7">
         <button type="button" onClick={() => { setMenu(false); setFinder(false); onView("home"); }} aria-label={s.homeLabel} className="shrink-0 rounded-inner text-left">
           <Logo tagline={s.subtitle} />
         </button>
 
         {/* Main pages (computers). */}
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Main" className="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1">
           {PUBLIC_KEYS.map((key) => key === "about" ? (
             <NavMenu key={key} label={s.tabs.about} items={aboutItems} trigger={s.tabs.about}
               triggerClass={linkClass(view === "about")} />
@@ -178,10 +178,10 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
           )}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 xl:gap-2">
           {/* Search: a box on wide screens, a button with a popover on mid-size ones. */}
-          <div className="hidden w-[215px] 2xl:block">
-            <PlaceSearch lang={lang} onPicked={picked} onMap={() => picked(null)} />
+          <div className="hidden w-[250px] 2xl:block">
+            <PlaceSearch lang={lang} onPicked={picked} onMap={() => picked(null)} placeholder={s.searchShort} />
           </div>
           <div ref={finderBox} className="2xl:hidden">
             <button ref={searchTrigger} type="button" onClick={() => { setMenu(false); setFinder((f) => !f); }} aria-expanded={finder} aria-label={s.search}
@@ -216,7 +216,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
                 </p>} />
             ) : onSignIn && (
               <button type="button" onClick={onSignIn} aria-current={view === "login" ? "page" : undefined}
-                className="btn btn--primary min-h-10 rounded-full px-4 text-[13.5px]">
+                className="btn btn--primary min-h-10 whitespace-nowrap rounded-full px-3.5 text-[13.5px] xl:px-4">
                 {s.staff.login}
               </button>
             )}

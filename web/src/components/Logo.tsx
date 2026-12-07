@@ -17,7 +17,7 @@ export default function Logo({ tagline, className = "" }: { tagline?: string; cl
       <LogoMark className="h-8 w-8 shrink-0" />
       <span className="min-w-0 leading-none">
         <span className="block text-[19px] font-bold tracking-[-0.02em] text-ink">Agrim</span>
-        {tagline && <span className="mt-0.5 block truncate text-[11.5px] font-medium text-muted">{tagline}</span>}
+        {tagline && <span className="mt-0.5 block truncate pb-px text-[11.5px] font-medium leading-[1.3] text-muted">{tagline}</span>}
       </span>
     </span>
   );

@@ -7,6 +7,7 @@ import { API_URL } from "../api";
 import type { Lang } from "../i18n";
 import { type Trip, setTrip } from "../live/store";
 import { SIM_LABEL, simDate } from "../sim";
+import { LogoMark } from "./Logo";
 
 type Msg = { role: "user" | "assistant"; content: string; trip?: Trip };
 const KEY = "agrim.sathi";
@@ -21,6 +22,7 @@ const TEXT = {
     note: "AI answers from the MCG risk engine's levels and MCG's hotspot list; they can be wrong. Not an official MCG service. Emergency: 112.",
     privacy: "Your question is sent to an AI service (Groq) to write the answer. Don't type names or phone numbers.",
     off: "Agrim Sathi isn't switched on yet: the server needs its AI key.",
+    tipTag: "AI helper", tipBody: "Agrim's chat assistant. Ask which roads to avoid, or whether a place may waterlog, in English or Hindi.", tipCta: "Click to start a chat",
     failed: "Couldn't get an answer. Please try again.", forecast: "Risk engine run on the forecast of", replay: "Historical storm replay of", showRoutes: "Show routes on map",
   },
   hi: {
@@ -32,6 +34,7 @@ const TEXT = {
     note: "जवाब AI से, MCG रिस्क इंजन के जोखिम स्तरों और MCG की सूची के आधार पर; गलत भी हो सकते हैं। यह MCG की आधिकारिक सेवा नहीं है। आपातकाल: 112।",
     privacy: "जवाब लिखने के लिए आपका सवाल एक AI सेवा (Groq) को भेजा जाता है। नाम या फ़ोन नंबर न लिखें।",
     off: "अग्रिम साथी अभी चालू नहीं है: सर्वर को AI कुंजी चाहिए।",
+    tipTag: "AI सहायक", tipBody: "अग्रिम का चैट सहायक। पूछिए किन सड़कों से बचें, या कहीं जलभराव हो सकता है क्या, हिंदी या अंग्रेज़ी में।", tipCta: "चैट शुरू करने के लिए क्लिक करें",
     failed: "जवाब नहीं मिला। फिर से कोशिश करें।", forecast: "रिस्क इंजन, इस पूर्वानुमान पर:", replay: "तूफ़ान का ऐतिहासिक रीप्ले:", showRoutes: "नक्शे पर रास्ते देखें",
   },
 };
@@ -160,8 +163,25 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
         </section>
       )}
 
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={s.openLabel}
-        className="sathi-launch fixed bottom-5 right-5 z-[60] flex h-12 w-12 items-center justify-center gap-2.5 rounded-full bg-accent text-accent-ink shadow-xl ring-4 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-offset-4 sm:h-14 sm:w-auto sm:pl-3 sm:pr-5">
+      {/* The launcher, with a branded card on hover or keyboard focus so people know what it is. */}
+      <div className="sathi-launch group fixed bottom-5 right-5 z-[60]">
+      {!open && (
+        <div role="tooltip" id="sathi-tip"
+          className="pointer-events-none absolute bottom-full right-0 mb-3 w-[272px] translate-y-1 rounded-card border border-rule bg-paper p-3.5 opacity-0 shadow-[var(--shadow-pop)] transition duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+          <div className="flex items-center gap-2.5">
+            <LogoMark className="h-9 w-9 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[15px] font-bold leading-tight text-ink">{s.title}</p>
+              <span className="mt-0.5 inline-block rounded-full bg-accent-soft px-2 py-px text-[11px] font-semibold text-accent">{s.tipTag}</span>
+            </div>
+          </div>
+          <p className="mt-2.5 text-[13px] leading-snug text-ink-2">{s.tipBody}</p>
+          <p className="mt-2 text-[12px] font-semibold text-accent">{s.tipCta} →</p>
+          <span className="absolute -bottom-[7px] right-7 h-3 w-3 rotate-45 border-b border-r border-rule bg-paper" aria-hidden />
+        </div>
+      )}
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={s.openLabel} aria-describedby={open ? undefined : "sathi-tip"}
+        className="relative flex h-12 w-12 items-center justify-center gap-2.5 rounded-full bg-accent text-accent-ink shadow-xl ring-4 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-offset-4 sm:h-14 sm:w-auto sm:pl-3 sm:pr-5">
         <span className="grid h-9 w-9 place-items-center rounded-full bg-white/15" aria-hidden>
           {open
             ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -169,6 +189,7 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
         </span>
         <span className="hidden text-[15px] font-bold sm:inline">{s.open}</span>
       </button>
+      </div>
     </>
   );
 }
