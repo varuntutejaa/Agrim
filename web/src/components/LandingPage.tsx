@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { type EngineState, COLOR, LEVELS, RANK, SHORT, STATUS, byMcgId, countPoints, fmtIst, label } from "../engine";
 import type { Lang } from "../i18n";
-import { type McgPoint, type Post, fetchMcgPoints, fetchPosts } from "../live/api";
+import { type McgPoint, type Post, fetchMcgPoints, fetchPosts, photoSrc } from "../live/api";
 import { setPlace } from "../live/store";
 import type { View } from "../types";
 import PlaceSearch from "./PlaceSearch";
@@ -41,6 +41,10 @@ const COPY = {
     reportsUnavailable: "Couldn't load recent reports.",
     reportsLoading: "Loading reports…",
     kinds: { waterlogging: "Waterlogging", drain_blocked: "Blocked drain", road_blocked: "Road blocked", other: "Resident report" },
+    depths: { ankle: "Ankle deep", knee: "Knee deep", waist: "Waist deep", vehicles_stuck: "Vehicles stuck" },
+    by: "Reported by",
+    fullPhoto: "Open the full photo",
+    onMap: "Show on map",
   },
   hi: {
     city: "गुरुग्राम, हरियाणा",
@@ -68,6 +72,10 @@ const COPY = {
     reportsUnavailable: "हाल की रिपोर्टें लोड नहीं हो सकीं।",
     reportsLoading: "रिपोर्ट लोड हो रही हैं…",
     kinds: { waterlogging: "जलभराव", drain_blocked: "नाला बंद", road_blocked: "सड़क बंद", other: "निवासी की रिपोर्ट" },
+    depths: { ankle: "टखने तक", knee: "घुटने तक", waist: "कमर तक", vehicles_stuck: "गाड़ियाँ फँसीं" },
+    by: "रिपोर्ट की",
+    fullPhoto: "पूरी फ़ोटो खोलें",
+    onMap: "नक्शे पर देखें",
   },
 };
 
@@ -167,7 +175,7 @@ function Outlook({ engine, lang, openMap }: Omit<Props, "go">) {
   );
 }
 
-function RecentReports({ lang, go }: Pick<Props, "lang" | "go">) {
+function RecentReports({ lang, go, openMap }: Pick<Props, "lang" | "go" | "openMap">) {
   const s = COPY[lang];
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -187,10 +195,31 @@ function RecentReports({ lang, go }: Pick<Props, "lang" | "go">) {
       {posts?.length ? (
         <ul className="mt-4 grid gap-3 md:grid-cols-3">
           {posts.map((post) => (
-            <li key={post.id} className="min-w-0 rounded-card border border-rule bg-paper p-4 shadow-sm">
-              <p className="text-xs font-semibold text-muted">{fmtIst(post.created_at, lang)} · {s.unverified}</p>
-              <h3 className="mt-2 text-[16px] font-bold">{post.place_name || s.kinds[post.kind]}</h3>
-              <p className="mt-1 line-clamp-2 break-words text-sm text-ink-2">{post.note}</p>
+            <li key={post.id} className="flex min-w-0 flex-col overflow-hidden rounded-card border border-rule bg-paper shadow-sm">
+              <a href={photoSrc(post.photo_url)} target="_blank" rel="noreferrer" className="block bg-paper-3" title={s.fullPhoto}>
+                <img src={photoSrc(post.photo_url)} alt={`${s.kinds[post.kind]}${post.place_name ? `, ${post.place_name}` : ""}`}
+                  loading="lazy" className="aspect-[4/3] w-full object-cover" />
+              </a>
+              <div className="flex flex-1 flex-col p-4">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <b className="text-[15px]">{s.kinds[post.kind]}</b>
+                  {post.depth && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent">{s.depths[post.depth]}</span>}
+                  <span className="tag ml-auto">{s.unverified}</span>
+                </p>
+                {post.place_name && (
+                  <h3 className="mt-2 flex items-start gap-1.5 text-[16px] font-bold">
+                    <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{post.place_name}
+                  </h3>
+                )}
+                <p className="mt-2 whitespace-pre-line break-words text-sm text-ink-2">{post.note}</p>
+                <p className="mt-3 text-xs text-muted">{fmtIst(post.created_at, lang)} · {s.by} {post.display_name}</p>
+                <div className="mt-auto pt-3">
+                  <button type="button" className="btn btn--sm" onClick={() => {
+                    setPlace({ name: post.place_name || s.kinds[post.kind], label: post.place_name || "", lat: post.lat, lon: post.lon, kind: "community", ref: post.id });
+                    openMap({});
+                  }}>{s.onMap}</button>
+                </div>
+              </div>
             </li>
           ))}
         </ul>
@@ -235,7 +264,7 @@ export default function LandingPage({ engine, lang, go, openMap }: Props) {
       <div className="relative z-10 mx-auto -mt-8 max-w-[1280px] px-5 sm:px-8 md:-mt-12">
         <Outlook engine={engine} lang={lang} openMap={openMap} />
       </div>
-      <RecentReports key={String(engine.sim)} lang={lang} go={go} />
+      <RecentReports key={String(engine.sim)} lang={lang} go={go} openMap={openMap} />
     </>
   );
 }
