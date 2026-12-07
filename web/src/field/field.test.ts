@@ -1,6 +1,6 @@
 // Field Report form rules and the offline queue. All inputs are SYNTHETIC test values.
 import { describe, expect, it } from "vitest";
-import { type FieldForm, type Spot, buildPayload, emptyForm, haversineM, istIso, nearestSpot, riskyFirst, validate } from "./logic";
+import { type FieldForm, type Spot, buildPayload, emptyForm, haversineM, istIso, riskyFirst, validate } from "./logic";
 import { SendError, enqueue, flush, memoryStore } from "./queue";
 
 const HHC: Spot = { location_id: "H002", name: "Hero Honda Chowk", lat: 28.436014, lon: 77.010327, alert_level: "ORANGE" };
@@ -61,8 +61,7 @@ describe("GPS distance to the chosen spot", () => {
     expect(c.warnings).not.toContain("far");
     expect(c.distance).toBeLessThan(300);
   });
-  it("suggests the nearest spot and lists Severe, then High, first", () => {
-    expect(nearestSpot(SPOTS, SC.lat + 0.0005, SC.lon)?.spot.location_id).toBe("H003");
+  it("lists Severe, then High, first", () => {
     expect(riskyFirst(SPOTS).map((s) => s.alert_level)).toEqual(["RED", "ORANGE"]);
   });
 });

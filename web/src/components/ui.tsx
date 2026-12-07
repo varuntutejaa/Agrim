@@ -1,11 +1,6 @@
-// Small shared pieces of the Agrim look: labels, choice cells, sliders, the
+// Small shared pieces of the Agrim look: choice cells and the
 // exercise band. Signage rules: square 2px borders, one face, words over colour.
 import { type ReactNode, useEffect, useRef } from "react";
-
-/** A label or caption: the body face, a step smaller, sentence case. */
-export function Label({ children, className = "", as: Tag = "div" }: { children: ReactNode; className?: string; as?: "div" | "span" | "h3" | "p" }) {
-  return <Tag className={`label ${className}`}>{children}</Tag>;
-}
 
 /** In a row that scrolls sideways, bring the chosen cell into view (sideways only, never the page). */
 export function useActiveInView<T extends HTMLElement>(dep: unknown) {
@@ -56,44 +51,6 @@ export function TextTabs<K extends string>({
   );
 }
 
-/** Labelled slider with its figure set large, like a sign. */
-export function Slider({
-  label, value, min, max, step = 1, unit, onChange, note,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  unit: string;
-  onChange: (v: number) => void;
-  note?: ReactNode;
-}) {
-  const fill = `${((value - min) / (max - min)) * 100}%`;
-  return (
-    <label className="block">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[14px] font-medium text-ink">{label}</span>
-        <span className="text-[28px] font-display font-medium leading-none tracking-[-0.02em] text-ink">
-          {value}
-          {"\u00a0"}<span className="text-[13px] font-medium tracking-normal text-muted">{unit}</span>
-        </span>
-      </div>
-      <input
-        type="range"
-        className="agrim-range mt-2"
-        style={{ ["--fill" as string]: fill }}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-      {note && <div className="mt-1 text-[13px] text-muted">{note}</div>}
-    </label>
-  );
-}
-
 /** "EXERCISE / अभ्यास" from the server, shown in sentence case on its exercise plate. */
 const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
@@ -108,8 +65,4 @@ export function ExerciseBand({ label, note, compact = false, className = "" }: {
       {note && <span className="text-[13px] text-paper-dim">{note}</span>}
     </div>
   );
-}
-
-export function Rule({ className = "", strong = false }: { className?: string; strong?: boolean }) {
-  return <hr className={`m-0 border-0 ${strong ? "border-t border-rule" : "border-t border-rule"} ${className}`} />;
 }

@@ -7,7 +7,7 @@ from typing import Literal
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
-from api import engine, engine_live, engine_view, risk
+from api import engine, engine_live, risk
 
 router = APIRouter(prefix="/engine")
 

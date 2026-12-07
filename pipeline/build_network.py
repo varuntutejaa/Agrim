@@ -50,9 +50,8 @@ from shapely.ops import unary_union
 from pyproj import Transformer
 
 from pipeline import raster_grid as g
-from pipeline.fetch_rain_forecast import build_grid
 from pipeline.config import (
-    BUILTUP_TIF, DEM_BBOX, DEM_DIR, DEM_TIF, HOTSPOTS_CSV, NETWORK_DIR, TIMEZONE, WATERWAYS_GEOJSON,
+    BUILTUP_TIF, DEM_BBOX, DEM_DIR, DEM_TIF, HOTSPOTS_CSV, NETWORK_DIR, TIMEZONE, WATERWAYS_GEOJSON, build_grid,
 )
 
 # --- Parameters (documented in docs/NETWORK.md) -------------------------------

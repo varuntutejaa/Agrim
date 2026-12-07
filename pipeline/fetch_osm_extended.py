@@ -31,7 +31,7 @@ from shapely.strtree import STRtree
 
 from pipeline.raster_grid import _to_utm
 
-from pipeline.config import BBOX, DATA_DIR, DEM_BBOX, NETWORK_DIR, OSM_DIR
+from pipeline.config import BBOX, DEM_BBOX, NETWORK_DIR, OSM_DIR
 from pipeline.provenance import GENERIC_UA, clear, failed, record
 
 MIRRORS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",

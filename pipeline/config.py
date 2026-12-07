@@ -41,19 +41,6 @@ TIMEZONE = "Asia/Kolkata"
 _contact = os.getenv("NOMINATIM_CONTACT", "").strip()
 USER_AGENT = "Agrim-flood-prototype/0.1 (SustainX 2026)" + (f" {_contact}" if _contact else "")
 
-# Open-Meteo endpoints (free, no key needed for non-commercial use).
-OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
-
-# Forecast models to request. Each one is a separate opinion about the
-# same rain; the spread between them feeds the confidence step later.
-FORECAST_MODELS = ["ecmwf_ifs", "gfs_seamless", "icon_seamless"]
-
-# Historical rainfall. ERA5-Land returns no precipitation for Gurugram on
-# Open-Meteo (checked Nov 2026), so we use ECMWF IFS analysis (~9 km, from
-# 2017) as the main series and ERA5 (~25 km) as a cross-check.
-HISTORY_MODELS = ["ecmwf_ifs", "era5"]
-
 
 # --- Milestone 2: terrain and drainage network --------------------------------
 
@@ -78,6 +65,19 @@ NETWORK_DIR = DATA_DIR / "network"    # small derived files the API serves (comm
 DEM_TIF = DEM_DIR / "dem_utm30.tif"
 BUILTUP_TIF = LANDCOVER_DIR / "builtup_frac_utm30.tif"
 WATERWAYS_GEOJSON = OSM_DIR / "waterways.geojson"
+
+
+def build_grid(bbox=BBOX, step=GRID_STEP_DEG) -> list:
+    """Regular lat/lon grid covering the study box. Point ids look like G0305 (row 3, col 5)."""
+    import numpy as np
+    south, west, north, east = bbox
+    lats = np.arange(south, north + 1e-9, step)
+    lons = np.arange(west, east + 1e-9, step)
+    return [
+        {"point_id": f"G{i:02d}{j:02d}", "lat": round(float(lat), 4), "lon": round(float(lon), 4)}
+        for i, lat in enumerate(lats)
+        for j, lon in enumerate(lons)
+    ]
 
 
 def in_bbox(lat: float, lon: float, bbox=BBOX) -> bool:

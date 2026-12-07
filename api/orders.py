@@ -21,7 +21,6 @@ IST = ZoneInfo(TIMEZONE)
 UNASSIGNED = "Unassigned"
 EXERCISE_LEAD_H = 24
 ACT_LEVELS = ("RED", "ORANGE", "YELLOW")
-WORD = {"RED": "SEVERE", "ORANGE": "HIGH", "YELLOW": "MODERATE"}
 
 
 def zone_of(r: dict) -> str:

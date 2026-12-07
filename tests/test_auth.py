@@ -1,7 +1,6 @@
 """Staff accounts and role-based access (api/auth.py).
 All usernames, passwords and the secret below are SYNTHETIC test values in a
 throwaway SQLite file; nothing touches the live database."""
-import time
 
 import pytest
 from fastapi import HTTPException

@@ -85,7 +85,6 @@ export const fetchChecklist = (runKey: string) =>
   getJson<{ available: boolean; ticks: CheckTick[] }>(`/checklist?run_key=${encodeURIComponent(runKey)}`);
 export const postCheck = (body: { run_key: string; zone: string; hotspot_id: string; item: CheckItem; done: boolean; officer: string }) =>
   send<CheckTick>("/checklist", body);
-export const resetExercise = () => send<{ ok: boolean }>("/exercise/reset", {});
 
 // --- Citizen alerts (Severe spots) ---
 

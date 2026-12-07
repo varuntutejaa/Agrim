@@ -44,15 +44,6 @@ export function haversineM(aLat: number, aLon: number, bLat: number, bLon: numbe
   return 2 * r * Math.asin(Math.sqrt(h));
 }
 
-export function nearestSpot(spots: Spot[], lat: number, lon: number): { spot: Spot; distance: number } | null {
-  let best: { spot: Spot; distance: number } | null = null;
-  for (const s of spots) {
-    const d = haversineM(lat, lon, s.lat, s.lon);
-    if (!best || d < best.distance) best = { spot: s, distance: d };
-  }
-  return best;
-}
-
 /** Severe and High-risk spots first, then Moderate, then the rest by name: what a crew should check first in the rain. */
 export function riskyFirst(spots: Spot[]): Spot[] {
   // The MCG risk engine's level at the spot: Severe, High, Moderate first; low risk and unassessed last.

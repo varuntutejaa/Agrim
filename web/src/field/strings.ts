@@ -112,7 +112,6 @@ const hi: typeof en = {
 };
 
 export const fieldText = (l: Lang) => (l === "hi" ? hi : en);
-export type FieldText = typeof en;
 
 /** The colour of a stored level: the MCG risk engine's, or grey for older records and unknown values. */
 const DOT: Record<string, string> = { RED: "#b91c1c", ORANGE: "#f97316", YELLOW: "#facc15", GREEN: "#16a34a" };

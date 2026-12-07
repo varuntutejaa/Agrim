@@ -35,7 +35,6 @@ from pipeline.config import ROOT, TIMEZONE
 IST = ZoneInfo(TIMEZONE)
 LABEL_COLUMNS = ["date", "location_id", "location_name", "flooded", "depth_cm", "depth_text", "strength",
                  "source_url", "evidence", "review_status"]
-CLASSES = ["ankle", "knee", "waist", "vehicles_stuck", "none"]
 
 
 def ist_date(iso: str) -> str:

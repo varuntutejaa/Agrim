@@ -52,7 +52,6 @@ MODEL_NAMES = {"ecmwf_ifs": "ECMWF IFS", "gfs_seamless": "GFS", "icon_seamless":
 SOIL_MODEL = "ecmwf_ifs"
 SOIL_VAR = "soil_moisture_0_to_7cm"
 CALIBRATION = ROOT / "data" / "model" / "engine_live_calibration.json"
-HISTORY_H = 168
 WINDOW_H = 24                                           # hours in each window (next 24 h, 24-48 h)
 RETRY_S = 600                                           # after a failed fetch, wait before asking Open-Meteo again
 STORE_KEY = "engine_live_inputs"
@@ -166,11 +165,6 @@ def parse(data: list) -> dict[str, pd.DataFrame]:
                 "soil": pd.to_numeric(pd.Series(h.get(f"{SOIL_VAR}_{SOIL_MODEL}")), errors="coerce")}))
         out[m] = to_engine_hours(pd.concat(rows, ignore_index=True))
     return out
-
-
-def fetch_forecast() -> tuple[dict[str, pd.DataFrame], str]:
-    data, host = fetch_raw()
-    return parse(data), f"Open-Meteo forecast API ({host})"
 
 
 # ---- the database copy (written by the scheduled job) ----------------------------------------------

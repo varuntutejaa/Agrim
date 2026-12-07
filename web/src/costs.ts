@@ -43,5 +43,3 @@ export function runningLine(r: Running): { amount: number; how: string } {
 }
 export const running = COSTS.running.reduce((s, r) => s + runningLine(r).amount, 0);
 
-/** One drain-level sensor at an outfall: the cost of watching that outfall. */
-export const DRAIN_SENSOR = COSTS.capital.find((c) => c.id === "drain_sensor")!;

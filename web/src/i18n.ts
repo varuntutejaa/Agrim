@@ -12,8 +12,6 @@ export const saveLang = (l: Lang) => {
   try { localStorage.setItem(LANG_KEY, l); } catch { /* private mode */ }
 };
 
-export const locale = (l: Lang) => (l === "hi" ? "hi-IN" : "en-IN");
-
 const STR = {
   en: {
     subtitle: "Gurugram waterlogging risk",

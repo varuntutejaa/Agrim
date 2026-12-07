@@ -1,47 +1,27 @@
-"""Copy the map layers the website draws into web/public/layers/ (small, static files).
+"""Write the underpass points the API reads into web/public/layers/ (a small, static file).
 
-Run from the repo root (after fetch_osm_extended and fetch_gsw):
+Run from the repo root (after fetch_osm_extended):
     python -m pipeline.web_layers
 
 Writes (geography only; no risk scores)
-  drains.geojson           OpenStreetMap drains, ditches, streams, rivers and culverts (not canals)
-  lost_water.geojson       JRC water bodies of 1984 built over by 2021
-  underpasses.geojson      one point per underpass (OSM tunnel/below-ground roads, merged within 80 m)
+  underpasses.geojson      one point per underpass (OSM tunnel/below-ground roads, merged within 80 m),
+                           read by api/alerts.py to list underpasses near a Severe spot
 GMDA layers are deliberately NOT copied: their licence isn't stated, so they
 are used for validation only and never served.
 """
 import json
 
-from shapely.geometry import shape, mapping
-from shapely.ops import transform as shp_transform
+from shapely.geometry import shape
 
 from pipeline.build_network import _lonlat_to_utm
 from pipeline.config import NETWORK_DIR, ROOT
-from pipeline import raster_grid as g
 
 WEB = ROOT / "web" / "public" / "layers"
 MERGE_M = 80
 
 
-def rounded(geom, nd=5):
-    def r(c):
-        return [r(x) for x in c] if isinstance(c[0], (list, tuple)) else [round(c[0], nd), round(c[1], nd)]
-    m = mapping(geom)
-    return {"type": m["type"], "coordinates": r(m["coordinates"])}
-
-
 def main():
     WEB.mkdir(parents=True, exist_ok=True)
-
-    ww = json.loads((NETWORK_DIR / "osm_waterways.geojson").read_text())
-    drains = [{"type": "Feature", "geometry": rounded(shape(f["geometry"])),
-               "properties": {"culvert": bool(f["properties"].get("culvert"))}}
-              for f in ww["features"] if f["properties"].get("waterway") != "canal" or f["properties"].get("culvert")]
-    (WEB / "drains.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": drains}))
-
-    lost = json.loads((NETWORK_DIR / "lost_water.geojson").read_text())
-    (WEB / "lost_water.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
-        {"type": "Feature", "geometry": rounded(shape(f["geometry"])), "properties": {}} for f in lost["features"]]}))
 
     up = json.loads((NETWORK_DIR / "osm_underpasses.geojson").read_text())
     pts = []
@@ -59,8 +39,7 @@ def main():
     (WEB / "underpasses.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(p["lon"], 5), round(p["lat"], 5)]},
          "properties": {"name": p["name"]}} for p in pts]}))
-    print(f"web layers: {len(drains)} drains, {len(lost['features'])} lost water bodies, "
-          f"{len(pts)} underpasses -> {WEB}")
+    print(f"web layers: {len(pts)} underpasses -> {WEB}")
 
 
 if __name__ == "__main__":

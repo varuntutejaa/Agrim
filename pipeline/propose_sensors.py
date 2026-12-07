@@ -28,8 +28,7 @@ import math
 import numpy as np
 import requests
 
-from pipeline.config import BBOX, DATA_DIR, NETWORK_DIR, USER_AGENT
-from pipeline.fetch_rain_forecast import build_grid
+from pipeline.config import BBOX, DATA_DIR, NETWORK_DIR, USER_AGENT, build_grid
 
 N_GAUGES, N_DRAIN, N_UNDERPASS = 25, 43, 8
 OUT = DATA_DIR / "synthetic" / "proposed_sensors.geojson"

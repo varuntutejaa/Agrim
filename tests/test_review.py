@@ -1,6 +1,5 @@
 """The spreadsheet review of news candidates: export, then import decisions."""
 import csv
-import shutil
 
 from pipeline import review_candidates as rc
 from pipeline.config import DATA_DIR

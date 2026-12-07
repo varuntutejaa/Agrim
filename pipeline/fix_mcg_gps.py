@@ -28,7 +28,6 @@ How each entry is handled
   not_found    Nothing to look up (no place name), or no match anywhere.
 """
 import csv
-import math
 
 import requests
 
