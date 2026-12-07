@@ -1,10 +1,8 @@
-// The header on every page: a slim pilot notice, then one row with the Agrim logo, the main
-// pages, place search, the Live / Storm replay switch, the language and staff sign-in.
+// The header on every page: one row with the Agrim logo, the main pages, place search, the
+// Live / Storm replay switch, the language and staff sign-in.
 // On phones and small tablets the pages, search and switches move into a menu.
 // Public pages (Home, Map, Community, About) are open to everyone. MCG staff sign in from the
 // button on the right; their pages appear only for the roles that may use them (api/auth.py).
-// The notice says on every page that Agrim is a pilot, not an official MCG or Government of
-// India website.
 import { useEffect, useRef, useState } from "react";
 import { ROLE_LABEL, type StaffUser, can } from "../auth";
 import type { AboutTab, View } from "../types";
@@ -154,11 +152,6 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
         className="sr-only z-50 rounded-inner bg-accent px-3 py-2 font-semibold text-accent-ink focus:not-sr-only focus:absolute focus:left-3 focus:top-2">
         {s.skip}
       </a>
-      {/* Pilot notice: on every page. */}
-      <p className="border-b border-rule bg-paper-2 px-4 py-1 text-center text-[11.5px] leading-snug text-muted">
-        <span className="sm:hidden">{s.pilotShort}</span><span className="hidden sm:inline">{s.pilot}</span>
-      </p>
-
       <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-3 px-4 lg:gap-6 lg:px-7">
         <button type="button" onClick={() => { setMenu(false); setFinder(false); onView("home"); }} aria-label={s.homeLabel} className="shrink-0 rounded-inner text-left">
           <Logo tagline={s.subtitle} />
