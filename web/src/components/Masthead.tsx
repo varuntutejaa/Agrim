@@ -178,15 +178,15 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
           )}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 xl:gap-2">
+        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5 xl:gap-2">
           {/* Search: a box on wide screens, a button with a popover on mid-size ones. */}
-          <div className="hidden w-[250px] 2xl:block">
+          <div className="hidden min-w-[200px] max-w-[440px] flex-1 xl:block">
             <PlaceSearch lang={lang} onPicked={picked} onMap={() => picked(null)} placeholder={s.searchShort} />
           </div>
-          <div ref={finderBox} className="2xl:hidden">
+          <div ref={finderBox} className="xl:hidden">
             <button ref={searchTrigger} type="button" onClick={() => { setMenu(false); setFinder((f) => !f); }} aria-expanded={finder} aria-label={s.search}
-              className="inline-flex h-10 w-10 items-center justify-center gap-2 rounded-inner border border-rule bg-paper-2 text-muted hover:text-ink xl:h-9 xl:w-auto xl:px-3">
-              <SearchIcon /><span className="hidden text-[13.5px] xl:inline">{s.search}</span>
+              className="inline-flex h-10 w-10 items-center justify-center gap-2 rounded-inner border border-rule bg-paper-2 text-muted hover:text-ink ">
+              <SearchIcon />
             </button>
             {finder && (
               <div className="absolute right-4 top-full z-[80] mt-2 w-[min(380px,calc(100vw-32px))] rounded-card border border-rule bg-paper p-2 shadow-[var(--shadow-pop)]">
@@ -195,13 +195,13 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
             )}
           </div>
 
-          {showMode && <div className="hidden md:block">
+          {showMode && <div className="hidden shrink-0 md:block">
             <ModeSwitch sim={sim} onSim={onSim} unavailable={unavailable} updated={updated} lang={lang} />
           </div>}
-          <LangToggle lang={lang} onLang={onLang} className="hidden md:inline-flex" />
+          <LangToggle lang={lang} onLang={onLang} className="hidden shrink-0 md:inline-flex" />
 
           {/* MCG staff: sign in, or the signed-in account. */}
-          <div className="hidden lg:block">
+          <div className="hidden shrink-0 lg:block">
             {staff ? (
               <NavMenu label={`${s.staff.signedInAs} ${staff.username}`} align="right" items={staffItems}
                 triggerClass="inline-flex h-9 items-center gap-2 rounded-full border border-rule bg-paper py-0.5 pl-0.5 pr-2.5 text-[13px] font-semibold text-ink hover:bg-paper-2"
@@ -223,7 +223,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
           </div>
 
           {/* Phones and tablets: the menu. */}
-          <button ref={menuTrigger} type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-inner border border-rule text-ink lg:hidden"
+          <button ref={menuTrigger} type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-inner border border-rule text-ink lg:hidden"
             aria-expanded={menu} aria-controls="site-menu" aria-label={menu ? s.closeMenu : s.menu}
             onClick={() => { setFinder(false); setMenu((m) => !m); }}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
