@@ -1,6 +1,6 @@
-/* Agrim's design tokens: a white government-portal theme (GIGW style).
-   White pages, navy for actions and focus, saffron for notices, India green as
-   an accent, Noto Sans for English and Hindi. Risk colours live in index.css. */
+/* Agrim's design tokens: a clean product theme. White surfaces, slate greys for text and
+   rules, one water-blue brand colour for actions and focus, amber for notices, Noto Sans for
+   English and Hindi. Risk colours live in index.css and engine.ts. */
 @theme static {
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
@@ -19,42 +19,42 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --color-error: #c62828;
   --color-success: #2e7d32;
-  /* Surfaces: white page, cool light greys for panels and inputs. */
+  /* Surfaces: white page, slate-tinted greys for panels and inputs. */
   --color-paper: #ffffff;
-  --color-paper-2: #f4f6f9;
-  --color-paper-3: #eaeff5;
+  --color-paper-2: #f6f8fb;
+  --color-paper-3: #eef2f7;
   /* Text. */
-  --color-ink: #1a1f29;
-  --color-ink-2: #3b4452;
-  --color-muted: #5e6878;
-  --color-rule: #d6dce4;
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-muted: #5b6678;
+  --color-rule: #e2e8f0;
   --color-light: #ffffff;
-  --color-shade: #0f1b2d;
-  /* Government navy: actions, links, focus, the navigation band. */
-  --color-accent: #0b3d91;
+  --color-shade: #0b1220;
+  /* Brand water-blue: actions, links, focus. */
+  --color-accent: #1d4ed8;
   --color-accent-ink: #ffffff;
-  --color-accent-hi: #134fb3;
-  --color-accent-deep: #082c6b;
-  --color-accent-soft: #e8effa;
-  --color-focus: #0b3d91;
-  /* Saffron: notices, Exercise and Assumption tags. */
-  --color-accent-2: #ff9933;
-  --color-saffron-soft: #fff4e6;
-  --color-saffron-ink: #7a3e00;
-  --color-india-green: #138808;
+  --color-accent-hi: #2563eb;
+  --color-accent-deep: #1e3a8a;
+  --color-accent-soft: #eef4ff;
+  --color-focus: #2563eb;
+  /* Amber (token names kept from the earlier theme): notices, Exercise and Assumption tags. */
+  --color-accent-2: #f59e0b;
+  --color-saffron-soft: #fffbeb;
+  --color-saffron-ink: #92400e;
   /* Message cards (crew SMS, citizen alerts). */
-  --color-well: #f6f8fb;
-  --color-well-ink: #1a1f29;
-  --color-well-muted: #5e6878;
-  --color-well-rule: #d6dce4;
+  --color-well: #f8fafc;
+  --color-well-ink: #0f172a;
+  --color-well-muted: #5b6678;
+  --color-well-rule: #e2e8f0;
   --color-card: #ffffff;
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 2px 6px rgb(16 24 40 / 0.08);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 12px -2px rgb(15 23 42 / 0.06);
+  --shadow-pop: 0 12px 32px -12px rgb(15 23 42 / 0.25), 0 2px 6px rgb(15 23 42 / 0.06);
   --font-display: "Noto Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Noto Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 8px;
-  --radius-inner: 6px;
+  --radius-card: 12px;
+  --radius-inner: 8px;
   --radius-pill: 999px;
-  --tracking-display: -0.01em;
+  --tracking-display: -0.02em;
 }
 :root {
   color-scheme: light;

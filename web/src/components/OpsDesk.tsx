@@ -28,6 +28,7 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
   const [zone, setZone] = useState("all");
   // The officer on every action is the signed-in MCG username (the server records it too).
   const staff = useStaff();
+  const demo = !!staff?.demo;
   const officer = staff?.username ?? "";
   const [orders, setOrders] = useState<Orders | null>(null);
   const [ticks, setTicks] = useState<CheckTick[]>([]);
@@ -46,14 +47,14 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
   }, [view, exercise, zone, win]);
 
   const loadLog = () => fetchAlertLog().then((r) => { setDbAvailable(r.available); setAlertLog(r.alerts); }).catch(() => {});
-  useEffect(() => { loadLog(); }, []);
+  useEffect(() => { if (!demo) loadLog(); }, [demo]);
   useEffect(() => {
-    if (!runKey) return;
+    if (demo || !runKey) return;
     fetchChecklist(runKey).then((r) => { setDbAvailable(r.available); setTicks(r.ticks); }).catch(() => {});
-  }, [runKey]);
+  }, [demo, runKey]);
 
   // Live actions need an officer (ops:write); drills need any dashboard role.
-  const canAct = dbAvailable && can(staff, exercise ? "dashboard:view" : "ops:write");
+  const canAct = !demo && dbAvailable && can(staff, exercise ? "dashboard:view" : "ops:write");
 
   /** Run an officer action; show the server's message if it is refused. */
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -134,13 +135,13 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
 
         {/* Officer and status line */}
         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-rule py-3 text-[14px]">
-          {staff && (
+          {demo ? <span className="font-semibold text-accent">Demo dashboard · Read-only</span> : staff && (
             <span>Signed in as <b>{staff.username}</b> · {ROLE_LABEL[staff.role]}{staff.zone ? ` · Zone ${staff.zone}` : ""}</span>
           )}
-          {!dbAvailable && (
-            <span className="font-medium text-ink">Officer actions are off until the database is connected (DATABASE_URL).</span>
+          {!demo && !dbAvailable && (
+            <span className="font-medium text-ink">Checklist and alert history are temporarily unavailable.</span>
           )}
-          {dbAvailable && !exercise && !can(staff, "ops:write") && (
+          {!demo && dbAvailable && !exercise && !can(staff, "ops:write") && (
             <span className="text-muted">Your role can see the live desk; live actions need an officer account.</span>
           )}
           {message && (
@@ -178,7 +179,7 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
           </section>
           <aside className="space-y-12">
             <OrdersCard orders={orders} />
-            <AlertLog items={alertLog} names={names} />
+            {!demo && <AlertLog items={alertLog} names={names} />}
           </aside>
         </div>
       </div>

@@ -120,7 +120,7 @@ def test_role_matrix():
 
 def test_the_app_has_sign_in_only_no_sign_up_or_account_screens():
     paths = {r.path for r in auth.router.routes}
-    assert paths == {"/auth/login", "/auth/me", "/auth/roles"}
+    assert paths == {"/auth/login", "/auth/me", "/auth/roles", "/auth/demo"}
 
 
 def test_role_change_switch_off_and_new_password_end_sessions(st):
@@ -156,3 +156,41 @@ def test_command_line_creates_an_account_with_a_prompted_password(st, monkeypatc
     assert auth.main(["set-role", "z1-je-09", "viewer"]) == 0 and st.get("z1-je-09")["role"] == "viewer"
     assert auth.main(["deactivate", "z1-je-09"]) == 0 and not st.get("z1-je-09")["active"]
     assert auth.main(["activate", "z1-je-09"]) == 0 and st.get("z1-je-09")["active"]
+
+
+# ---- the public demo account ----------------------------------------------------------------------
+
+def test_demo_account_is_a_viewer_that_signs_in(st, monkeypatch):
+    monkeypatch.delenv("DEMO_ACCOUNT", raising=False)
+    assert auth.ensure_demo_account(st) == "created"
+    assert auth.ensure_demo_account(st) == "ok"
+    shown = auth.demo()
+    assert shown["enabled"] and shown["username"] == auth.DEMO_USERNAME and shown["role"] == "viewer"
+    out = sign_in(auth.DEMO_USERNAME, shown["password"])
+    assert out["user"]["role"] == "viewer"
+    user = who(out["token"])
+    assert user["demo"]
+    assert user["permissions"] == shown["permissions"] == ["dashboard:view"]
+    for permission in ("ops:write", "field:read", "field:submit", "field:review"):
+        with pytest.raises(HTTPException) as e:
+            auth.check(user, permission)
+        assert e.value.status_code == 403
+
+
+def test_demo_account_is_put_back_if_changed_and_can_be_switched_off(st, monkeypatch):
+    monkeypatch.delenv("DEMO_ACCOUNT", raising=False)
+    auth.ensure_demo_account(st)
+    st.update(auth.DEMO_USERNAME, "test", role="officer")
+    st.set_password(auth.DEMO_USERNAME, "something-else-01", actor="test")
+    assert auth.ensure_demo_account(st) == "role and status reset, password reset"
+    assert st.get(auth.DEMO_USERNAME)["role"] == "viewer"
+    session = sign_in(auth.DEMO_USERNAME, auth.DEMO_PASSWORD)
+    monkeypatch.setenv("DEMO_ACCOUNT", "0")
+    with pytest.raises(HTTPException) as e:
+        who(session["token"])
+    assert e.value.status_code == 401
+    assert auth.ensure_demo_account(st) == "switched off"
+    assert auth.demo() == {"enabled": False}
+    with pytest.raises(HTTPException) as e:
+        sign_in(auth.DEMO_USERNAME, auth.DEMO_PASSWORD, ip="10.0.0.9")
+    assert e.value.status_code == 401

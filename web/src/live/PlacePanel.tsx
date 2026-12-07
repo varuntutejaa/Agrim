@@ -4,25 +4,27 @@
 // close by. All real data, each with its time.
 import { useEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
+import { pointHref } from "../route";
 import { type EngineView, type Row, type WindowKey, COLOR, RANK, byMcgId, label } from "../engine";
 import { type McgPoint, type Post, photoSrc } from "./api";
 import { fmtDistance, metres } from "./places";
 import RiskCard, { Status } from "./RiskCard";
 import type { Place } from "./store";
 import { type Weather, fetchWeather, weatherIcon, weatherText } from "./weather";
-import { SIM_DATE, SIM_LABEL, useSim } from "../sim";
+import { SIM_DATE, SIM_LABEL, simNow, useSim } from "../sim";
 
 const NEAR_M = 1500;   // "flood risk near here": MCG points within this distance
 
 const T = {
   en: {
+    info: "See what goes into this spot’s risk",
     close: "Close", now: "Weather now", feels: "Feels like", humidity: "Humidity", rain: "Rain (last hour)", wind: "Wind",
     next: "Next 12 hours", days: "Next 3 days", updated: "Live from Open-Meteo, fetched", wxFail: "Couldn't load the weather.",
     retry: "Try again", loading: "Loading live weather…",
     recorded: (d: string, prov: boolean) => `Replay of ${d}: rain measured by IMD's rain gauges (0.25° grid, 24 h from 08:30 IST${prov ? ", provisional" : ""}); temperature, humidity, wind and sky from the Open-Meteo archive`,
     rainGauge: "Rain, 24 h to 08:30 (IMD)",
-    near: "Flood risk near here", nearNote: "The MCG risk engine rates the waterlogging spots on MCG's list, not every street. These are the listed spots closest to this place.",
-    noneNear: (km: number) => `No MCG waterlogging spot within ${km} km, so there is no risk level for this place. The engine only rates the spots on MCG's list.`,
+    near: "Risk nearby", nearNote: "Risk at listed MCG waterlogging points near this location.",
+    noneNear: (km: number) => `No listed waterlogging points within ${km} km. An assessment is unavailable here.`,
     worst: (lv: string, name: string, d: string) => `Most serious nearby: ${lv} at ${name} (${d})`,
     others: "Other MCG spots nearby", posts: "Resident reports within 2 km (48 h)",
     noPosts: "No resident reports near here in the last 48 hours.", thisPoint: "About this spot", cause: "Cause (MCG)", ward: "Ward",
@@ -30,13 +32,14 @@ const T = {
     today: "Today",
   },
   hi: {
+    info: "देखें कि इस जगह का जोखिम कैसे निकाला गया",
     close: "बंद करें", now: "अभी का मौसम", feels: "महसूस", humidity: "नमी", rain: "बारिश (पिछला घंटा)", wind: "हवा",
     next: "अगले 12 घंटे", days: "अगले 3 दिन", updated: "Open-Meteo से लाइव, लिया गया", wxFail: "मौसम लोड नहीं हुआ।",
     retry: "फिर कोशिश करें", loading: "लाइव मौसम लोड हो रहा है…",
     recorded: (d: string, prov: boolean) => `${d} का रीप्ले: IMD के रेन गेज में मापी गई बारिश (0.25° ग्रिड, सुबह 08:30 से 24 घंटे${prov ? ", अस्थायी" : ""}); तापमान, नमी, हवा और आसमान Open-Meteo आर्काइव से`,
     rainGauge: "बारिश, 08:30 तक 24 घंटे (IMD)",
-    near: "यहाँ आसपास जलभराव का जोखिम", nearNote: "MCG रिस्क इंजन MCG की सूची वाली जलभराव जगहों का आकलन करता है, हर गली का नहीं। ये इस जगह के सबसे पास की सूचीबद्ध जगहें हैं।",
-    noneNear: (km: number) => `${km} किमी के अंदर MCG की कोई जलभराव जगह नहीं, इसलिए इस जगह का जोखिम स्तर नहीं है। इंजन सिर्फ़ MCG की सूची वाली जगहों का आकलन करता है।`,
+    near: "आस-पास का जोखिम", nearNote: "यहाँ के पास MCG की सूची में शामिल जलभराव स्थलों का जोखिम।",
+    noneNear: (km: number) => `${km} किमी के अंदर कोई सूचीबद्ध जलभराव स्थल नहीं है। यहाँ का आकलन उपलब्ध नहीं है।`,
     worst: (lv: string, name: string, d: string) => `आसपास सबसे गंभीर: ${name} पर ${lv} (${d})`,
     others: "आसपास की दूसरी MCG जगहें", posts: "2 किमी के अंदर लोगों की रिपोर्ट (48 घंटे)",
     noPosts: "पिछले 48 घंटों में यहाँ पास कोई रिपोर्ट नहीं।", thisPoint: "इस जगह के बारे में", cause: "कारण (MCG)", ward: "वार्ड",
@@ -84,7 +87,7 @@ export default function PlacePanel({ place, lang, mcg, posts, view, error, win, 
     .filter((x) => !(thisMcg && x.p.id === thisMcg.id)).sort((a, b) => a.d - b.d), [mcg, place, thisMcg]);
   const within = nearby.filter((x) => x.d <= NEAR_M).slice(0, 5);
   const worst = within.reduce<(typeof within)[number] | null>((a, x) => (RANK[levelOf(x.p.id)] > (a ? RANK[levelOf(a.p.id)] : -2) ? x : a), null);
-  const since = Date.now() - 48 * 3600_000;
+  const since = (sim ? simNow().getTime() : Date.now()) - 48 * 3600_000;
   const nearPosts = posts.filter((p) => new Date(p.created_at).getTime() >= since && metres(place.lat, place.lon, p.lat, p.lon) <= 2000);
 
   const pointList = (list: typeof nearby) => (
@@ -103,8 +106,16 @@ export default function PlacePanel({ place, lang, mcg, posts, view, error, win, 
   );
 
   return (
-    <aside aria-label={place.name} className="absolute bottom-4 right-4 top-4 z-20 flex w-[400px] flex-col overflow-hidden rounded-card border border-rule bg-paper shadow-xl">
+    <aside aria-label={place.name} className="absolute inset-x-3 bottom-20 z-20 flex max-h-[52%] flex-col overflow-hidden rounded-card border border-rule bg-paper shadow-xl lg:left-auto lg:right-4 lg:top-4 lg:max-h-none lg:w-[360px] xl:w-[390px]">
       <header className="flex items-start gap-3 border-b border-rule px-4 py-3">
+        {place.kind === "mcg" && place.ref && (
+          <a href={pointHref("spot", place.ref, win, sim)} title={s.info} aria-label={s.info}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-inner border border-rule bg-paper-2 text-accent transition-colors hover:border-accent hover:bg-accent-soft">
+            <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.1" />
+            </svg>
+          </a>
+        )}
         <div className="min-w-0">
           <h2 className="text-[18px] font-bold leading-tight text-accent">{place.name}</h2>
           <p className="mt-0.5 text-[12.5px] text-ink-2">{place.label !== place.name ? place.label : ""}</p>
@@ -113,7 +124,6 @@ export default function PlacePanel({ place, lang, mcg, posts, view, error, win, 
               {[thisMcg.ward && `${s.ward} ${thisMcg.ward}`, thisMcg.zone && `${s.zone} ${thisMcg.zone}`].filter(Boolean).join(" · ")}
             </p>
           )}
-          <p className="font-mono text-[11.5px] text-muted">{place.lat.toFixed(5)}, {place.lon.toFixed(5)}</p>
         </div>
         <button type="button" className="btn btn--sm ml-auto shrink-0" onClick={onClose}>{s.close}</button>
       </header>

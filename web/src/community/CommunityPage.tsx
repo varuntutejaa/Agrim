@@ -3,10 +3,11 @@
 // hide wrong or abusive ones. Phone numbers are never shown; names only if the person agrees.
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { can, useStaff } from "../auth";
+import PlaceSearch from "../components/PlaceSearch";
 import { preparePhoto } from "../field/photo";
 import type { Lang } from "../i18n";
 import { type NewPost, type Post, fetchPosts, fetchStaffPosts, moderatePost, photoSrc, sendPost } from "../live/api";
-import { nameOf, searchPlaces } from "../live/places";
+import { nameOf } from "../live/places";
 import { type Place, setPlace } from "../live/store";
 import { SIM_LABEL, setSim, simNow, useSim } from "../sim";
 
@@ -18,10 +19,10 @@ type Loc = { lat: number; lon: number; acc: number | null; source: Post["locatio
 
 const T = {
   en: {
-    title: "Community", lead: "Report waterlogging near you, and see what others have reported. Reports are posted at once and marked as unverified.",
+    title: "Community reports", lead: "Share waterlogging near you or see what other residents have reported.",
     form: "Report waterlogging", you: "Your details", name: "Your name", phone: "Phone (optional)", phoneNote: "Kept private: only MCG staff see it, to follow up.",
-    showName: "Show my first name with the post (otherwise it says \"Resident\")", photo: "Photo of the spot", photoNeed: "A photo is needed: it shows what's happening.",
-    take: "Take a photo", upload: "Upload a photo", remove: "Remove photo", where: "Where is it?", gps: "Use my live location", gpsBusy: "Finding you…",
+    showName: "Show my first name with the post (otherwise it says \"Resident\")", photo: "Photo of the spot", photoNeed: "Add a clear photo of the waterlogging.",
+    take: "Take a photo", upload: "Upload a photo", remove: "Remove photo", where: "Where is it?", gps: "Use my location", gpsBusy: "Finding you…",
     gpsDenied: "Location permission was refused. Search or pick on the map instead.", search: "Search a place", pick: "Pick on the map", photoGps: "Use the photo's location",
     chosen: "Location", accuracy: (m: number) => `±${Math.round(m)} m`, what: "What's happening?",
     kinds: { waterlogging: "Waterlogging", drain_blocked: "Blocked drain", road_blocked: "Road blocked", other: "Something else" } as Record<Kind, string>,
@@ -30,7 +31,7 @@ const T = {
     noNumbers: "No phone numbers in the note.", consent: "I agree that my photo, note and the place are posted publicly.",
     send: "Post report", sending: "Posting…", sent: "Thank you. Your report is posted below.",
     missing: { name: "Enter your name.", photo: "Add a photo.", loc: "Set the location.", note: "Write a short note (at least 5 letters).", consent: "Tick the agreement." } as Record<string, string>,
-    feed: "Latest reports", feedNote: "Unverified reports from residents, newest first. Not checked by MCG.", empty: "No reports yet. Yours could be the first.",
+    feed: "Latest reports", feedNote: "Unverified reports from residents.", loading: "Loading reports…", feedError: "Couldn't load reports.", retry: "Try again", empty: "No recent reports.",
     showMap: "Show on map", hide: "Hide", unhide: "Show again", hidden: "Hidden by MCG staff", staffView: "Staff view: contact details are visible to you only.",
     privacy: "Photos are posted without hidden location data. Don't photograph faces or number plates up close.",
     simEmpty: (d: string) => `No reports on or before ${d} (simulator on).`,
@@ -38,7 +39,7 @@ const T = {
     simBack: "Back to today",
   },
   hi: {
-    title: "समुदाय", lead: "अपने पास के जलभराव की रिपोर्ट करें और दूसरों की रिपोर्ट देखें। रिपोर्ट तुरंत दिखती है और बिना जाँची के रूप में चिह्नित होती है।",
+    title: "निवासियों की रिपोर्ट", lead: "अपने पास के जलभराव की रिपोर्ट करें या दूसरे निवासियों की रिपोर्ट देखें।",
     form: "जलभराव की रिपोर्ट करें", you: "आपकी जानकारी", name: "आपका नाम", phone: "फ़ोन (वैकल्पिक)", phoneNote: "निजी रहेगा: सिर्फ़ MCG स्टाफ़ देखेगा, संपर्क के लिए।",
     showName: "पोस्ट के साथ मेरा पहला नाम दिखाएँ (वरना \"निवासी\" लिखा होगा)", photo: "जगह की फ़ोटो", photoNeed: "फ़ोटो ज़रूरी है: इससे पता चलता है क्या हो रहा है।",
     take: "फ़ोटो लें", upload: "फ़ोटो अपलोड करें", remove: "फ़ोटो हटाएँ", where: "यह कहाँ है?", gps: "मेरी लाइव लोकेशन", gpsBusy: "आपको ढूँढ रहे हैं…",
@@ -50,7 +51,7 @@ const T = {
     noNumbers: "नोट में फ़ोन नंबर न लिखें।", consent: "मैं सहमत हूँ कि मेरी फ़ोटो, नोट और जगह सार्वजनिक रूप से दिखेंगे।",
     send: "रिपोर्ट पोस्ट करें", sending: "पोस्ट हो रही है…", sent: "धन्यवाद। आपकी रिपोर्ट नीचे दिख रही है।",
     missing: { name: "अपना नाम लिखें।", photo: "फ़ोटो जोड़ें।", loc: "लोकेशन चुनें।", note: "छोटा नोट लिखें (कम से कम 5 अक्षर)।", consent: "सहमति पर टिक करें।" } as Record<string, string>,
-    feed: "ताज़ा रिपोर्ट", feedNote: "लोगों की बिना जाँची रिपोर्ट, नई सबसे ऊपर। MCG ने जाँची नहीं हैं।", empty: "अभी कोई रिपोर्ट नहीं। पहली रिपोर्ट आपकी हो सकती है।",
+    feed: "ताज़ा रिपोर्ट", feedNote: "निवासियों की बिना जाँची रिपोर्ट।", loading: "रिपोर्ट लोड हो रही हैं…", feedError: "रिपोर्ट लोड नहीं हो सकीं।", retry: "फिर कोशिश करें", empty: "हाल की कोई रिपोर्ट नहीं।",
     showMap: "नक्शे पर देखें", hide: "छिपाएँ", unhide: "फिर दिखाएँ", hidden: "MCG स्टाफ़ ने छिपाया", staffView: "स्टाफ़ दृश्य: संपर्क जानकारी सिर्फ़ आपको दिखती है।",
     privacy: "फ़ोटो बिना छिपी लोकेशन जानकारी के पोस्ट होती हैं। चेहरे या नंबर प्लेट की नज़दीकी फ़ोटो न लें।",
     simEmpty: (d: string) => `${d} या उससे पहले की कोई रिपोर्ट नहीं (सिम्युलेटर चालू)।`,
@@ -68,33 +69,39 @@ export default function CommunityPage({ lang, openMap }: { lang: Lang; openMap: 
   const isStaff = can(staff, "field:read");
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedErr, setFeedErr] = useState<string | null>(null);
+  const [feedLoading, setFeedLoading] = useState(true);
 
   const sim = useSim();
   const load = useCallback(() => {
-    (isStaff ? fetchStaffPosts() : fetchPosts(168))
+    return (isStaff ? fetchStaffPosts() : fetchPosts(168))
       // Simulator: only reports from on or before the simulator's day.
       .then((p) => { setPosts(sim ? p.filter((x) => new Date(x.created_at).getTime() <= simNow().getTime()) : p); setFeedErr(null); })
-      .catch((e) => setFeedErr(String(e.message ?? e)));
-  }, [isStaff, sim]);
+      .catch(() => setFeedErr(s.feedError))
+      .finally(() => setFeedLoading(false));
+  }, [isStaff, sim, s.feedError]);
   useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
 
   return (
-    <div className="mx-auto max-w-[1360px] px-4 pb-16 pt-6 md:px-10">
-      <h1 className="text-[28px] font-bold text-accent">{s.title}</h1>
+    <div className="mx-auto max-w-[1280px] px-5 pt-8 sm:px-8 md:pt-12">
+      <h1 className="text-[clamp(1.8rem,3vw,2.5rem)] font-bold text-ink">{s.title}</h1>
       <p className="mt-1 max-w-[70ch] text-[15px] text-ink-2">{s.lead}</p>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <ReportForm lang={lang} onPosted={(p) => setPosts((all) => [p, ...all.filter((x) => x.id !== p.id)])} />
-        <section aria-labelledby="feed-title">
+        <section aria-labelledby="feed-title" className="min-w-0 self-start rounded-card border border-rule bg-paper p-5 shadow-sm">
           <h2 id="feed-title" className="text-[20px] font-bold">{s.feed}</h2>
           <p className="text-[13px] text-muted">{s.feedNote}</p>
           {isStaff && <p className="mt-1 text-[12.5px] font-semibold text-saffron-ink">{s.staffView}</p>}
-          {feedErr && <p role="alert" className="mt-3 text-[14px] text-risk-red">{feedErr}</p>}
-          {!feedErr && posts.length === 0 && <p className="mt-4 rounded-card border border-dashed border-rule p-6 text-center text-[15px] text-muted">{sim ? s.simEmpty(SIM_LABEL[lang]) : s.empty}</p>}
+          {feedErr && <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p role="alert" className="text-sm text-risk-red">{feedErr}</p>
+            <button type="button" className="btn btn--sm" onClick={load}>{s.retry}</button>
+          </div>}
+          {feedLoading && <p role="status" className="mt-4 text-sm text-muted">{s.loading}</p>}
+          {!feedLoading && !feedErr && posts.length === 0 && <p className="mt-4 rounded-card border border-dashed border-rule p-6 text-center text-[15px] text-muted">{sim ? s.simEmpty(SIM_LABEL[lang]) : s.empty}</p>}
           <ul className="mt-4 space-y-4">
             {posts.map((p) => (
-              <li key={p.id} className={`grid grid-cols-[120px_minmax(0,1fr)] gap-4 rounded-card border p-3 ${p.status === "hidden" ? "border-dashed border-rule opacity-60" : "border-rule bg-paper"}`}>
+              <li key={p.id} className={`grid grid-cols-[80px_minmax(0,1fr)] gap-3 sm:grid-cols-[120px_minmax(0,1fr)] rounded-card border p-3 ${p.status === "hidden" ? "border-dashed border-rule opacity-60" : "border-rule bg-paper"}`}>
                 <a href={photoSrc(p.photo_url)} target="_blank" rel="noreferrer">
-                  <img src={photoSrc(p.photo_url)} alt={`${s.kinds[p.kind]}, ${p.place_name ?? ""}`} loading="lazy" className="h-[110px] w-[120px] rounded-inner object-cover" />
+                  <img src={photoSrc(p.photo_url)} alt={`${s.kinds[p.kind]}, ${p.place_name ?? ""}`} loading="lazy" className="h-[84px] w-full rounded-inner object-cover sm:h-[110px]" />
                 </a>
                 <div className="min-w-0 text-[14px]">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -138,8 +145,6 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
   const [loc, setLoc] = useState<Loc | null>(null);
   const [mode, setMode] = useState<"none" | "search" | "map">("none");
   const [gpsState, setGpsState] = useState<"idle" | "busy" | "denied">("idle");
-  const [q, setQ] = useState("");
-  const [hits, setHits] = useState<Place[]>([]);
   const [kind, setKind] = useState<Kind>("waterlogging");
   const [depth, setDepth] = useState<Depth | null>(null);
   const [note, setNote] = useState("");
@@ -147,13 +152,6 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [clientId, setClientId] = useState(newId);
-
-  useEffect(() => {
-    if (mode !== "search" || q.trim().length < 3) { setHits([]); return; }
-    const ctrl = new AbortController();
-    const t = setTimeout(() => searchPlaces(q.trim(), ctrl.signal).then(setHits).catch(() => {}), 350);
-    return () => { clearTimeout(t); ctrl.abort(); };
-  }, [q, mode]);
 
   const named = async (lat: number, lon: number, acc: number | null, source: Loc["source"]) => {
     setLoc({ lat, lon, acc, source, name: null });
@@ -194,18 +192,6 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
     <section aria-labelledby="report-title" className="rounded-card border border-rule bg-paper p-5 shadow-sm">
       <h2 id="report-title" className="text-[20px] font-bold text-accent">{s.form}</h2>
 
-      <fieldset className="mt-4">
-        <legend className="text-[14px] font-bold">{s.you}</legend>
-        <div className="mt-2 grid grid-cols-2 gap-3">
-          <label><span className="label">{s.name}</span>
-            <input className="field mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" /></label>
-          <label><span className="label">{s.phone}</span>
-            <input className="field mt-1 w-full" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={16} inputMode="tel" autoComplete="tel" /></label>
-        </div>
-        <p className="mt-1 text-[12px] text-muted">{s.phoneNote}</p>
-        <label className="mt-2 flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="check" checked={showName} onChange={(e) => setShowName(e.target.checked)} />{s.showName}</label>
-      </fieldset>
-
       <fieldset className="mt-5">
         <legend className="text-[14px] font-bold">{s.photo}</legend>
         {photo ? (
@@ -243,17 +229,10 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
         {gpsState === "denied" && <p className="mt-1.5 text-[12.5px] text-risk-red">{s.gpsDenied}</p>}
         {mode === "search" && (
           <div className="mt-2">
-            <input className="field w-full" value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.search} autoFocus />
-            {hits.length > 0 && (
-              <ul className="mt-1 max-h-48 overflow-y-auto rounded-inner border border-rule">
-                {hits.map((h, i) => (
-                  <li key={i}><button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-accent-soft"
-                    onClick={() => { setLoc({ lat: h.lat, lon: h.lon, acc: null, source: "search", name: h.label }); setMode("none"); setHits([]); }}>
-                    <span className="block text-[13.5px] font-semibold">{h.name}</span><span className="block text-[12px] text-muted">{h.label}</span>
-                  </button></li>
-                ))}
-              </ul>
-            )}
+            <PlaceSearch lang={lang} approximate={false} autoFocus onPicked={(place) => {
+              setLoc({ lat: place.lat, lon: place.lon, acc: null, source: "search", name: place.name });
+              setMode("none");
+            }} />
           </div>
         )}
         {mode === "map" && (
@@ -289,6 +268,18 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
           <textarea className="field mt-1 min-h-[88px] w-full py-2 text-[14px]" value={note} maxLength={500} placeholder={s.notePh} onChange={(e) => setNote(e.target.value)} />
         </label>
         <p className="text-[11.5px] text-muted">{s.noNumbers} {note.length}/500</p>
+      </fieldset>
+
+      <fieldset className="mt-5">
+        <legend className="text-[14px] font-bold">{s.you}</legend>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <label><span className="label">{s.name}</span>
+            <input className="field mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" /></label>
+          <label><span className="label">{s.phone}</span>
+            <input className="field mt-1 w-full" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={16} inputMode="tel" autoComplete="tel" /></label>
+        </div>
+        <p className="mt-1 text-[12px] text-muted">{s.phoneNote}</p>
+        <label className="mt-2 flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="check" checked={showName} onChange={(e) => setShowName(e.target.checked)} />{s.showName}</label>
       </fieldset>
 
       <label className="mt-4 flex items-start gap-2 text-[13.5px] font-semibold">

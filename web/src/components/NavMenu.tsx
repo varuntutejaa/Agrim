@@ -1,11 +1,13 @@
-// A dropdown for the navigation band: a list of choices under a caret button.
+// A dropdown in the header: a list of choices under a button (About pages, the staff menu).
 // Opens on click, Enter, Space or Down; Up/Down move between items; Escape or a
 // click elsewhere closes it. Items can show a tick for the current choice.
 import { useEffect, useRef, useState } from "react";
 
 export type MenuItem = { key: string; label: string; note?: string; checked?: boolean; onSelect: () => void };
 
-export default function NavMenu({ label, items, align = "left" }: { label: string; items: MenuItem[]; align?: "left" | "right" }) {
+export default function NavMenu({ label, items, align = "left", trigger, triggerClass = "", footer }: {
+  label: string; items: MenuItem[]; align?: "left" | "right"; trigger: React.ReactNode; triggerClass?: string; footer?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -37,14 +39,15 @@ export default function NavMenu({ label, items, align = "left" }: { label: strin
       <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }}
-        className="nav-caret">
-        <svg viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
+        className={triggerClass}>
+        {trigger}
+        <svg viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 opacity-70 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
       {open && (
         <div ref={list} role="menu" aria-label={label} onKeyDown={onKey}
-          className={`nav-menu absolute top-full z-50 mt-1 w-[19rem] rounded-card border border-rule bg-paper p-1.5 text-ink shadow-[0_18px_40px_-18px_rgb(11_61_145/0.45)] ${align === "right" ? "right-0" : "left-0"}`}>
+          className={`nav-menu absolute top-full z-[80] mt-2 w-[18rem] rounded-card border border-rule bg-paper p-1.5 text-ink shadow-[var(--shadow-pop)] ${align === "right" ? "right-0" : "left-0"}`}>
           {items.map((it) => (
             <button key={it.key} type="button" role={hasChecks ? "menuitemcheckbox" : "menuitem"}
               aria-checked={hasChecks ? !!it.checked : undefined}
@@ -61,6 +64,7 @@ export default function NavMenu({ label, items, align = "left" }: { label: strin
               </span>
             </button>
           ))}
+          {footer}
         </div>
       )}
     </div>

@@ -276,6 +276,8 @@ def submit(body: FieldReportIn, user: dict | None) -> dict:
     The signed-in username is the reporter id, whatever the form sent."""
     if user is None:
         raise HTTPException(401, "Sign in to send field reports.")
+    if user.get("demo"):
+        raise HTTPException(403, "The demo account is read-only.")
     if not body.is_demo:
         auth.check(user, "field:submit")
     body = body.model_copy(update={"reporter_id": user["username"]})
@@ -408,6 +410,8 @@ def get_reports(status: Literal["pending", "approved", "rejected"] | None = None
 
 @router.post("/field-reports/{report_id}/review")
 def post_review(report_id: str, body: ReviewIn, user: dict | None = Depends(auth.optional_user)):
+    if user and user.get("demo"):
+        raise HTTPException(403, "The demo account is read-only.")
     st = _store_or_503()
     rep = st.get(report_id)
     auth.check(user, "dashboard:view" if (rep and rep["is_demo"]) else "field:review")

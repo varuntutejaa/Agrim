@@ -107,6 +107,26 @@ def test_dry_forecast_is_all_green_with_history_and_flags(monkeypatch):
     assert r["assessable"] == 131 and r["hotspots_total"] == 155
 
 
+def test_point_evidence_uses_same_live_run_and_calibrated_inputs(monkeypatch):
+    from api import risk, spot_detail
+
+    serve(monkeypatch, rain_at={"2026-08-23T06:00Z": 10.0})
+    snapshot = L.live_snapshot(NOW)
+    monkeypatch.setattr(L, "live_snapshot", lambda: snapshot)
+    data = spot_detail.explain("MCG-001", "next_24h", None)
+    assert data["assessment"] == risk.point_rows(snapshot["body"])["MCG-001"]
+    assert data["issued_at"] == snapshot["body"]["issued_at"]
+    assert set(data["series"]) == set(L.MODELS)
+    for model in data["series"].values():
+        assert len(model["hourly"]) == 24
+        assert len(model["source_hours"]) == 191
+        wet = next(hour for hour in model["source_hours"] if hour["raw_rain_1h_mm"] == 10.0)
+        scoring = next(hour for hour in model["hourly"] if pd.Timestamp(hour["prediction_time"]) ==
+                       pd.Timestamp(wet["hour_start"]) + pd.Timedelta(hours=1))
+        assert scoring["rainfall_mm"] == wet["used_rain_1h_mm"]
+        assert all(feature in scoring for feature in data["model"]["features"])
+
+
 def test_a_forecast_storm_raises_levels_in_its_window_only(monkeypatch):
     storm = {f"2026-08-24T{h:02d}:00Z": 25.0 for h in range(12, 17)}         # 125 mm on day 2 (prediction times)
     serve(monkeypatch, storm)

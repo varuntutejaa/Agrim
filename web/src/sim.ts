@@ -4,7 +4,7 @@
 // not a forecast; the weather panels show that day's IMD gauge rain (GET /rain/imd) with
 // temperature and sky from the Open-Meteo archive, trip checks and Agrim Sathi use that day, and
 // the community feed shows only reports from on or before it. Every page says the simulator is on.
-// On by default; each visitor's choice is remembered in this browser.
+// Start with the live outlook; each visitor's choice is remembered in this browser.
 import { useSyncExternalStore } from "react";
 
 export const SIM_DATE = "2026-08-23";
@@ -17,9 +17,9 @@ let on = load();
 function load(): boolean {
   try {
     const v = localStorage.getItem(KEY);
-    return v === null ? true : v === "on";
+    return v === "on";
   } catch {
-    return true;
+    return false;
   }
 }
 

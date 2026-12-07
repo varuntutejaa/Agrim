@@ -153,10 +153,9 @@ def _ist(ts) -> str:
     return ts.tz_convert("Asia/Kolkata").isoformat()
 
 
-def window(start: str) -> dict:
-    """Every listed hotspot over the 24 h from 08:30 IST on `start` (03:00 UTC): the peak warning, by the
-    same rule as the engine's replay() (worst level, then highest risk), with the rain recorded, the reasons
-    and the advice (api/engine_view.py). Hotspots the engine can't assess are UNAVAILABLE."""
+@lru_cache(maxsize=4)
+def replay_window_frames(start: str):
+    """The IMERG inputs and unrounded hourly results behind a replay window."""
     import pandas as pd
     e, f = _engine(), _features()
     t0 = pd.Timestamp(f"{start}T03:00:00Z")
@@ -164,9 +163,15 @@ def window(start: str) -> dict:
     if rows.empty:
         raise ValueError(f"The engine's stored satellite rain doesn't cover {start} (Jun-Sep 2023-2026 only)")
     hz = e.hazard(rows)
-    hourly = e.risk(hz)
+    return rows, hz, e.risk(hz)
+
+
+def window(start: str) -> dict:
+    """The peak warning over the 24 h from 08:30 IST, with rain, reasons and advice."""
+    e = _engine()
+    rows, hz, hourly = replay_window_frames(start)
     order = {k: i for i, k in enumerate(e.risk_cfg["warning_levels"] + ["UNAVAILABLE"])}
-    hourly["_lvl"] = hourly.warning_level.map(order)                # same peak rule as the engine's replay()
+    hourly = hourly.assign(_lvl=hourly.warning_level.map(order))    # same peak rule as the engine's replay()
     peak = hourly.sort_values(["hotspot_id", "_lvl", "risk_score"]).groupby("hotspot_id").tail(1).set_index("hotspot_id")
     onset = hourly[hourly.warning_level.isin(["YELLOW", "ORANGE", "RED"])].groupby("hotspot_id").prediction_time_utc.min()
     comp = hz.set_index(["weather_grid_id", "prediction_time_utc"])

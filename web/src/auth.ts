@@ -1,11 +1,12 @@
 // MCG staff sign-in (api/auth.py). The public site needs none of this.
-// Credentials are issued by MCG: there is no sign-up and no account screen here.
+// Credentials are issued by MCG: there is no sign-up and no account screen here. One public
+// demo account (a read-only viewer) is offered by the server for visitors (fetchDemo).
 // The session token lives in this tab's sessionStorage, so it ends when the browser closes.
 import { useSyncExternalStore } from "react";
 
 export type Role = "admin" | "officer" | "crew" | "viewer";
 export type Perm = "dashboard:view" | "ops:write" | "field:submit" | "field:read" | "field:review";
-export type StaffUser = { username: string; role: Role; zone: string | null; permissions: Perm[] };
+export type StaffUser = { username: string; role: Role; zone: string | null; permissions: Perm[]; demo?: boolean };
 type Session = { token: string; expires_at: number; user: StaffUser };
 
 const KEY = "agrim.session";
@@ -76,6 +77,20 @@ export async function signIn(username: string, password: string): Promise<StaffU
   endedNote = null;
   save(body as Session);
   return (body as Session).user;
+}
+
+export type DemoAccount = { username: string; password: string; role: Role };
+
+/** The public demo account the server offers on the sign-in page (null if switched off or unreachable). */
+export async function fetchDemo(): Promise<DemoAccount | null> {
+  try {
+    const res = await fetch(`${API}/auth/demo`);
+    if (!res.ok) return null;
+    const d = await res.json();
+    return d.enabled ? { username: d.username, password: d.password, role: d.role } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function signOut() {

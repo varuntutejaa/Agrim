@@ -42,9 +42,23 @@ from fastapi.middleware.gzip import GZipMiddleware
 from api import data, db, ops, risk, scheduler
 
 
+def _demo_account():
+    """The public demo account on the sign-in page (api/auth.py). A server without an account
+    database simply has no demo; nothing here stops the server from starting."""
+    import logging
+    from api import auth, field_store
+    try:
+        logging.getLogger("agrim").info("demo account: %s", auth.ensure_demo_account())
+    except field_store.NotConfigured:
+        pass
+    except Exception as err:   # a database hiccup must not keep the public site down
+        logging.getLogger("agrim").warning("demo account not checked: %s", type(err).__name__)
+
+
 @asynccontextmanager
 async def lifespan(_app):
     sched = scheduler.start()   # no-op unless SCHEDULER=on
+    _demo_account()
     yield
     if sched:
         sched.shutdown(wait=False)
@@ -73,12 +87,13 @@ from api import auth  # noqa: E402
 app.include_router(auth.router)
 from api import sathi  # noqa: E402
 app.include_router(sathi.router)
-from api import community, engine, engine_live, routes, weather  # noqa: E402
+from api import community, engine, engine_live, routes, spot_detail, weather  # noqa: E402
 app.include_router(community.router)
 app.include_router(routes.router)
 app.include_router(weather.router)
 app.include_router(engine_live.router)
 app.include_router(engine.router)     # the MCG flood-risk engine (flood_ml_engine/)
+app.include_router(spot_detail.router)
 
 
 @app.get("/health")
@@ -124,6 +139,8 @@ def _desk_guard(user: dict | None, live: bool = True) -> str:
     """Writes need the database and a signed-in staff member (api/auth.py). Live writes
     need the 'ops:write' permission (officer, admin); drills need only 'dashboard:view',
     so viewers and trainees can practise. Returns the username recorded as the officer."""
+    if user and user.get("demo"):
+        raise HTTPException(403, "The demo account is read-only.")
     if not db.configured():
         raise HTTPException(503, "Database not configured: add DATABASE_URL (Neon) to .env.")
     return auth.check(user, "ops:write" if live else "dashboard:view")["username"]
@@ -164,7 +181,7 @@ class CheckRequest(BaseModel):
 
 @app.get("/checklist")
 def get_checklist(run_key: str, user: dict = Depends(auth.require("dashboard:view"))):
-    if not db.configured():
+    if user.get("demo") or not db.configured():
         return {"available": False, "ticks": []}
     return {"available": True, "ticks": ops.checklist(run_key)}
 
@@ -204,7 +221,8 @@ def alerts_draft(req: AlertRequest, user: dict = Depends(auth.require("dashboard
     from api.alerts import alert_for, citizen_items
     exercise = bool(req.sim_date)
     items = [i for i in citizen_items(risk.view(req.sim_date), req.window, exercise) if i["level"] == "RED"]
-    return {"exercise": exercise, "channel": notify.channel(), "alerts": [alert_for(i, exercise) for i in items]}
+    return {"exercise": exercise, "channel": "preview" if user.get("demo") else notify.channel(),
+            "alerts": [alert_for(i, exercise) for i in items]}
 
 
 class SendRequest(AlertRequest):
@@ -235,7 +253,7 @@ def alerts_send(req: SendRequest, user: dict | None = Depends(auth.optional_user
 
 @app.get("/alerts/log")
 def alerts_log(limit: int = 50, user: dict = Depends(auth.require("dashboard:view"))):
-    if not db.configured():
+    if user.get("demo") or not db.configured():
         return {"available": False, "alerts": []}
     return {"available": True, "alerts": ops.alert_log(min(limit, 200))}
 

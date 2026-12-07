@@ -41,13 +41,20 @@ built: nothing is retrained or changed. Method: [MODEL.md](MODEL.md).
 | Waterlogging points on the map (157) | MCG's monsoon list (`data/mcg_hotspots.csv`; contact names and numbers left out) | Public MCG notice. GPS as printed; typos fixed only with evidence in `data/mcg_gps_fixes.csv` (another row of the list, OpenStreetMap, or Wikidata). How points join the engine's spots: [ENGINE_MAPPING_AUDIT.md](ENGINE_MAPPING_AUDIT.md) |
 | Basemap: satellite imagery | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) tiles | No key; attribution "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community", shown on the map |
 | Basemap: place and road names | [OpenFreeMap](https://openfreemap.org/), built on [OpenMapTiles](https://openmaptiles.org/) | Free, no key; © OpenMapTiles © OpenStreetMap contributors |
-| Place search (top bar, community form, trips) | Photon (komoot), OpenStreetMap | © OpenStreetMap contributors, ODbL |
+| Place search (top bar, community form, trips) | Photon (komoot), OpenStreetMap, and [Overture Maps Places](https://docs.overturemaps.org/guides/places/) | © OpenStreetMap contributors (ODbL) and [Overture Maps Foundation and its upstream providers](https://docs.overturemaps.org/attribution/#places) (CDLA Permissive 2.0 and CC0) |
 | Routes and travel times | OSRM public demo server on OpenStreetMap roads | © OpenStreetMap contributors, ODbL. Typical speeds, not live traffic |
 | Underpasses named in citizen alerts | OpenStreetMap via Overpass (`web/public/layers/underpasses.geojson`, from `pipeline/fetch_osm_extended.py`) | © OpenStreetMap contributors, ODbL. Unnamed ones are described as "Unnamed underpass near …" |
 | Bandhwari village centre | Wikidata Q4854574 | CC0 |
 | Agrim Sathi answers | openai/gpt-oss-120b on Groq, grounded per question in the engine's levels and Agrim's data | Questions go to Groq; nothing typed is stored by Agrim |
 | Residents' reports | Agrim's Community page | Unverified; never used for risk levels |
 | Fonts | Noto Sans and Noto Sans Devanagari (self-hosted via npm @fontsource) | SIL Open Font License |
+
+The Overture place index is a named-place extract clipped to Gurugram district. The browser loads it on the first place search. To refresh it, use the Overture CLI and the same release number in both commands.
+
+```sh
+overturemaps download --release 2026-11-18.0 --bbox=76.62,28.17,77.27,28.57 -f geojson --type=place -o /tmp/gurugram-places.geojson
+python scripts/web_places.py /tmp/gurugram-places.geojson --release 2026-11-18.0
+```
 
 ## Geography (kept; not used for risk)
 

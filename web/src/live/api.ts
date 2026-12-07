@@ -75,14 +75,15 @@ export async function sendPost(body: NewPost): Promise<Post> {
 }
 
 export async function checkRoute(q: { from?: string; to?: string; from_lat?: number; from_lon?: number; to_lat?: number; to_lon?: number;
-  window?: WindowKey }): Promise<Trip> {
+  window?: WindowKey }, signal?: AbortSignal): Promise<Trip> {
   const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
   const d = simDate();
   if (d) params.set("sim_date", d);
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/routes/check?${params}`);
+    res = await fetch(`${API_URL}/routes/check?${params}`, { signal });
   } catch {
+    if (signal?.aborted) throw signal.reason;
     throw new Error("No connection to the route service. Try again.");
   }
   if (!res.ok) throw new Error(await detail(res));

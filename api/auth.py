@@ -22,6 +22,8 @@ passed as an argument or stored in plain text):
     python -m api.auth deactivate <username>      (activate <username> to undo)
 
 Usernames are staff ids such as z3-je-07: not names, not phone numbers.
+One public demo account (DEMO_USERNAME below, dashboard preview only) is kept by the server itself and
+shown on the sign-in page, so visitors can see the desk; DEMO_ACCOUNT=0 switches it off.
 Passwords are hashed with scrypt; they are never stored or logged in plain text.
 A session is a signed token (HMAC-SHA256 with AUTH_SECRET from .env) that lasts
 SESSION_HOURS and is sent as "Authorization: Bearer <token>". Every request
@@ -69,6 +71,13 @@ ROLES = {
     "crew": {"field:submit"},
     "viewer": {"dashboard:view", "field:read"},
 }
+# The public demo account, shown on the sign-in page so visitors can look around the MCG desk.
+# It opens the desk preview and can view historical risk. These credentials are public.
+# DEMO_ACCOUNT=0 in .env disables the account and hides it from the page.
+DEMO_USERNAME = "mcg-demo"
+DEMO_PASSWORD = "Monsoon-Sector-5177"
+DEMO_ROLE = "viewer"
+DEMO_PERMISSIONS = ["dashboard:view"]
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 PHONE = re.compile(r"\d{7,}")
 
@@ -290,6 +299,33 @@ def users() -> UserStore:
         return _users
 
 
+def demo_enabled() -> bool:
+    return os.getenv("DEMO_ACCOUNT", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def ensure_demo_account(st: "UserStore | None" = None) -> str:
+    """Keeps the public demo account as documented above: a viewer with the published password,
+    switched on (or off with DEMO_ACCOUNT=0). Called when the server starts. Returns what it did."""
+    st = st or users()
+    u = st.get(DEMO_USERNAME, with_hash=True)
+    if not demo_enabled():
+        if u and u["active"]:
+            st.update(DEMO_USERNAME, "system", active=False)
+            return "switched off"
+        return "off"
+    if not u:
+        st.create(DEMO_USERNAME, DEMO_ROLE, DEMO_PASSWORD, None, actor="system")
+        return "created"
+    done = []
+    if u["role"] != DEMO_ROLE or not u["active"]:
+        st.update(DEMO_USERNAME, "system", role=DEMO_ROLE, active=True)
+        done.append("role and status reset")
+    if not verify_password(DEMO_PASSWORD, u["password_hash"]):
+        st.set_password(DEMO_USERNAME, DEMO_PASSWORD, actor="system")
+        done.append("password reset")
+    return ", ".join(done) or "ok"
+
+
 def reset_for_tests(spec: str) -> UserStore:
     global _users
     _users = UserStore(spec)
@@ -305,6 +341,9 @@ def _store_or_503() -> UserStore:
 
 
 def public_user(u: dict) -> dict:
+    if u["username"] == DEMO_USERNAME:
+        return {"username": DEMO_USERNAME, "role": DEMO_ROLE, "zone": None,
+                "permissions": DEMO_PERMISSIONS, "demo": True}
     perms = sorted(ROLES.get(u["role"], set()))
     return {"username": u["username"], "role": u["role"], "zone": u.get("zone"), "permissions": perms}
 
@@ -323,6 +362,8 @@ def optional_user(authorization: str | None = Header(default=None)) -> dict | No
     except AuthNotSetUp as e:
         raise HTTPException(503, str(e))
     if not claims:
+        raise HTTPException(401, "Your session has ended. Sign in again.")
+    if claims["sub"] == DEMO_USERNAME and not demo_enabled():
         raise HTTPException(401, "Your session has ended. Sign in again.")
     u = _store_or_503().get(claims["sub"])
     if not u or not u["active"] or int(u["token_version"]) != int(claims.get("tv", -1)):
@@ -379,7 +420,8 @@ def login(body: LoginIn, request: Request):
         raise HTTPException(429, "Too many wrong attempts. Wait 15 minutes, or ask an admin to reset your password.")
     st = _store_or_503()
     u = st.get(username, with_hash=True)
-    ok = verify_password(body.password, u["password_hash"] if u else _DUMMY_HASH) and bool(u) and bool(u["active"])
+    ok = (verify_password(body.password, u["password_hash"] if u else _DUMMY_HASH)
+          and bool(u) and bool(u["active"]) and (username != DEMO_USERNAME or demo_enabled()))
     if not ok:
         _fails[key].append(time.monotonic())
         raise HTTPException(401, "Wrong username or password, or the account is switched off.")
@@ -399,6 +441,22 @@ def me(user: dict | None = Depends(optional_user)):
 @router.get("/roles")
 def roles():
     return {"roles": {r: sorted(p) for r, p in ROLES.items()}, "permissions": PERMISSIONS}
+
+
+@router.get("/demo")
+def demo():
+    """Offer the dashboard preview when the demo account can sign in."""
+    if not demo_enabled():
+        return {"enabled": False}
+    try:
+        _secret()
+        user = users().get(DEMO_USERNAME)
+    except (AuthNotSetUp, field_store.NotConfigured):
+        return {"enabled": False}
+    if not user or not user["active"]:
+        return {"enabled": False}
+    return {"enabled": True, "username": DEMO_USERNAME, "password": DEMO_PASSWORD, "role": DEMO_ROLE,
+            "permissions": DEMO_PERMISSIONS}
 
 
 # ---- command line (for the person running the server) -------------------------------------

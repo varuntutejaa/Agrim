@@ -37,7 +37,7 @@ const DATA: [string, ReactNode, string][] = [
   ["Base map: place and road names", <><A href="https://openfreemap.org/">OpenFreeMap</A>, <A href="https://openmaptiles.org/">OpenMapTiles</A></>, "© OpenMapTiles © OpenStreetMap contributors"],
   ["Base map: satellite imagery", <A href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri World Imagery</A>,
     "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community. Used here for a non-commercial pilot; a production deployment would need an Esri (ArcGIS) licence"],
-  ["Place search", <><A href="https://photon.komoot.io/">Photon</A> (komoot), OpenStreetMap search</>, "© OpenStreetMap contributors, ODbL"],
+  ["Place search", <><A href="https://photon.komoot.io/">Photon</A> (komoot), OpenStreetMap search, and a local index from <A href="https://docs.overturemaps.org/attribution/#places">Overture Maps Foundation</A></>, "OpenStreetMap (ODbL), Overture Places (CDLA Permissive 2.0 and CC0)"],
   ["Routes and travel times", <><A href="https://project-osrm.org/">OSRM</A> on OpenStreetMap roads (public demo server)</>, "© OpenStreetMap contributors, ODbL. Typical road speeds, not live traffic"],
   ["Bandhwari village location", <><A href="https://www.wikidata.org/wiki/Q4854574">Wikidata Q4854574</A></>, "CC0"],
   ["Agrim Sathi's answers", <>An open model (openai/gpt-oss-120b) on <A href="https://groq.com/">Groq</A>, told to answer only from Agrim's data on each question</>,

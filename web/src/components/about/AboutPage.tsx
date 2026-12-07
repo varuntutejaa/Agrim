@@ -31,46 +31,26 @@ const TODAY_VS_AGRIM: { topic: string; today: ReactNode; agrim: string }[] = [
 
 export default function AboutPage() {
   return (
-    <div className="mx-auto max-w-[1360px] px-4 pb-20 pt-10 md:px-10 md:pt-14">
-      <h1 className="h-page">Agrim is a flood early-warning prototype for Gurugram, built for SustainX 2026.</h1>
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-12 md:grid-cols-[minmax(0,1fr)_360px]">
-        <section className="max-w-[65ch] space-y-5 text-[16px] leading-[1.7] text-ink-2">
-          <p>
-            India's weather services forecast rain. Agrim takes the next step: for each waterlogging spot on the Municipal
-            Corporation of Gurugram's monsoon list, it rates the risk of waterlogging in the next 24 hours and the 24 hours
-            after, says why in plain words, and turns that into orders for MCG's crews, following their monsoon SOP.
-          </p>
-          <p>
-            One risk engine does this everywhere on the site, the MCG flood-risk engine: forecast rain from three global
-            weather models (ECMWF, GFS, ICON) with the recent rain and soil moisture, an Isolation Forest that spots unusual
-            rain, and each spot's vulnerability from its terrain, built-up land and MCG's recorded cause. Its levels are
-            relative severity, not chances of flooding, and the live outlook is experimental: it has not yet been validated
-            against enough real flooding. How it works is on the "How risk is worked out" page; what MCG data would add is on
-            the Data & assumptions page.
-          </p>
-          <p>
-            Two rules shaped it: never present anything made up as real, and say plainly what the system can't do yet.
-          </p>
+    <div className="mx-auto max-w-[1280px] px-5 pt-8 sm:px-8 md:pt-12">
+      <h1 className="h-page">About Agrim</h1>
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="max-w-[65ch] space-y-4 text-base leading-relaxed text-ink-2">
+          <p>Agrim helps Gurugram residents check waterlogging risk, compare routes, and share reports from their neighbourhoods.</p>
+          <p>The map estimates risk for the next 48 hours at waterlogging points listed by the Municipal Corporation of Gurugram (MCG). Staff can use the operations desk to review risk by zone, plan a response, and submit field reports.</p>
+          <p>The forecast is experimental. Each level describes relative severity, and locations shown in grey have no assessment. Resident reports are unverified. Follow official advisories when planning travel.</p>
         </section>
-        <aside className="self-start rounded-card border border-rule bg-paper-3 p-6">
-          <h2 className="h-sub">Team</h2>
-          <p className="mt-4 text-[22px] font-display font-medium leading-tight tracking-[-0.02em]">Varun Tuteja</p>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
-            Solo builder: product and design, data pipeline, the MCG flood-risk engine, API, web app and deployment.
-          </p>
-          <p className="mt-3 text-[14px] leading-relaxed text-ink-2">AI tools used for research, drafting and code: Claude (Anthropic).</p>
-          <div className="mt-5 space-y-2 border-t border-rule pt-4 text-[14px]">
-            <a className="link block" href="https://github.com/varuntutejaa/Agrim" target="_blank" rel="noreferrer">Code: github.com/varuntutejaa/Agrim</a>
-            <a className="link block" href="https://agrim-api.onrender.com/docs" target="_blank" rel="noreferrer">API documentation</a>
+        <aside className="self-start rounded-card border border-rule bg-paper-2 p-5">
+          <h2 className="text-base font-bold">Project information</h2>
+          <p className="mt-2 text-sm text-muted">Built by Varun Tuteja as a SustainX 2026 pilot.</p>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <a className="link" href="https://github.com/varuntutejaa/Agrim" target="_blank" rel="noreferrer">Source code</a>
+            <a className="link" href="https://agrim-api.onrender.com/docs" target="_blank" rel="noreferrer">API documentation</a>
           </div>
         </aside>
       </div>
 
-      <section className="mt-16">
-        <h2 className="h-sub">How MCG works today, and with Agrim</h2>
-        <p className="mt-2 max-w-[68ch] text-[14px] text-muted">
-          Today, from public reports (linked); MCG's own SOP may say more. Agrim is a pilot and doesn't replace any of it.
-        </p>
+      <details className="mt-9 rounded-card border border-rule bg-paper p-5">
+        <summary className="cursor-pointer text-[16px] font-bold text-ink">MCG operations and the Agrim pilot</summary>
         <div className="mt-4 hidden border-b border-rule pb-2 md:grid md:grid-cols-[180px_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-6" role="presentation">
           <span className="label">Task</span><span className="label">Today</span><span className="label">With Agrim</span>
         </div>
@@ -83,7 +63,7 @@ export default function AboutPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </details>
     </div>
   );
 }

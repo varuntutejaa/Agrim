@@ -6,11 +6,11 @@
 //              place search with live weather, and routes with the engine's levels on them
 //   Community  residents report waterlogging (photo, place, note) and see each other's reports
 //   About      team, how risk is worked out, data & assumptions, sensors, sources
-// MCG staff only (sign in at the top right; api/auth.py decides what each role may do):
+// MCG staff only ("Staff sign in" at the top right; api/auth.py decides what each role may do):
 //   MCG desk   orders from the engine's levels, SOP checklist, citizen alerts, field reports
 //   Field      the crew's field flood report
-//   Login      the preset sign-in page (credentials are issued by MCG)
-import { lazy, Suspense, useEffect, useState } from "react";
+//   Login      the sign-in page (credentials are issued by MCG; a public read-only demo account too)
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { fmtIst, useEngine } from "./engine";
 import { SIM_LABEL, setSim } from "./sim";
 import { ROLE_LABEL, can, refreshStaff, signOut, useStaff } from "./auth";
@@ -21,7 +21,7 @@ import { type RainStatus, fetchRainStatus } from "./field/api";
 import type { Trigger } from "./field/logic";
 import { fieldText } from "./field/strings";
 import type { MapOpen } from "./components/LandingPage";
-import GovFooter from "./components/GovFooter";
+import SiteFooter from "./components/SiteFooter";
 import LandingPage from "./components/LandingPage";
 import Masthead, { staffViews } from "./components/Masthead";
 import StaffLogin from "./components/StaffLogin";
@@ -31,14 +31,17 @@ import OpsDesk from "./components/OpsDesk";
 import ServerBanner from "./components/ServerBanner";
 import { TextTabs } from "./components/ui";
 import { type Lang, savedLang, saveLang } from "./i18n";
-import { useRoute } from "./route";
+import { pointHref, useRoute } from "./route";
 import { useServerState } from "./server";
+import { useTextZoom } from "./textZoom";
+import { setPlace } from "./live/store";
 import type { AboutTab, View } from "./types";
 
 // The map (MapLibre) is most of the code, so it loads as its own file: Home, About and
 // the desk open without it, and it is fetched in the background a moment later.
 const loadMap = () => import("./live/LiveMap");
 const LiveMap = lazy(loadMap);
+const SpotDetail = lazy(() => import("./live/SpotDetail"));
 
 export default function App() {
   const [route, go] = useRoute();
@@ -46,7 +49,7 @@ export default function App() {
 
   // Hindi applies to the public views (home, map) and the masthead; officer tools stay in English.
   const [langChoice, setLangChoice] = useState<Lang>(savedLang);
-  const lang: Lang = view === "forecast" || view === "field" || view === "login" || view === "community" ? langChoice : "en";
+  const lang: Lang = view === "about" || view === "ops" ? "en" : langChoice;
   const onLang = (l: Lang) => {
     setLangChoice(l);
     saveLang(l);
@@ -56,6 +59,7 @@ export default function App() {
   }, [lang]);
   // MCG staff: who is signed in (null for the public). Re-checked with the server on load.
   const staff = useStaff();
+  const [zoom, setZoom] = useTextZoom();
   useEffect(() => { refreshStaff(); }, []);
   // Signed in while on the sign-in page: go to the first page this role may open.
   useEffect(() => {
@@ -65,6 +69,8 @@ export default function App() {
   const [rainStatus, setRainStatus] = useState<RainStatus | null>(null);
   const [fieldTrigger, setFieldTrigger] = useState<Trigger>("manual");
   const [deskTab, setDeskTab] = useState<"ops" | "field">("ops");
+  const pageScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => { pageScroll.current?.scrollTo(0, 0); }, [view, route.tab, route.pointId]);
   useEffect(() => {
     const check = () => fetchRainStatus().then(setRainStatus).catch(() => {});
     check();
@@ -73,11 +79,15 @@ export default function App() {
   }, []);
 
   // The Map page: an MCG point picked on the home page opens selected.
-  const [mapFocus, setMapFocus] = useState<string | null>(null);
+  const [mapFocus, setMapFocus] = useState<MapOpen>({});
 
   // The MCG risk engine's view: live, or in simulator mode the replay of SIM_DATE (sim.ts).
   const engine = useEngine();
   const { view: riskView, sim } = engine;
+  const shownSim = view === "spot" ? route.replay ?? sim : sim;
+  useEffect(() => {
+    if (view === "forecast" && route.pointId && route.replay !== undefined) setSim(route.replay);
+  }, [view, route.pointId, route.replay]);
   const server = useServerState();
   useEffect(() => {
     const timer = setTimeout(() => { loadMap().catch(() => {}); }, 1500);
@@ -85,45 +95,53 @@ export default function App() {
   }, []);
 
   // Live risk that can't be used (no forecast, or too old) shows as "Risk unavailable", never as current.
-  const unavailable = !sim && (!!engine.error || (riskView !== null && !riskView.available));
-  const updated = sim ? SIM_LABEL[langChoice] : riskView?.available && riskView.issued_at
+  const unavailable = !shownSim && (!!engine.error || (riskView !== null && !riskView.available));
+  const updated = shownSim ? SIM_LABEL[langChoice] : riskView?.available && riskView.issued_at
     ? fmtIst(riskView.issued_at).replace(/^\w+, /, "") + " IST" : undefined;
   const goTo = (v: View, tab?: AboutTab) => {
-    if (v === "forecast") setMapFocus(null);
+    if (v === "forecast") setMapFocus({});
     go(v, tab);
   };
   // From the home page: open the Map, with an MCG point selected if one was picked.
   const openMap = (o: MapOpen) => {
-    setMapFocus(o.point ?? null);
+    if (o.trip) setPlace(null);
+    setMapFocus(o);
     go("forecast");
   };
+  const changeMode = (replay: boolean) => {
+    if ((view === "spot" || view === "forecast") && route.pointId) {
+      window.location.hash = pointHref(view === "spot" ? "spot" : "map", route.pointId, route.window ?? "next_24h", replay);
+    }
+    setSim(replay);
+  };
   const masthead = (
-    <Masthead view={view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} unavailable={unavailable}
+    <Masthead view={view === "spot" ? "forecast" : view} onView={(v) => goTo(v)} updated={updated} lang={langChoice} onLang={onLang} unavailable={unavailable}
       aboutTab={route.tab} onAbout={(tab) => goTo("about", tab)}
       staff={staff} onSignIn={() => go("login")} onSignOut={() => { signOut(); go("home"); }}
-      onSearch={() => { if (view !== "forecast") go("forecast"); }}
-      sim={sim} onSim={setSim} />
+      onSearch={() => { setMapFocus({}); if (view !== "forecast" || route.pointId) go("forecast"); }}
+      sim={shownSim} onSim={changeMode} />
   );
-  // Simulator on: every page says so, with the way back to today.
-  const simBanner = sim && (
-    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-accent-2 bg-saffron-soft px-4 py-2 text-[14px] md:px-6">
-      <span className="rounded-full bg-accent-2 px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-wide text-white">
-        {langChoice === "hi" ? "सिम्युलेटर चालू" : "Simulator on"}
+  // Storm replay on: every page says so, with the way back to today.
+  const simBanner = shownSim && (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#fcd34d] bg-saffron-soft px-4 py-2 text-[13.5px] lg:px-6">
+      <span className="rounded-full bg-accent-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+        {langChoice === "hi" ? "रीप्ले" : "Replay"}
       </span>
-      <b className="text-saffron-ink">{langChoice === "hi" ? `तूफ़ान का ऐतिहासिक रीप्ले: ${SIM_LABEL.hi}` : `Historical storm replay: ${SIM_LABEL.en}`}</b>
-      <span className="text-ink-2">
+      <span className="text-saffron-ink">
+        <b>{langChoice === "hi" ? `तूफ़ान का ऐतिहासिक रीप्ले, ${SIM_LABEL.hi}।` : `Historical storm replay, ${SIM_LABEL.en}.`}</b>{" "}
         {langChoice === "hi"
-          ? "MCG रिस्क इंजन, उस समय NASA सैटेलाइट में दर्ज बारिश पर चलाया गया (मौसम पैनल में IMD रेन गेज की बारिश)। यह बारिश पहले से किसी के पास नहीं थी, इसलिए यह पहले से किया गया पूर्वानुमान नहीं है, और आज का पूर्वानुमान भी नहीं।"
-          : "The MCG risk engine run on the rain NASA's satellite recorded then (weather panels: IMD's rain gauges). Nobody had that rain in advance, so this is not an advance forecast, and not today's forecast."}
+          ? "उस समय सैटेलाइट में दर्ज बारिश पर चलाया गया: यह पूर्वानुमान नहीं है।"
+          : "Run on the rain a satellite recorded then: not a forecast."}
       </span>
-      <button type="button" className="btn btn--sm ml-auto bg-paper" onClick={() => setSim(false)}>
-        {langChoice === "hi" ? "आज पर लौटें" : "Back to today"}
+      <button type="button" className="ml-auto text-[13px] font-semibold text-saffron-ink underline underline-offset-2 hover:no-underline" onClick={() => changeMode(false)}>
+        {langChoice === "hi" ? "लाइव पर लौटें" : "Back to live"}
       </button>
     </div>
   );
   const banner = <ServerBanner state={server} lang={lang} />;
+  const footer = <SiteFooter go={goTo} lang={langChoice} zoom={zoom} onZoom={setZoom} onSignIn={staff ? undefined : () => go("login")} />;
   // Rain trigger: while it rains in Gurugram, ask crews for field checks (not on the form itself).
-  const rainBanner = !sim && rainStatus?.rain_active && view !== "field" && (
+  const rainBanner = can(staff, "field:submit") && !sim && rainStatus?.rain_active && view === "ops" && (
     <div role="status" className="flex flex-wrap items-center gap-3 border-b border-accent bg-accent-soft px-4 py-2.5 text-[14px] md:px-6">
       <span className="font-semibold text-accent">🌧 {fieldText(lang).rainBanner}</span>
       <button type="button" className="btn btn--sm btn--primary ml-auto" onClick={() => { setFieldTrigger("rain_banner"); go("field"); }}>
@@ -139,14 +157,14 @@ export default function App() {
 
   // Staff pages: the sign-in page for the public, a plain refusal for a role that may not open them.
   const staffGate = (page: "ops" | "field") => {
-    const allowed = page === "ops" ? can(staff, "dashboard:view") : can(staff, "field:submit") || can(staff, "dashboard:view");
+    const allowed = staffViews(staff).includes(page);
     if (!staff) {
-      return <StaffLogin lang={lang} reason={page === "ops" ? "Sign in to open the MCG desk." : "Sign in to send a field report."} />;
+      return <StaffLogin lang={langChoice} />;
     }
     if (!allowed) {
       return (
-        <div className="mx-auto max-w-xl px-4 py-14">
-          <h1 className="text-[22px] font-bold text-accent">Not open to your role</h1>
+        <div className="mx-auto my-14 max-w-xl rounded-card border border-rule bg-paper p-8 shadow-[var(--shadow-card)]">
+          <h1 className="text-[22px] font-bold text-ink">Not open to your role</h1>
           <p className="mt-2 text-[15px] text-ink-2">
             Signed in as <b>{staff.username}</b> ({ROLE_LABEL[staff.role]}), which can't open {page === "ops" ? "the MCG desk" : "field reports"}.
             Ask MCG if you need it.
@@ -157,34 +175,42 @@ export default function App() {
     return null;
   };
 
-  if (view === "home" || view === "about" || view === "ops" || view === "field" || view === "login" || view === "community") {
+  if (view !== "forecast") {
+    const gate = view === "ops" || view === "field" ? staffGate(view) : null;
+    const showDesk = view === "ops" && !gate;
+    const showFieldReview = showDesk && can(staff, "field:read");
     return (
       <div className="flex h-full flex-col">
         {masthead}
         {simBanner}
         {banner}
         {rainBanner}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip bg-paper">
-          <main id="main" className={view === "field" ? "text-scale lg:h-full" : "text-scale"}>
-          {view === "home" && <LandingPage engine={engine} go={goTo} openMap={openMap} />}
+        <div ref={pageScroll} className={`min-h-0 flex-1 overflow-y-auto overflow-x-clip ${view === "login" || gate ? "bg-paper-2" : "bg-paper"}`}>
+          <main id="main" tabIndex={-1} className={view === "field" ? "text-scale lg:h-full" : "text-scale"}>
+          {view === "home" && <LandingPage engine={engine} lang={lang} go={goTo} openMap={openMap} />}
+          {view === "spot" && (
+            <Suspense fallback={<div className="min-h-80 bg-paper-2" />}>
+              <SpotDetail pointId={route.pointId} window={route.window ?? "next_24h"} replay={shownSim} lang={lang} />
+            </Suspense>
+          )}
           {view === "about" && <AboutSection tab={route.tab} onTab={(t) => go("about", t)} />}
           {view === "login" && !staff && <StaffLogin lang={lang} />}
           {view === "community" && <CommunityPage lang={lang} openMap={() => go("forecast")} />}
-          {view === "field" && (staffGate("field") ?? <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />)}
-          {view === "ops" && staffGate("ops")}
-          {view === "ops" && !staffGate("ops") && can(staff, "field:read") && (
+          {gate}
+          {view === "field" && !gate && <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />}
+          {showFieldReview && (
             <div className="mx-auto max-w-[1360px] px-4 pt-6 md:px-10">
               <TextTabs label="Desk" size="md" value={deskTab} onChange={setDeskTab}
                 options={[{ key: "ops" as const, label: "Operations" }, { key: "field" as const, label: "Field reports" }]} />
             </div>
           )}
-          {view === "ops" && !staffGate("ops") && deskTab === "field" && can(staff, "field:read") && <FieldReviewTab />}
-          {view === "ops" && !staffGate("ops") && (deskTab === "ops" || !can(staff, "field:read")) && (
+          {showFieldReview && deskTab === "field" && <FieldReviewTab />}
+          {showDesk && (deskTab === "ops" || !showFieldReview) && (
             <OpsDesk engine={engine} />
           )}
           </main>
           {/* The field form fits one screen on a computer, so no footer under it there. */}
-          {view === "field" ? <div className="lg:hidden"><GovFooter go={goTo} updated={updated} /></div> : <GovFooter go={goTo} updated={updated} />}
+          {!gate && view !== "login" && (view === "field" ? <div className="lg:hidden">{footer}</div> : footer)}
         </div>
         {sathi}
       </div>
@@ -193,14 +219,14 @@ export default function App() {
 
   // The Map: live data on the satellite map, full width.
   return (
-    <div className="flex h-full flex-col">
+    <div className="agrim-map-view flex h-full flex-col">
       {masthead}
       {simBanner}
       {banner}
       {rainBanner}
-      <main id="main" className="relative min-h-0 flex-1">
+      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1">
         <Suspense fallback={<div className="h-full w-full bg-paper-2" aria-label="Loading map" />}>
-          <LiveMap lang={lang} focus={mapFocus} />
+          <LiveMap lang={lang} focus={route.pointId ?? mapFocus.point} initialWindow={route.window} openTrip={!route.pointId && mapFocus.trip} />
         </Suspense>
       </main>
       {sathi}

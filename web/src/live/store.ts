@@ -7,6 +7,8 @@ export type Place = {
   name: string; label: string; lat: number; lon: number;
   kind: "search" | "gps" | "mcg" | "community" | "map";
   ref?: string;                      // the MCG point or community post id
+  approximate?: boolean;
+  source?: "osm" | "overture";
 };
 /** A place near a route: an MCG point the engine rates Moderate or worse ("engine"), one it can't assess
  *  ("unassessed", listed only), or a resident report (shown, not scored). */
@@ -30,7 +32,11 @@ let state: State = { place: null, trip: null };
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-export const setPlace = (place: Place | null) => { state = { ...state, place }; emit(); };
+export const setPlace = (place: Place | null, onlyIfCurrent?: Place) => {
+  if (onlyIfCurrent && state.place !== onlyIfCurrent) return;
+  state = { ...state, place };
+  emit();
+};
 export const setTrip = (trip: Trip | null) => { state = { ...state, trip }; emit(); };
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const usePlace = () => useSyncExternalStore(subscribe, () => state.place);

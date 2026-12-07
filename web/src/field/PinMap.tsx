@@ -3,20 +3,9 @@
 // MapLibre loads only when the map is opened.
 import { useEffect, useRef, useState } from "react";
 
+import { STREET_STYLE, satelliteStyle } from "../live/basemap";
+
 export type LatLon = { lat: number; lon: number };
-
-const SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const SATELLITE_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community";
-const STREET_STYLE = "https://tiles.openfreemap.org/styles/positron";
-
-function satelliteStyle() {
-  return {
-    version: 8 as const,
-    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-    sources: { sat: { type: "raster" as const, tiles: [SATELLITE_TILES], tileSize: 256, maxzoom: 19, attribution: SATELLITE_CREDIT } },
-    layers: [{ id: "sat", type: "raster" as const, source: "sat" }],
-  };
-}
 
 type Props = {
   center: LatLon;

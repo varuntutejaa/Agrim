@@ -235,7 +235,8 @@ def _ist(ts) -> str:
     return pd.Timestamp(ts).tz_convert("Asia/Kolkata").isoformat()
 
 
-def score(inputs: dict[str, pd.DataFrame], issued: pd.Timestamp) -> dict:
+def score(inputs: dict[str, pd.DataFrame], issued: pd.Timestamp, *,
+          traces: dict[str, dict[str, pd.DataFrame]] | None = None) -> dict:
     """Every listed hotspot in the next 24 h and the 24 h after, from each model's forecast; the level
     shown is the one most models reach (api/engine_view.py shape)."""
     e = _engine()
@@ -251,6 +252,8 @@ def score(inputs: dict[str, pd.DataFrame], issued: pd.Timestamp) -> dict:
         need = feats[(feats.prediction_time_utc >= wins["next_24h"][0]) & (feats.prediction_time_utc < wins["day_2"][1])]
         hz = e.hazard(need.reset_index(drop=True))
         risk = e.risk(hz)
+        if traces is not None:
+            traces[m] = {"raw": hourly, "calibrated": x, "features": hz, "risk": risk}
         # The forecast's own (uncalibrated) rain, for the amounts shown to people.
         raw = e.build_features(hourly).set_index(["weather_grid_id", "prediction_time_utc"])
         above = risk[risk.warning_level.isin(["YELLOW", "ORANGE", "RED"])]
@@ -402,25 +405,31 @@ def unavailable(issued: pd.Timestamp, why: str = "no_forecast") -> dict:
                                               f"{int(FRESH_MAX.total_seconds() // 3600)} h could be loaded."})
 
 
-def live(now: datetime | None = None) -> dict:
+def live_snapshot(now: datetime | None = None) -> dict:
+    """Return the forecast and its supporting frames from the same cache entry."""
     now = now or datetime.now(timezone.utc)
     issued = pd.Timestamp(now).tz_convert("UTC").floor("h")
     with _lock:
         hit = _cache.get("live")
         if hit and hit["issued"] == issued and time.time() < hit["until"]:
-            return hit["body"]
+            return hit
         got = inputs_for(issued)
+        traces = {}
         if got is None:
             body, until = unavailable(issued), time.time() + RETRY_S
         else:
-            res = score(got["inputs"], issued)
+            res = score(got["inputs"], issued, traces=traces)
             age = (issued - got["fetched"].floor("h")).total_seconds() / 3600
             body = _envelope(issued, True, res["windows"], {
                 "source": got["source"], "fetched_at": _ist(got["fetched"].floor("s")), "data_age_hours": round(age, 1),
                 "inputs": res["inputs"]})
             until = float("inf")
-        _cache["live"] = {"issued": issued, "until": until, "body": body}
-        return body
+        snapshot = _cache["live"] = {"issued": issued, "until": until, "body": body, "traces": traces}
+        return snapshot
+
+
+def live(now: datetime | None = None) -> dict:
+    return live_snapshot(now)["body"]
 
 
 def rain_now(now: datetime | None = None, hours: int = 3) -> dict | None:

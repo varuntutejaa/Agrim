@@ -17,6 +17,7 @@ type Props = {
 };
 
 const CHANNEL_NOTE: Record<string, string> = {
+  preview: "Sample alert drafts for the selected time window.",
   console: "Channel: console. Messages are written to the server log; nothing leaves the server.",
   twilio: "Channel: Twilio sandbox. Messages go only to the test numbers set on the server.",
 };

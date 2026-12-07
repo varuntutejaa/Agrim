@@ -1,6 +1,7 @@
 """Route check (api/routes.py). Photon and OSRM answers here are SYNTHETIC stand-ins;
 no network call is made."""
 import pytest
+import requests
 
 from api import routes, sathi
 
@@ -19,6 +20,32 @@ def test_geocode_prefers_the_place_itself(monkeypatch):
 
 def line(*pts):
     return [list(p) for p in pts]
+
+
+def test_osrm_sends_selected_coordinates_and_limits_endpoint_snap(monkeypatch):
+    def get(url, params, timeout):
+        assert url.endswith("77.033025,28.447005;77.048000,28.450000;77.040000,28.450000")
+        assert params["radiuses"] == "250;unlimited;250"
+        return {"code": "Ok", "routes": [{
+            "geometry": {"coordinates": line((77.033, 28.447), (77.04, 28.45))},
+            "distance": 800, "duration": 120, "legs": [{"summary": "Road"}],
+        }]}
+
+    monkeypatch.setattr(routes, "_get", get)
+    result = routes.osrm({"lat": 28.447005, "lon": 77.033025}, {"lat": 28.45, "lon": 77.04}, via=(77.048, 28.45))
+    assert result[0]["geometry"][0] == [77.033, 28.447]
+
+
+def test_osrm_explains_when_a_pin_has_no_nearby_drivable_road(monkeypatch):
+    def get(*args, **kwargs):
+        response = requests.Response()
+        response.status_code = 400
+        response._content = b'{"code":"NoSegment","message":"Could not find a matching segment"}'
+        response.raise_for_status()
+
+    monkeypatch.setattr(routes, "_get", get)
+    with pytest.raises(routes.RouteError, match="Adjust it to the road entrance"):
+        routes.osrm({"lat": 28.45, "lon": 77.03}, {"lat": 28.45, "lon": 77.04})
 
 
 def test_flags_risks_near_each_route_and_weighs_time():

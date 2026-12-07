@@ -161,13 +161,13 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
       )}
 
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={s.openLabel}
-        className="fixed bottom-5 right-5 z-[60] flex h-14 items-center gap-2.5 rounded-full bg-accent pl-3 pr-5 text-accent-ink shadow-xl ring-4 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-offset-4">
+        className="sathi-launch fixed bottom-5 right-5 z-[60] flex h-12 w-12 items-center justify-center gap-2.5 rounded-full bg-accent text-accent-ink shadow-xl ring-4 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-offset-4 sm:h-14 sm:w-auto sm:pl-3 sm:pr-5">
         <span className="grid h-9 w-9 place-items-center rounded-full bg-white/15" aria-hidden>
           {open
             ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
             : <SathiIcon />}
         </span>
-        <span className="text-[15px] font-bold">{s.open}</span>
+        <span className="hidden text-[15px] font-bold sm:inline">{s.open}</span>
       </button>
     </>
   );

@@ -34,6 +34,7 @@ from pipeline.config import GURUGRAM_BBOX, USER_AGENT
 PHOTON = "https://photon.komoot.io/api/"
 OSRM = "https://router.project-osrm.org/route/v1/driving/"
 BUFFER_M = 150
+MAX_ROAD_SNAP_M = 250
 WEIGHT = {"RED": 5, "ORANGE": 3, "YELLOW": 1}
 TIME_W = 1 / 5             # each 5 extra minutes count like one Moderate spot (High = 15 min, Severe = 25 min)
 SOURCE_NOTE = ("Routes and times: OSRM on OpenStreetMap roads (typical speeds, not live traffic); times include no "
@@ -82,8 +83,21 @@ def geocode(q: str) -> dict | None:
 def osrm(a: dict, b: dict, via: tuple[float, float] | None = None, alternatives: bool = True) -> list[dict]:
     stops = [(a["lon"], a["lat"]), *([via] if via else []), (b["lon"], b["lat"])]
     url = OSRM + ";".join(f"{x:.6f},{y:.6f}" for x, y in stops)
-    data = _get(url, {"alternatives": 3 if alternatives else "false", "overview": "full", "geometries": "geojson",
-                      "steps": "true"}, timeout=25)
+    radiuses = ";".join([str(MAX_ROAD_SNAP_M), *(["unlimited"] if via else []), str(MAX_ROAD_SNAP_M)])
+    try:
+        data = _get(url, {"alternatives": 3 if alternatives else "false", "overview": "full", "geometries": "geojson",
+                          "radiuses": radiuses, "steps": "true"}, timeout=25)
+    except requests.HTTPError as err:
+        if err.response is None or err.response.status_code != 400:
+            raise
+        try:
+            data = err.response.json()
+        except ValueError:
+            raise err
+        if data.get("code") not in ("NoSegment", "NoRoute"):
+            raise
+    if data.get("code") == "NoSegment":
+        raise RouteError("No drivable road near one of the pins. Adjust it to the road entrance and try again.")
     if data.get("code") != "Ok" or not data.get("routes"):
         raise RouteError("No road route found between those places.")
     out, lines = [], []
@@ -237,8 +251,10 @@ router = APIRouter(prefix="/routes")
 
 @router.get("/check")
 def route_check(request: Request, from_: str | None = Query(default=None, alias="from"), to: str | None = None,
-                from_lat: float | None = None, from_lon: float | None = None,
-                to_lat: float | None = None, to_lon: float | None = None, sim_date: str | None = None,
+                from_lat: float | None = Query(default=None, ge=-90, le=90),
+                from_lon: float | None = Query(default=None, ge=-180, le=180),
+                to_lat: float | None = Query(default=None, ge=-90, le=90),
+                to_lon: float | None = Query(default=None, ge=-180, le=180), sim_date: str | None = None,
                 window: str = "next_24h"):
     if not allowed(request.client.host if request.client else "-"):
         raise HTTPException(429, "Too many route checks just now. Please wait a few minutes.")
@@ -247,7 +263,10 @@ def route_check(request: Request, from_: str | None = Query(default=None, alias=
     if window not in risk_src.WINDOWS:
         raise HTTPException(422, "window must be next_24h or day_2.")
     try:
-        if None not in (from_lat, from_lon, to_lat, to_lon):
+        coordinates = (from_lat, from_lon, to_lat, to_lon)
+        if any(value is not None for value in coordinates):
+            if None in coordinates:
+                raise HTTPException(422, "Give latitude and longitude for both route pins.")
             a = {"name": "Start", "label": "Start", "lat": from_lat, "lon": from_lon}
             b = {"name": "Destination", "label": "Destination", "lat": to_lat, "lon": to_lon}
             return check(a, b, risk_src.view(sim_date), recent_posts(sim_date=sim_date), window)
