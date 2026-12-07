@@ -28,7 +28,7 @@ const T = {
     worst: (lv: string, name: string, d: string) => `Most serious nearby: ${lv} at ${name} (${d})`,
     others: "Other MCG spots nearby", posts: "Resident reports within 2 km (48 h)",
     noPosts: "No resident reports near here in the last 48 hours.", thisPoint: "About this spot", cause: "Cause (MCG)", ward: "Ward",
-    zone: "Zone", approx: "Approximate place (village or sector centre), not the exact spot.", unverified: "Unverified resident report",
+    zone: "Zone", approx: "Approximate place (village or sector centre), not the exact spot.", unverified: "Unverified resident report", verified: "✓ Resident report, verified by MCG",
     today: "Today",
   },
   hi: {
@@ -43,7 +43,7 @@ const T = {
     worst: (lv: string, name: string, d: string) => `आसपास सबसे गंभीर: ${name} पर ${lv} (${d})`,
     others: "आसपास की दूसरी MCG जगहें", posts: "2 किमी के अंदर लोगों की रिपोर्ट (48 घंटे)",
     noPosts: "पिछले 48 घंटों में यहाँ पास कोई रिपोर्ट नहीं।", thisPoint: "इस जगह के बारे में", cause: "कारण (MCG)", ward: "वार्ड",
-    zone: "ज़ोन", approx: "अनुमानित जगह (गाँव या सेक्टर का केंद्र), सटीक जगह नहीं।", unverified: "बिना जाँची रिपोर्ट",
+    zone: "ज़ोन", approx: "अनुमानित जगह (गाँव या सेक्टर का केंद्र), सटीक जगह नहीं।", unverified: "बिना जाँची रिपोर्ट", verified: "✓ निवासी की रिपोर्ट, MCG द्वारा जाँची गई",
     today: "आज",
   },
 };
@@ -149,7 +149,7 @@ export default function PlacePanel({ place, lang, mcg, posts, view, error, win, 
             <div className="mt-1 space-y-1.5">
               <img src={photoSrc(thisPost.photo_url)} alt="" className="max-h-48 w-full rounded-inner object-cover" />
               <p className="text-[13.5px]">{thisPost.note}</p>
-              <p className="text-[12px] text-muted">{s.unverified} · {thisPost.display_name} · {fmtIst(thisPost.created_at)}</p>
+              <p className="text-[12px] text-muted">{thisPost.verified ? <b className="text-accent">{s.verified}</b> : s.unverified} · {thisPost.display_name} · {fmtIst(thisPost.created_at)}</p>
             </div>
           </section>
         )}

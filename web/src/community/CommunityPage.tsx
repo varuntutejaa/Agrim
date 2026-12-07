@@ -31,7 +31,7 @@ const T = {
     noNumbers: "No phone numbers in the note.", consent: "I agree that my photo, note and the place are posted publicly.",
     send: "Post report", sending: "Posting…", sent: "Thank you. Your report is posted below.",
     missing: { name: "Enter your name.", photo: "Add a photo.", loc: "Set the location.", note: "Write a short note (at least 5 letters).", consent: "Tick the agreement." } as Record<string, string>,
-    feed: "Latest reports", feedNote: "Unverified reports from residents.", loading: "Loading reports…", feedError: "Couldn't load reports.", retry: "Try again", empty: "No recent reports.",
+    feed: "Latest reports", feedNote: "Reports from residents. Unverified unless marked as verified by MCG staff.", verified: "✓ Verified by MCG", loading: "Loading reports…", feedError: "Couldn't load reports.", retry: "Try again", empty: "No recent reports.",
     showMap: "Show on map", hide: "Hide", unhide: "Show again", hidden: "Hidden by MCG staff", staffView: "Staff view: contact details are visible to you only.",
     privacy: "Photos are posted without hidden location data. Don't photograph faces or number plates up close.",
     simEmpty: (d: string) => `No reports on or before ${d} (simulator on).`,
@@ -51,7 +51,7 @@ const T = {
     noNumbers: "नोट में फ़ोन नंबर न लिखें।", consent: "मैं सहमत हूँ कि मेरी फ़ोटो, नोट और जगह सार्वजनिक रूप से दिखेंगे।",
     send: "रिपोर्ट पोस्ट करें", sending: "पोस्ट हो रही है…", sent: "धन्यवाद। आपकी रिपोर्ट नीचे दिख रही है।",
     missing: { name: "अपना नाम लिखें।", photo: "फ़ोटो जोड़ें।", loc: "लोकेशन चुनें।", note: "छोटा नोट लिखें (कम से कम 5 अक्षर)।", consent: "सहमति पर टिक करें।" } as Record<string, string>,
-    feed: "ताज़ा रिपोर्ट", feedNote: "निवासियों की बिना जाँची रिपोर्ट।", loading: "रिपोर्ट लोड हो रही हैं…", feedError: "रिपोर्ट लोड नहीं हो सकीं।", retry: "फिर कोशिश करें", empty: "हाल की कोई रिपोर्ट नहीं।",
+    feed: "ताज़ा रिपोर्ट", feedNote: "निवासियों की रिपोर्ट। जब तक MCG स्टाफ़ जाँच कर चिह्नित न करे, बिना जाँची।", verified: "✓ MCG द्वारा जाँची गई", loading: "रिपोर्ट लोड हो रही हैं…", feedError: "रिपोर्ट लोड नहीं हो सकीं।", retry: "फिर कोशिश करें", empty: "हाल की कोई रिपोर्ट नहीं।",
     showMap: "नक्शे पर देखें", hide: "छिपाएँ", unhide: "फिर दिखाएँ", hidden: "MCG स्टाफ़ ने छिपाया", staffView: "स्टाफ़ दृश्य: संपर्क जानकारी सिर्फ़ आपको दिखती है।",
     privacy: "फ़ोटो बिना छिपी लोकेशन जानकारी के पोस्ट होती हैं। चेहरे या नंबर प्लेट की नज़दीकी फ़ोटो न लें।",
     simEmpty: (d: string) => `${d} या उससे पहले की कोई रिपोर्ट नहीं (सिम्युलेटर चालू)।`,
@@ -106,6 +106,7 @@ export default function CommunityPage({ lang, openMap }: { lang: Lang; openMap: 
                 <div className="min-w-0 text-[14px]">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <b>{s.kinds[p.kind]}</b>{p.depth && <span className="rounded-full bg-accent-soft px-2 text-[12px] font-semibold text-accent">{s.depths[p.depth]}</span>}
+                    {p.verified && <span className="rounded-full bg-accent px-2 text-[12px] font-semibold text-accent-ink">{s.verified}</span>}
                     <span className="text-[12px] text-muted">· {fmtIst(p.created_at)} · {p.display_name}</span>
                   </p>
                   <p className="mt-1">{p.note}</p>

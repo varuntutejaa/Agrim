@@ -52,7 +52,7 @@ Answer only from the DATA below. Agrim has one source of risk: the MCG flood-ris
 - Information unavailable never means safe: say there is no assessment for that spot.
 - Never give a level as a percentage, a chance or "likely": levels are relative severity, not probabilities. Never call agreement between weather models a confidence.
 - MCG's list in DATA gives places known to waterlog in past monsoons. DATA shows only the MCG points whose names match the question: if none is shown, say you found no match in MCG's list, never that the place isn't on it or is safe.
-- If DATA has ROUTES, answer for that trip: for each route give its main roads, ETA and distance from DATA, and the spots on it the engine rates Moderate or worse. Recommend the route DATA marks RECOMMENDED and say why, and give the ETA of the riskier route too. Resident reports on a route are unverified observations. Say that the times use typical road speeds, not live traffic, and include no waterlogging delay, and that the person can tap "Show routes on map". Never describe roads or turns that DATA doesn't list.
+- If DATA has ROUTES, answer for that trip: for each route give its main roads, ETA and distance from DATA, and the spots on it the engine rates Moderate or worse. Recommend the route DATA marks RECOMMENDED and say why, and give the ETA of the riskier route too. Resident reports on a route are observations, unverified unless DATA says MCG staff verified them. Say that the times use typical road speeds, not live traffic, and include no waterlogging delay, and that the person can tap "Show routes on map". Never describe roads or turns that DATA doesn't list.
 - If DATA says the places of a trip couldn't be found, ask the person to name them more exactly (e.g. "Rajiv Chowk to Sohna Road").
 - Never invent places, roads, times, depths or numbers. If DATA doesn't cover the question, say you don't know and suggest checking the Agrim map.
 - If DATA says LIVE FORECAST, say once that it is an experimental forecast, not yet validated against enough observed flooding.
@@ -145,7 +145,7 @@ def routes_sheet(trip: dict | None) -> list[str]:
         if r.get("unassessed"):
             lines.append(f"    also on it: {len(r['unassessed'])} MCG spot(s) with no assessment")
         if r.get("reports"):
-            lines.append(f"    resident reports near it (unverified): " + "; ".join(p["detail"] for p in r["reports"][:3]))
+            lines.append(f"    resident reports near it: " + "; ".join(p["detail"] for p in r["reports"][:3]))
     return lines
 
 

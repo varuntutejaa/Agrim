@@ -3,8 +3,14 @@
 POST /community/posts                    anyone; a photo is required; posted at once, marked
                                          "unverified resident report"
 GET  /community/posts                    the public feed, newest first: never any contact details
-GET  /community/posts/staff              the same with contact details, for MCG staff ('field:read')
+GET  /community/posts/staff              the same with review state, for MCG staff ('field:read' or
+                                         'community:review'); contact details only with 'field:read'
 POST /community/posts/{id}/hide|unhide   MCG staff ('field:review'): abuse, a wrong place, a duplicate
+POST /community/posts/{id}/verify|leave|reopen
+                                         MCG staff ('community:review', which the demo account has), from the desk: "verify" after
+                                         checking it (the public feed then says verified); "leave"
+                                         keeps it as an unverified report and takes it off the desk's
+                                         to-review list; "reopen" undoes either
 
 Privacy: a name and (optionally) a phone number are asked so MCG can follow up. The phone
 number is never shown publicly, and the name only if the person ticks "show my name"
@@ -55,6 +61,9 @@ CREATE TABLE IF NOT EXISTS {t} (
     moderated_at TEXT
 )
 """
+# Added after the first release; init() adds them to an older table.
+REVIEW_COLS = ("review", "reviewed_by", "reviewed_at")   # review: NULL (new), 'verified' or 'left'
+
 PUBLIC = ("id", "created_at", "lat", "lon", "accuracy_m", "location_source", "place_name", "kind", "depth", "note",
           "display_name", "status")
 
@@ -66,14 +75,21 @@ class CommunityStore(field_store.Store):
         if self._ready:
             return
         super().init()                                   # field tables, including photos
-        stmt = DDL.format(t=self._t("community_posts"))
+        t = self._t("community_posts")
+        stmt = DDL.format(t=t)
         if self.kind == "sqlite":
             with self._lock:
                 self._con.execute(stmt)
+                have = {r[1] for r in self._con.execute("PRAGMA table_info(community_posts)")}
+                for col in REVIEW_COLS:
+                    if col not in have:
+                        self._con.execute(f"ALTER TABLE community_posts ADD COLUMN {col} TEXT")
                 self._con.commit()
         else:
             with self._db.connect() as con:
                 con.execute(stmt)
+                for col in REVIEW_COLS:
+                    con.execute(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {col} TEXT")
 
     def add(self, row: dict) -> tuple[dict, bool]:
         self.init()
@@ -96,6 +112,13 @@ class CommunityStore(field_store.Store):
         self.init()
         self._exec(f"UPDATE {self._t('community_posts')} SET status = %s, moderated_by = %s, moderated_at = %s WHERE id = %s",
                    (status, by, field_store._now(), post_id))
+        r = self._exec(f"SELECT * FROM {self._t('community_posts')} WHERE id = %s", (post_id,), fetch="one")
+        return dict(r) if r else None
+
+    def review(self, post_id: str, review: str | None, by: str) -> dict | None:
+        self.init()
+        self._exec(f"UPDATE {self._t('community_posts')} SET review = %s, reviewed_by = %s, reviewed_at = %s WHERE id = %s",
+                   (review, by if review else None, field_store._now() if review else None, post_id))
         r = self._exec(f"SELECT * FROM {self._t('community_posts')} WHERE id = %s", (post_id,), fetch="one")
         return dict(r) if r else None
 
@@ -124,13 +147,16 @@ def public(r: dict) -> dict:
     out = {k: r.get(k) for k in PUBLIC}
     out["display_name"] = r.get("display_name") or "Resident"
     out["photo_url"] = f"/field-photos/{r['photo_token']}"
-    out["verified"] = False                    # resident reports are not checked on the ground
+    # Verified only once MCG staff have checked it and said so on the desk.
+    out["verified"] = r.get("review") == "verified"
+    out["verified_at"] = r.get("reviewed_at") if out["verified"] else None
     return out
 
 
 def staff_view(r: dict) -> dict:
     return {**public(r), "contact_name": r.get("contact_name"), "contact_phone": r.get("contact_phone"),
-            "moderated_by": r.get("moderated_by"), "moderated_at": r.get("moderated_at")}
+            "moderated_by": r.get("moderated_by"), "moderated_at": r.get("moderated_at"),
+            "review": r.get("review"), "reviewed_by": r.get("reviewed_by"), "reviewed_at": r.get("reviewed_at")}
 
 
 # ---- input ---------------------------------------------------------------------------------------
@@ -232,15 +258,28 @@ def list_posts(hours: int = 168, limit: int = 50):
             "note": "Unverified reports from residents. MCG staff can hide wrong or abusive posts."}
 
 
+def review_view(r: dict) -> dict:
+    """The desk's view without contact details (accounts that may review but not read field reports)."""
+    return {**public(r), "review": r.get("review"), "reviewed_by": r.get("reviewed_by"), "reviewed_at": r.get("reviewed_at")}
+
+
 @router.get("/posts/staff")
-def staff_posts(hours: int = 168, limit: int = 100, user: dict = Depends(auth.require("field:read"))):
+def staff_posts(hours: int = 168, limit: int = 100, user: dict | None = Depends(auth.optional_user)):
+    if "field:read" not in (user or {}).get("permissions", []):
+        auth.check(user, "community:review")
+    view = staff_view if "field:read" in user["permissions"] else review_view
     hours, limit = max(1, min(hours, 24 * 30)), max(1, min(limit, 300))
-    return {"posts": [staff_view(r) for r in store().posts(_since(hours), limit, include_hidden=True)]}
+    return {"posts": [view(r) for r in store().posts(_since(hours), limit, include_hidden=True)]}
 
 
 @router.post("/posts/{post_id}/{action}")
-def moderate(post_id: str, action: Literal["hide", "unhide"], user: dict = Depends(auth.require("field:review"))):
-    r = store().moderate(post_id, "hidden" if action == "hide" else "visible", user["username"])
+def moderate(post_id: str, action: Literal["hide", "unhide", "verify", "leave", "reopen"],
+             user: dict | None = Depends(auth.optional_user)):
+    auth.check(user, "field:review" if action in ("hide", "unhide") else "community:review")
+    if action in ("hide", "unhide"):
+        r = store().moderate(post_id, "hidden" if action == "hide" else "visible", user["username"])
+    else:
+        r = store().review(post_id, {"verify": "verified", "leave": "left", "reopen": None}[action], user["username"])
     if r is None:
         raise HTTPException(404, "No such post.")
     return {"post": staff_view(r)}

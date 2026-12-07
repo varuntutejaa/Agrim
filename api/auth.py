@@ -64,20 +64,24 @@ PERMISSIONS = {
     "field:submit": "Send real field reports",
     "field:read": "Read field reports",
     "field:review": "Approve or reject field reports",
+    "community:review": "Mark residents' community reports as verified, or leave them unverified",
 }
 ROLES = {
     "admin": set(PERMISSIONS),
-    "officer": {"dashboard:view", "ops:write", "field:submit", "field:read", "field:review"},
+    "officer": {"dashboard:view", "ops:write", "field:submit", "field:read", "field:review", "community:review"},
     "crew": {"field:submit"},
     "viewer": {"dashboard:view", "field:read"},
 }
 # The public demo account, shown on the sign-in page so visitors can look around the MCG desk.
 # It opens the desk preview and can view historical risk. These credentials are public.
+# By the owner's choice it may also verify or leave residents' community reports, and that is
+# saved for everyone (so any visitor using the demo can change what shows as verified). It never
+# sees reporters' contact details and can't act on field reports, checklists or alerts.
 # DEMO_ACCOUNT=0 in .env disables the account and hides it from the page.
 DEMO_USERNAME = "mcg-demo"
 DEMO_PASSWORD = "Monsoon-Sector-5177"
 DEMO_ROLE = "viewer"
-DEMO_PERMISSIONS = ["dashboard:view"]
+DEMO_PERMISSIONS = ["community:review", "dashboard:view"]
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 PHONE = re.compile(r"\d{7,}")
 

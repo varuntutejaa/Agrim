@@ -42,7 +42,7 @@ const DATA: [string, ReactNode, string][] = [
   ["Bandhwari village location", <><A href="https://www.wikidata.org/wiki/Q4854574">Wikidata Q4854574</A></>, "CC0"],
   ["Agrim Sathi's answers", <>An open model (openai/gpt-oss-120b) on <A href="https://groq.com/">Groq</A>, told to answer only from Agrim's data on each question</>,
     "Questions are sent to Groq to write the answer; nothing typed is stored by Agrim"],
-  ["Residents' reports", <>Posted by residents on Agrim's Community page</>, "Unverified. Photos posted without hidden location data; phone numbers never shown"],
+  ["Residents' reports", <>Posted by residents on Agrim's Community page</>, "Unverified unless MCG staff mark them verified. Photos posted without hidden location data; phone numbers never shown"],
 ];
 
 const NEWS: [string, string][] = [

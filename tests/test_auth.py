@@ -169,7 +169,7 @@ def test_demo_account_is_a_viewer_that_signs_in(st, monkeypatch):
     assert out["user"]["role"] == "viewer"
     user = who(out["token"])
     assert user["demo"]
-    assert user["permissions"] == shown["permissions"] == ["dashboard:view"]
+    assert user["permissions"] == shown["permissions"] == ["community:review", "dashboard:view"]
     for permission in ("ops:write", "field:read", "field:submit", "field:review"):
         with pytest.raises(HTTPException) as e:
             auth.check(user, permission)

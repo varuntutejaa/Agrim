@@ -17,8 +17,10 @@ export type Post = {
   id: string; created_at: string; lat: number; lon: number; accuracy_m: number | null;
   location_source: "gps" | "search" | "map" | "photo"; place_name: string | null;
   kind: "waterlogging" | "drain_blocked" | "road_blocked" | "other"; depth: "ankle" | "knee" | "waist" | "vehicles_stuck" | null;
-  note: string; display_name: string; status: "visible" | "hidden"; photo_url: string; verified: false;
+  note: string; display_name: string; status: "visible" | "hidden"; photo_url: string;
+  verified: boolean; verified_at?: string | null;           // checked and marked verified by MCG staff on the desk
   contact_name?: string; contact_phone?: string | null;
+  review?: "verified" | "left" | null; reviewed_by?: string | null; reviewed_at?: string | null;   // staff feed only
 };
 
 async function detail(res: Response): Promise<string> {
@@ -44,6 +46,14 @@ export async function fetchPosts(hours = 168): Promise<Post[]> {
   return posts.filter((p) => { const t = new Date(p.created_at).getTime(); return t >= since && t <= until; });
 }
 
+/** The public feed for the last `hours`, without the simulator's date filter (the MCG desk's demo view). */
+export async function fetchRecentPosts(hours = 168): Promise<Post[]> {
+  const res = await fetch(`${API_URL}/community/posts?hours=${hours}&limit=100`);
+  if (!res.ok) throw new Error(await detail(res));
+  const posts: Post[] = (await res.json()).posts;
+  return posts.map((p) => ({ ...p, review: p.verified ? "verified" : null, reviewed_at: p.verified_at ?? null }));
+}
+
 export async function fetchStaffPosts(): Promise<Post[]> {
   const res = await fetch(`${API_URL}/community/posts/staff?hours=168`, { headers: authHeaders() });
   if (res.status === 401) sessionEnded();
@@ -51,7 +61,7 @@ export async function fetchStaffPosts(): Promise<Post[]> {
   return (await res.json()).posts;
 }
 
-export async function moderatePost(id: string, action: "hide" | "unhide"): Promise<void> {
+export async function moderatePost(id: string, action: "hide" | "unhide" | "verify" | "leave" | "reopen"): Promise<void> {
   const res = await fetch(`${API_URL}/community/posts/${id}/${action}`, { method: "POST", headers: authHeaders() });
   if (res.status === 401) sessionEnded();
   if (!res.ok) throw new Error(await detail(res));

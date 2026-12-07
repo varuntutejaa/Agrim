@@ -135,7 +135,7 @@ def risk_points(v: dict, window: str = "next_24h") -> list[dict]:
 
 def report_points(posts: list[dict]) -> list[dict]:
     return [{"kind": "resident", "name": p.get("place_name") or "Resident report", "lat": p["lat"], "lon": p["lon"],
-             "detail": f"Resident report (unverified), {p['created_at'][:16].replace('T', ' ')} UTC: {p['note'][:80]}"}
+             "detail": f"Resident report ({'verified by MCG staff' if p.get('verified') or p.get('review') == 'verified' else 'unverified'}), {p['created_at'][:16].replace('T', ' ')} UTC: {p['note'][:80]}"}
             for p in posts]
 
 

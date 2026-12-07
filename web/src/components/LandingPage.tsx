@@ -36,7 +36,7 @@ const COPY = {
     trip: "Check a route",
     reports: "Recent resident reports",
     viewReports: "View community reports",
-    unverified: "Unverified",
+    unverified: "Unverified", verified: "✓ Verified by MCG",
     empty: "No resident reports in the last 48 hours.",
     reportsUnavailable: "Couldn't load recent reports.",
     reportsLoading: "Loading reports…",
@@ -67,7 +67,7 @@ const COPY = {
     trip: "रास्ता जाँचें",
     reports: "निवासियों की हाल की रिपोर्टें",
     viewReports: "सभी रिपोर्टें देखें",
-    unverified: "बिना जाँची",
+    unverified: "बिना जाँची", verified: "✓ MCG द्वारा जाँची गई",
     empty: "पिछले 48 घंटों में निवासियों की कोई रिपोर्ट नहीं।",
     reportsUnavailable: "हाल की रिपोर्टें लोड नहीं हो सकीं।",
     reportsLoading: "रिपोर्ट लोड हो रही हैं…",
@@ -204,7 +204,9 @@ function RecentReports({ lang, go, openMap }: Pick<Props, "lang" | "go" | "openM
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <b className="text-[15px]">{s.kinds[post.kind]}</b>
                   {post.depth && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent">{s.depths[post.depth]}</span>}
-                  <span className="tag ml-auto">{s.unverified}</span>
+                  {post.verified
+                    ? <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[12px] font-semibold text-accent-ink">{s.verified}</span>
+                    : <span className="tag ml-auto">{s.unverified}</span>}
                 </p>
                 {post.place_name && (
                   <h3 className="mt-2 flex items-start gap-1.5 text-[16px] font-bold">

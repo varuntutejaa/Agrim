@@ -9,6 +9,7 @@ import { ROLE_LABEL, can, useStaff } from "../auth";
 import { SIM_DATE, SIM_LABEL } from "../sim";
 import ActionTable from "./ops/ActionTable";
 import AlertsPanel from "./ops/AlertsPanel";
+import CommunityReview from "./ops/CommunityReview";
 import { AlertLog, OrdersCard } from "./ops/Sidebar";
 import SopTimeline from "./ops/SopTimeline";
 import { TextTabs } from "./ui";
@@ -35,6 +36,7 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
   const [alertLog, setAlertLog] = useState<AlertRecord[]>([]);
   const [dbAvailable, setDbAvailable] = useState(true);
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [toReview, setToReview] = useState<number | null>(null);   // residents' reports not yet checked
 
   // Orders for the chosen zone and window, from the engine's levels.
   useEffect(() => {
@@ -135,7 +137,7 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
 
         {/* Officer and status line */}
         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-rule py-3 text-[14px]">
-          {demo ? <span className="font-semibold text-accent">Demo dashboard · Read-only</span> : staff && (
+          {demo ? <span className="font-semibold text-accent">Demo dashboard · Read-only, except verifying community reports</span> : staff && (
             <span>Signed in as <b>{staff.username}</b> · {ROLE_LABEL[staff.role]}{staff.zone ? ` · Zone ${staff.zone}` : ""}</span>
           )}
           {!demo && !dbAvailable && (
@@ -143,6 +145,13 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
           )}
           {!demo && dbAvailable && !exercise && !can(staff, "ops:write") && (
             <span className="text-muted">Your role can see the live desk; live actions need an officer account.</span>
+          )}
+          {toReview !== null && toReview > 0 && (
+            <a href="#community-review" onClick={(e) => { e.preventDefault(); document.getElementById("community-review")?.scrollIntoView({ behavior: "smooth" }); }}
+              className="inline-flex items-center gap-2 font-semibold text-accent hover:underline">
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent-2 px-1 text-[11px] font-bold text-white">{toReview}</span>
+              {toReview === 1 ? "community report" : "community reports"} to review ↓
+            </a>
           )}
           {message && (
             <span className={`font-semibold ${message.kind === "error" ? "text-risk-red" : "text-risk-green"}`} role="status">{message.text}</span>
@@ -181,6 +190,11 @@ export default function OpsDesk({ engine }: { engine: EngineState }) {
             <OrdersCard orders={orders} />
             {!demo && <AlertLog items={alertLog} names={names} />}
           </aside>
+        </div>
+
+        {/* Residents' reports: verify or leave each one. */}
+        <div className="mt-14">
+          <CommunityReview onCount={setToReview} />
         </div>
       </div>
     </div>

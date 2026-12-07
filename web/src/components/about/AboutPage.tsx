@@ -37,7 +37,7 @@ export default function AboutPage() {
         <section className="max-w-[65ch] space-y-4 text-base leading-relaxed text-ink-2">
           <p>Agrim helps Gurugram residents check waterlogging risk, compare routes, and share reports from their neighbourhoods.</p>
           <p>The map estimates risk for the next 48 hours at waterlogging points listed by the Municipal Corporation of Gurugram (MCG). Staff can use the operations desk to review risk by zone, plan a response, and submit field reports.</p>
-          <p>The forecast is experimental. Each level describes relative severity, and locations shown in grey have no assessment. Resident reports are unverified. Follow official advisories when planning travel.</p>
+          <p>The forecast is experimental. Each level describes relative severity, and locations shown in grey have no assessment. Resident reports are unverified unless MCG staff mark them as verified. Follow official advisories when planning travel.</p>
         </section>
         <aside className="self-start rounded-card border border-rule bg-paper-2 p-5">
           <h2 className="text-base font-bold">Project information</h2>

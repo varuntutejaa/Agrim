@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 
 export type Role = "admin" | "officer" | "crew" | "viewer";
-export type Perm = "dashboard:view" | "ops:write" | "field:submit" | "field:read" | "field:review";
+export type Perm = "dashboard:view" | "ops:write" | "field:submit" | "field:read" | "field:review" | "community:review";
 export type StaffUser = { username: string; role: Role; zone: string | null; permissions: Perm[]; demo?: boolean };
 type Session = { token: string; expires_at: number; user: StaffUser };
 

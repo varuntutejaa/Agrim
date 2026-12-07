@@ -110,6 +110,56 @@ def test_staff_see_contacts_and_can_hide_posts():
     assert community.staff_posts(user=viewer)["posts"][0]["status"] == "hidden"
 
 
+def test_desk_can_verify_leave_and_reopen():
+    pid = post(client_id="test-review-0001")["post"]["id"]
+    officer = auth.public_user({"username": "t-officer", "role": "officer", "zone": None})
+    assert community.list_posts()["posts"][0]["verified"] is False
+    r = community.moderate(pid, "verify", user=officer)["post"]
+    assert r["review"] == "verified" and r["reviewed_by"] == "t-officer" and r["reviewed_at"]
+    pub = community.list_posts()["posts"][0]
+    assert pub["verified"] is True and pub["verified_at"] and "reviewed_by" not in pub
+    community.moderate(pid, "leave", user=officer)
+    pub = community.list_posts()["posts"][0]
+    assert pub["verified"] is False and pub["status"] == "visible"      # left: still public, unverified
+    r = community.moderate(pid, "reopen", user=officer)["post"]
+    assert r["review"] is None and r["reviewed_by"] is None
+
+
+def test_demo_can_verify_and_leave_but_not_hide_or_see_contacts():
+    pid = post(client_id="test-demo-0001")["post"]["id"]
+    demo = auth.public_user({"username": auth.DEMO_USERNAME, "role": "viewer", "zone": None})
+    crew = auth.public_user({"username": "t-crew", "role": "crew", "zone": None})
+    seen = community.staff_posts(user=demo)["posts"][0]
+    assert "contact_phone" not in seen and "contact_name" not in seen and "98765" not in str(seen)
+    community.moderate(pid, "verify", user=demo)
+    assert community.list_posts()["posts"][0]["verified"] is True
+    assert community.staff_posts(user=demo)["posts"][0]["reviewed_by"] == auth.DEMO_USERNAME
+    community.moderate(pid, "leave", user=demo)
+    assert community.staff_posts(user=demo)["posts"][0]["review"] == "left"
+    for action in ("hide", "unhide"):
+        with pytest.raises(HTTPException) as e:
+            community.moderate(pid, action, user=demo)
+        assert e.value.status_code == 403
+    for who in (crew, None):
+        with pytest.raises(HTTPException):
+            community.moderate(pid, "verify", user=who)
+        with pytest.raises(HTTPException):
+            community.staff_posts(user=who)
+
+
+def test_review_columns_added_to_an_older_table(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.sqlite"
+    con = sqlite3.connect(path)
+    con.execute(community.DDL.format(t="community_posts"))       # the first release's table, without review columns
+    con.commit(); con.close()
+    field_store.reset_for_tests(f"sqlite:{path}")
+    st = community.reset_for_tests(f"sqlite:{path}")
+    st.init()
+    have = {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(community_posts)")}
+    assert set(community.REVIEW_COLS) <= have
+
+
 def test_reports_accepted_anywhere_in_gurugram_district():
     out = post(lat=28.3014, lon=76.7500, place_name="Pataudi", client_id="test-pataudi-0001")   # far west of the district
     assert out["created"]
