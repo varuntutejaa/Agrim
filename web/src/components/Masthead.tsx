@@ -68,7 +68,7 @@ function ModeSwitch({ sim, onSim, unavailable, updated, lang, full = false }: {
 }) {
   const s = t(lang);
   const seg = (on: boolean) => `inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-semibold transition-colors ${full ? "flex-1" : ""} ${
-    on ? "bg-paper text-ink shadow-[0_1px_2px_rgb(15_23_42/0.12)]" : "text-muted hover:text-ink"}`;
+    on ? "bg-paper text-ink shadow-[0_1px_2px_rgb(21_35_44/0.12)]" : "text-muted hover:text-ink"}`;
   return (
     <div role="group" aria-label={s.mode} className={`inline-flex items-center gap-0.5 rounded-inner bg-paper-3 p-0.5 ${full ? "w-full" : ""}`}>
       <button type="button" className={seg(!sim)} aria-pressed={!sim} onClick={() => onSim?.(false)}

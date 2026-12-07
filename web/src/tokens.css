@@ -1,6 +1,7 @@
-/* Agrim's design tokens: a clean product theme. White surfaces, slate greys for text and
-   rules, one water-blue brand colour for actions and focus, amber for notices, Noto Sans for
-   English and Hindi. Risk colours live in index.css and engine.ts. */
+/* Agrim's design tokens, taken from the home-page banner (a monsoon evening in Gurugram):
+   storm-slate greys for text and rules, the teal-blue of the glass towers for actions and
+   focus, the amber of the street lights for notices, white surfaces, Noto Sans for English
+   and Hindi. Risk colours live in index.css and engine.ts and are not part of this palette. */
 @theme static {
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
@@ -19,36 +20,36 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --color-error: #c62828;
   --color-success: #2e7d32;
-  /* Surfaces: white page, slate-tinted greys for panels and inputs. */
+  /* Surfaces: white page, storm-tinted greys for panels and inputs. */
   --color-paper: #ffffff;
-  --color-paper-2: #f6f8fb;
-  --color-paper-3: #eef2f7;
-  /* Text. */
-  --color-ink: #0f172a;
-  --color-ink-2: #334155;
-  --color-muted: #5b6678;
-  --color-rule: #e2e8f0;
+  --color-paper-2: #f3f6f8;
+  --color-paper-3: #e7edf1;
+  /* Text: the storm sky, from darkest cloud to haze. */
+  --color-ink: #15232c;
+  --color-ink-2: #324756;
+  --color-muted: #566a78;
+  --color-rule: #dbe3e9;
   --color-light: #ffffff;
-  --color-shade: #0b1220;
-  /* Brand water-blue: actions, links, focus. */
-  --color-accent: #1d4ed8;
+  --color-shade: #0f1a21;
+  /* Brand teal-blue (the glass towers): actions, links, focus. */
+  --color-accent: #1b5c7a;
   --color-accent-ink: #ffffff;
-  --color-accent-hi: #2563eb;
-  --color-accent-deep: #1e3a8a;
-  --color-accent-soft: #eef4ff;
-  --color-focus: #2563eb;
-  /* Amber (token names kept from the earlier theme): notices, Exercise and Assumption tags. */
-  --color-accent-2: #f59e0b;
-  --color-saffron-soft: #fffbeb;
-  --color-saffron-ink: #92400e;
+  --color-accent-hi: #23729a;
+  --color-accent-deep: #123f55;
+  --color-accent-soft: #e8f1f5;
+  --color-focus: #23729a;
+  /* Street-light amber (token names kept from the earlier theme): notices, Exercise and Assumption tags. */
+  --color-accent-2: #c98a1f;
+  --color-saffron-soft: #fbf3e2;
+  --color-saffron-ink: #7a4a0c;
   /* Message cards (crew SMS, citizen alerts). */
-  --color-well: #f8fafc;
-  --color-well-ink: #0f172a;
-  --color-well-muted: #5b6678;
-  --color-well-rule: #e2e8f0;
+  --color-well: #f3f6f8;
+  --color-well-ink: #15232c;
+  --color-well-muted: #566a78;
+  --color-well-rule: #dbe3e9;
   --color-card: #ffffff;
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 12px -2px rgb(15 23 42 / 0.06);
-  --shadow-pop: 0 12px 32px -12px rgb(15 23 42 / 0.25), 0 2px 6px rgb(15 23 42 / 0.06);
+  --shadow-card: 0 1px 2px rgb(21 35 44 / 0.05), 0 4px 12px -2px rgb(21 35 44 / 0.07);
+  --shadow-pop: 0 12px 32px -12px rgb(21 35 44 / 0.28), 0 2px 6px rgb(21 35 44 / 0.07);
   --font-display: "Noto Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Noto Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   --radius-card: 12px;

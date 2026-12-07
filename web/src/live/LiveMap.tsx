@@ -23,7 +23,7 @@ import { satelliteStyle, STREET_STYLE } from "./basemap";
 import RoutePlanner, { ROUTE_TEXT, RouteIcon, type RouteStops, type StopKey } from "./RoutePlanner";
 import { type Place, setPlace, setTrip, usePlace, useTrip } from "./store";
 
-const COLOR_UI = { post: "#d946ef", me: "#2563eb", route: "#17644b", alternative: "#728177" };
+const COLOR_UI = { post: "#d946ef", me: "#23729a", route: "#1b5c7a", alternative: "#6f8190" };
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 // Gurugram district (OpenStreetMap relation 3577685): the map opens on all of it.
 const DISTRICT: [[number, number], [number, number]] = [[76.651, 28.2006], [77.2419, 28.5409]];
@@ -184,7 +184,7 @@ export default function LiveMap({ lang, focus, initialWindow, openTrip = false }
         m.addLayer({ id: "mcg", type: "circle", source: "mcg", layout: { "circle-sort-key": ["get", "rank"] }, paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["+", 4, ["*", 1.2, ["max", ["get", "rank"], 0]]], 15, ["+", 7, ["*", 1.5, ["max", ["get", "rank"], 0]]]],
           "circle-color": ["get", "color"],
-          "circle-stroke-color": ["case", ["==", ["get", "approx"], 1], "#ffffff", "#083344"],
+          "circle-stroke-color": ["case", ["==", ["get", "approx"], 1], "#ffffff", "#15232c"],
           "circle-stroke-width": ["case", ["==", ["get", "approx"], 1], 2.5, 1.2] } });
         m.addLayer({ id: "mcg-label", type: "symbol", source: "mcg", minzoom: 13,
           layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 11.5, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
@@ -572,7 +572,7 @@ export default function LiveMap({ lang, focus, initialWindow, openTrip = false }
             <ul aria-label={s.points} className="ml-6 mt-1 grid grid-cols-1 gap-0.5 text-[12.5px]">
               {LEVELS.map((k) => (
                 <li key={k} className="flex items-center gap-2">
-                  <i className="inline-block h-3 w-3 rounded-full border border-[#083344]" style={{ background: COLOR[k] }} aria-hidden />
+                  <i className="inline-block h-3 w-3 rounded-full border border-[#15232c]" style={{ background: COLOR[k] }} aria-hidden />
                   <span className="flex-1">{label(k, lang)}</span>
                   <b className="tabular-nums">{mcg.length ? counts[k] : "–"}</b>
                 </li>

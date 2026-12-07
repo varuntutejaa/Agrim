@@ -207,19 +207,19 @@ export default function LandingPage({ engine, lang, go, openMap }: Props) {
   const s = COPY[lang];
   return (
     <>
-      <section aria-labelledby="home-title" className="relative bg-[#0b1c2c]">
+      <section aria-labelledby="home-title" className="relative bg-[#15232c]">
         <picture>
           <source media="(max-width: 640px)" srcSet={`${banner}1024.webp`} />
           <img src={`${banner}2240.webp`} srcSet={`${banner}1024.webp 1024w, ${banner}2240.webp 2240w`}
             sizes="100vw" width="2240" height="960" alt="" fetchPriority="high"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[64%_60%] md:object-[center_58%]" />
         </picture>
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(6,20,36,.92),rgba(6,20,36,.6)_56%,rgba(6,20,36,.16)),linear-gradient(0deg,rgba(6,20,36,.70),transparent_48%)] md:bg-[linear-gradient(90deg,rgba(6,20,36,.93),rgba(6,20,36,.72)_36%,rgba(6,20,36,.16)_72%,transparent),linear-gradient(0deg,rgba(6,20,36,.62),transparent_44%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(21,35,44,.92),rgba(21,35,44,.6)_56%,rgba(21,35,44,.16)),linear-gradient(0deg,rgba(21,35,44,.70),transparent_48%)] md:bg-[linear-gradient(90deg,rgba(21,35,44,.93),rgba(21,35,44,.72)_36%,rgba(21,35,44,.16)_72%,transparent),linear-gradient(0deg,rgba(21,35,44,.62),transparent_44%)]" />
         <div className="relative z-20 mx-auto max-w-[1280px] px-5 pb-18 pt-12 sm:px-8 md:pb-26 md:pt-20">
           <div className="max-w-[610px]">
-            <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#d4e7ff]"><Icon name="pin" className="h-4 w-4 shrink-0" />{s.city}</p>
+            <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#f0b450]"><Icon name="pin" className="h-4 w-4 shrink-0" />{s.city}</p>
             <h1 id="home-title" className="text-[clamp(2.2rem,4.6vw,4.125rem)] leading-[1.05] tracking-[-0.045em] text-white [text-wrap:pretty]">{s.title}</h1>
-            <p className="mt-4 max-w-[42ch] text-base leading-relaxed text-[#e3edf7] sm:text-lg">{s.intro}</p>
+            <p className="mt-4 max-w-[42ch] text-base leading-relaxed text-[#e6eef3] sm:text-lg">{s.intro}</p>
             <div className="relative z-20 mt-6">
               <PlaceSearch lang={lang} size="lg" label={s.search} onPicked={(place) => { setPlace(place); openMap({}); }}
                 onMap={() => { setPlace(null); openMap({}); }} />

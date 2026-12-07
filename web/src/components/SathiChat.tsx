@@ -134,7 +134,7 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
                 <Bubble role={m.role} text={m.content} />
                 {m.trip && (
                   <button type="button" onClick={() => { setTrip(m.trip!); onShowRoutes?.(); }}
-                    className="ml-1 mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#16a34a] px-3 py-1.5 text-[12.5px] font-bold text-white shadow hover:bg-[#15803d]">
+                    className="ml-1 mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-[12.5px] font-bold text-white shadow hover:bg-accent-deep">
                     🗺 {s.showRoutes} ({m.trip.routes.length})
                   </button>
                 )}

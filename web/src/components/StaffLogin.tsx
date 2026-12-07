@@ -94,14 +94,14 @@ export default function StaffLogin({ lang }: { lang: Lang }) {
     <div className="flex min-h-[calc(100dvh-100px)] items-center justify-center px-4 py-6 md:py-10">
       <div className="grid w-full max-w-[980px] overflow-hidden rounded-[16px] border border-rule bg-paper shadow-[var(--shadow-pop)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         {/* What the desk is for (computers). */}
-        <aside className="relative hidden flex-col justify-center overflow-hidden bg-gradient-to-br from-[#102856] via-[#183b81] to-[#1d4ed8] p-10 text-white lg:flex">
+        <aside className="relative hidden flex-col justify-center overflow-hidden bg-gradient-to-br from-[#15232c] via-[#1b3a4b] to-[#1b5c7a] p-10 text-white lg:flex">
           <svg viewBox="0 0 400 200" className="pointer-events-none absolute -bottom-6 left-0 w-full opacity-20" aria-hidden>
             <path d="M0 120c50-30 100-30 150 0s100 30 150 0 100-30 100-30V200H0Z" fill="#fff" />
             <path d="M0 150c50-25 100-25 150 0s100 25 150 0 100-25 100-25V200H0Z" fill="#fff" />
           </svg>
           <div className="relative">
             <span className="inline-flex items-center gap-2.5 rounded-full bg-white/10 py-1 pl-1 pr-3 text-[13px] font-semibold ring-1 ring-white/20">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-[#1d4ed8]" aria-hidden>
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-accent" aria-hidden>
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
                 </svg>

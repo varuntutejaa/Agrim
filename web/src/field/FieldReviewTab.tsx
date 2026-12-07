@@ -59,7 +59,7 @@ function Card({ r, names, allowed, onDone }: { r: FieldReport; names: Record<str
           {r.distance_to_spot_m !== null ? `GPS ${Math.round(r.distance_to_spot_m)} m from the spot` : r.lat !== null ? "GPS position given" : "no GPS"}
           {r.distance_reason ? ` (reason: ${r.distance_reason})` : ""}
           {" · "}model rain {r.model_rain_1h_mm ?? "–"} mm in 1 h, {r.model_rain_3h_mm ?? "–"} mm in 3 h
-          {r.alert_level && <> · Risk engine then: <span className="ml-1 inline-block h-2 w-2 rounded-full border border-[#083344]" style={{ background: levelDot(r.alert_level) }} /> {levelWord(r.alert_level, "en")}</>}
+          {r.alert_level && <> · Risk engine then: <span className="ml-1 inline-block h-2 w-2 rounded-full border border-[#15232c]" style={{ background: levelDot(r.alert_level) }} /> {levelWord(r.alert_level, "en")}</>}
         </p>
         {r.pin_lat !== null && r.pin_lon !== null && (
           <p className="text-ink-2">

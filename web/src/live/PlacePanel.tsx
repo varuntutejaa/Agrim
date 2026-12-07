@@ -94,7 +94,7 @@ export default function PlacePanel({ place, lang, mcg, posts, view, error, win, 
     <ul className="mt-1.5 space-y-1.5">
       {list.map(({ p, d }) => (
         <li key={p.id} className="flex items-start gap-2">
-          <i className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full border border-[#083344]" style={{ background: COLOR[levelOf(p.id)] }} aria-hidden />
+          <i className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full border border-[#15232c]" style={{ background: COLOR[levelOf(p.id)] }} aria-hidden />
           <span className="min-w-0">
             <button type="button" className="text-left text-[13.5px] font-semibold text-accent hover:underline"
               onClick={() => onPick({ name: p.name, label: p.landmark || p.name, lat: p.lat, lon: p.lon, kind: "mcg", ref: p.id })}>{p.name}</button>

@@ -38,14 +38,14 @@ export default function PinMap({ center, pin, onPin, gps, label, satelliteLabel,
       });
       m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
       mapRef.current = m;
-      const mk = new maplibregl.Marker({ color: "#ff9933", draggable: true });
+      const mk = new maplibregl.Marker({ color: "#1b5c7a", draggable: true });
       if (pin) mk.setLngLat([pin.lon, pin.lat]).addTo(m);
       mk.on("dragend", () => { const p = mk.getLngLat(); onPinRef.current({ lat: p.lat, lon: p.lng }); });
       markerRef.current = mk;
       // A small blue dot for where the phone is.
       if (gps) {
         const dot = document.createElement("div");
-        dot.style.cssText = "width:14px;height:14px;border-radius:50%;background:#1d6fb8;border:3px solid #fff;box-shadow:0 0 0 1px #0b3d91";
+        dot.style.cssText = "width:14px;height:14px;border-radius:50%;background:#23729a;border:3px solid #fff;box-shadow:0 0 0 1px #123f55";
         new maplibregl.Marker({ element: dot }).setLngLat([gps.lon, gps.lat]).addTo(m);
       }
       m.on("click", (e) => {

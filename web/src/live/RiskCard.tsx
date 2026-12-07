@@ -93,7 +93,7 @@ export default function RiskCard({ rows, view, error, win, onWin, lang, sim }: {
           return (
             <button key={k} type="button" aria-pressed={win === k} onClick={() => onWin(k)}
               className={`flex items-center gap-2 rounded-inner border px-2 py-1.5 text-left text-[12.5px] ${win === k ? "border-accent bg-accent-soft" : "border-rule bg-paper"}`}>
-              <i className="inline-block h-3 w-3 shrink-0 rounded-full border border-[#083344]" style={{ background: COLOR[lv] }} aria-hidden />
+              <i className="inline-block h-3 w-3 shrink-0 rounded-full border border-[#15232c]" style={{ background: COLOR[lv] }} aria-hidden />
               <span className="min-w-0"><span className="block font-semibold">{windowName(k, sim, lang)}</span>
                 <span className="block text-ink-2">{label(lv, lang)}</span></span>
             </button>
@@ -173,7 +173,7 @@ export default function RiskCard({ rows, view, error, win, onWin, lang, sim }: {
                 <ul className="mt-0.5 space-y-0.5">
                   {Object.entries(d.models).map(([m, run]) => (
                     <li key={m} className="flex items-center gap-1.5">
-                      <i className="inline-block h-2.5 w-2.5 rounded-full border border-[#083344]" style={{ background: COLOR[run.level] }} aria-hidden />
+                      <i className="inline-block h-2.5 w-2.5 rounded-full border border-[#15232c]" style={{ background: COLOR[run.level] }} aria-hidden />
                       {view.models?.[m] ?? m}: {label(run.level, lang)}{run.risk !== undefined && run.risk !== null ? ` (risk ${run.risk})` : ""}
                       {run.hours !== undefined ? ` · ${s.hours(run.hours)}` : ""}
                     </li>

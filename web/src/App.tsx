@@ -123,7 +123,7 @@ export default function App() {
   );
   // Storm replay on: every page says so, with the way back to today.
   const simBanner = shownSim && (
-    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#fcd34d] bg-saffron-soft px-4 py-2 text-[13.5px] lg:px-6">
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-accent-2 bg-saffron-soft px-4 py-2 text-[13.5px] lg:px-6">
       <span className="rounded-full bg-accent-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
         {langChoice === "hi" ? "रीप्ले" : "Replay"}
       </span>

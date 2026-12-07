@@ -47,7 +47,7 @@ function DepthIcon({ d }: { d: Depth }) {
   if (d === "vehicles_stuck") {
     return (
       <svg viewBox="0 0 40 28" className="mx-auto mb-1 h-7 w-10 lg:mb-0.5 lg:h-5 lg:w-8 short:h-4 short:w-6" aria-hidden>
-        <rect x="0" y="16" width="40" height="12" fill="#4f97d1" opacity="0.6" />
+        <rect x="0" y="16" width="40" height="12" fill="#4a86a8" opacity="0.6" />
         <path d="M6 18h28l-3-8H11l-5 8Z" fill="currentColor" /><circle cx="12" cy="20" r="3" fill="currentColor" /><circle cx="28" cy="20" r="3" fill="currentColor" />
       </svg>
     );
@@ -55,7 +55,7 @@ function DepthIcon({ d }: { d: Depth }) {
   const level = { ankle: 25, knee: 18, waist: 11 }[d];
   return (
     <svg viewBox="0 0 24 30" className="mx-auto mb-1 h-7 w-6 lg:mb-0.5 lg:h-5 lg:w-5 short:h-4 short:w-4" aria-hidden>
-      <rect x="0" y={level} width="24" height={30 - level} fill="#4f97d1" opacity="0.6" />
+      <rect x="0" y={level} width="24" height={30 - level} fill="#4a86a8" opacity="0.6" />
       <circle cx="12" cy="4" r="3" fill="currentColor" />
       <path d="M12 8v11m0 0-4 10m4-10 4 10M6 12h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
@@ -179,7 +179,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
 
   const level = (lv?: string | null) => lv ? (
     <span className="inline-flex items-center gap-1.5 font-semibold">
-      <span className="inline-block h-2.5 w-2.5 rounded-full border border-[#083344]" style={{ background: levelDot(lv) }} aria-hidden />{s.level[lv] ?? lv}
+      <span className="inline-block h-2.5 w-2.5 rounded-full border border-[#15232c]" style={{ background: levelDot(lv) }} aria-hidden />{s.level[lv] ?? lv}
     </span>
   ) : <span className="text-muted">{s.notScored}</span>;
   const Auto = () => <span className="ml-2 lg:hidden"><span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">{s.auto}</span></span>;

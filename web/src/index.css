@@ -1,4 +1,4 @@
-/* Agrim's product theme: white pages, a sticky white header, water-blue actions,
+/* Agrim's product theme: white pages, a sticky white header, teal-blue actions (colours from the home banner),
  * Noto Sans for English and Hindi, rounded cards with soft shadows.
  * Risk has five levels from the MCG risk engine (Severe, High, Moderate, Low, and grey for
  * information unavailable), always beside a word: the .status--* pills below, and the map
@@ -19,9 +19,9 @@
   --color-risk-green: #2e7d32;  /* success messages */
   --color-dot-green: #2e9e4f;   /* the pulsing "live" dot */
   /* Secondary text inside cards. */
-  --color-paper-dim: #5b6678;
+  --color-paper-dim: #566a78;
   /* A field's edge, 3:1 or more against white. */
-  --color-field-edge: #94a3b8;
+  --color-field-edge: #8495a3;
   --font-sans: var(--font-body);
   --font-mono: var(--font-body);
 }
@@ -41,26 +41,26 @@ body { font-variant-numeric: tabular-nums; }
   .h-page { margin: 0; max-width: 34ch; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.625rem, 1.6vw + 1rem, 2.375rem); line-height: 1.2; letter-spacing: var(--tracking-display); text-wrap: balance; color: var(--color-ink); }
   .h-sub { margin: 0; max-width: none; font-family: var(--font-display); font-weight: 700; font-size: 1.125rem; line-height: 1.3; text-wrap: balance; color: var(--color-ink); }
 
-  /* Buttons: one blue primary; the rest white with a hairline. */
+  /* Buttons: one teal-blue primary; the rest white with a hairline. */
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs);
     min-height: 40px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-inner);
-    background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+    background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 2px rgb(21 35 44 / 0.05);
     font: 600 var(--text-sm)/1.1 var(--font-body); white-space: nowrap; cursor: pointer; text-decoration: none;
     transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
   }
-  .btn:hover { background: var(--color-paper-2); border-color: #cbd5e1; }
+  .btn:hover { background: var(--color-paper-2); border-color: #c3cfd8; }
   .btn:active { transform: translateY(1px); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
   .btn:disabled:hover { background: var(--color-paper); }
-  .btn--primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); box-shadow: 0 1px 2px rgb(29 78 216 / 0.25); }
+  .btn--primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); box-shadow: 0 1px 2px rgb(27 92 122 / 0.25); }
   .btn--primary:hover { background: var(--color-accent-deep); border-color: var(--color-accent-deep); }
   .btn--primary:disabled:hover { background: var(--color-accent); border-color: var(--color-accent); }
   .btn[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
   .btn--lg { min-height: 48px; padding: 0 var(--space-lg); font-size: 0.9375rem; }
   .btn--sm { min-height: 32px; padding: 0 var(--space-sm); font-size: var(--text-xs); }
 
-  /* Tabs: an underlined row; the chosen one is blue with a blue underline. */
+  /* Tabs: an underlined row; the chosen one is teal-blue with a teal-blue underline. */
   .cells { display: flex; flex-wrap: nowrap; gap: var(--space-md); border-bottom: 1px solid var(--color-rule); }
   .cell {
     display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 38px; padding: 0 var(--space-2xs); margin-bottom: -1px;
@@ -79,13 +79,13 @@ body { font-variant-numeric: tabular-nums; }
     background: var(--color-paper); color: var(--color-ink); font: 400 var(--text-sm)/1.3 var(--font-body);
   }
   .field::placeholder { color: var(--color-muted); }
-  .field:focus-visible { outline: none; border-color: var(--color-accent-hi); box-shadow: 0 0 0 3px rgb(37 99 235 / 0.2); }
+  .field:focus-visible { outline: none; border-color: var(--color-accent-hi); box-shadow: 0 0 0 3px rgb(35 114 154 / 0.22); }
   .field:disabled { opacity: 0.5; cursor: not-allowed; background: var(--color-paper-2); }
   textarea.field { padding-block: var(--space-xs); }
   .check { accent-color: var(--color-accent); width: 16px; height: 16px; cursor: pointer; }
   .check:disabled { opacity: 0.5; cursor: not-allowed; }
 
-  /* Text links: blue and underlined. */
+  /* Text links: teal-blue and underlined. */
   .link { color: var(--color-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; transition: color var(--dur-micro) var(--ease-out); }
   .link:hover { color: var(--color-accent-deep); text-decoration-thickness: 2px; }
   .link:active { color: var(--color-accent-hi); }
@@ -107,7 +107,7 @@ body { font-variant-numeric: tabular-nums; }
   /* Review states of field reports (not risk levels). */
   .status--approved { color: #2e7d32; background: #edf7ee; --dot: #2e7d32; }
   .status--rejected { color: #b71c1c; background: #fdecea; --dot: #b71c1c; }
-  .status--pending { color: #1e3a8a; background: #eef2ff; --dot: #1e40af; }
+  .status--pending { color: var(--color-accent-deep); background: var(--color-accent-soft); --dot: var(--color-accent); }
 
   /* An amber tag: Exercise, Proposed, Assumption. */
   .tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-xs); border: 1px solid var(--color-accent-2); border-radius: var(--radius-inner); background: var(--color-saffron-soft); color: var(--color-saffron-ink); font: 600 var(--text-xs)/1 var(--font-body); white-space: nowrap; }
@@ -146,22 +146,7 @@ body { font-variant-numeric: tabular-nums; }
 .nav-menu { animation: agrim-menu 0.16s ease-out; }
 @keyframes agrim-menu { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
-/* Forest green actions with warm neutral surfaces in navigation and route planning. */
-.site-masthead, .route-surface, .agrim-map-view .sathi-launch {
-  --color-accent: #20563f;
-  --color-accent-hi: #327355;
-  --color-accent-deep: #153e2c;
-  --color-accent-soft: #edf4ec;
-  --color-accent-ink: #fff;
-  --color-focus: #327355;
-  --color-ink: #1c2922;
-  --color-ink-2: #35483e;
-  --color-muted: #53655a;
-  --color-rule: #dce4dc;
-  --color-paper: #fff;
-  --color-paper-2: #f5f7f3;
-  --color-paper-3: #edf0ea;
-}
+/* Navigation and route planning use the site's one palette (tokens.css); only their touch feedback differs. */
 .site-masthead button, .route-surface button {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -170,7 +155,7 @@ body { font-variant-numeric: tabular-nums; }
 .site-masthead button:active:not(:disabled), .route-surface button:active:not(:disabled) {
   transform: scale(.975);
 }
-.site-masthead .btn--primary, .route-surface .btn--primary { box-shadow: 0 1px 2px #153e2c24; }
+.site-masthead .btn--primary, .route-surface .btn--primary { box-shadow: 0 1px 2px rgb(18 63 85 / 0.14); }
 .place-search-field:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent); }
 
 .route-icon-button {
@@ -212,18 +197,18 @@ body { font-variant-numeric: tabular-nums; }
   width: 12px;
   height: 12px;
   margin-left: 4px;
-  border: 2px solid #20563f;
+  border: 2px solid var(--color-accent);
   border-radius: 50%;
   background: #fff;
 }
-.route-stop-destination { border-radius: 4px; background: #20563f; }
+.route-stop-destination { border-radius: 4px; background: var(--color-accent); }
 .route-window {
   border-radius: 8px;
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 700;
 }
-.route-window[aria-pressed="true"] { background: #fff; color: var(--color-accent); box-shadow: 0 1px 3px #183b2a20; }
+.route-window[aria-pressed="true"] { background: #fff; color: var(--color-accent); box-shadow: 0 1px 3px rgb(21 35 44 / 0.12); }
 .route-choice {
   padding: .7rem .8rem;
   border: 1px solid var(--color-rule);
@@ -240,10 +225,10 @@ body { font-variant-numeric: tabular-nums; }
   place-items: center;
   isolation: isolate;
   --pin-fill: #fff;
-  color: #20563f;
+  color: var(--color-accent);
   font-size: 15px;
   font-weight: 800;
-  filter: drop-shadow(0 2px 4px #131f1960);
+  filter: drop-shadow(0 2px 4px rgb(21 35 44 / 0.38));
   pointer-events: none;
 }
 .route-map-pin::before {
@@ -266,7 +251,7 @@ body { font-variant-numeric: tabular-nums; }
   translate: -50% 0;
   content: "";
 }
-.route-map-destination, .route-pin-crosshair { --pin-fill: #20563f; color: #fff; }
+.route-map-destination, .route-pin-crosshair { --pin-fill: var(--color-accent); color: #fff; }
 .route-pin-crosshair { translate: -50% -100%; }
 .agrim-map-view:has(.route-pin-picker) .sathi-launch { display: none; }
 @media (max-width: 63.99rem) {
