@@ -30,6 +30,7 @@ export type Details = {
   profile: string | null; profile_text: Text | null; top_driver: string | null; cause: string | null;
   components?: { intensity: number | null; accumulation: number | null; anomaly: number | null; wetness: number | null; anomaly_pct: number | null };
   inputs?: { rain_3h_mm: number | null; rain_24h_mm: number | null; soil_moisture: number | null };
+  model_inputs?: Record<string, number | null>;      // replay: every input the engine's anomaly model reads, at the hour used
   flags: string[]; unavailable?: string; models?: Record<string, ModelRun>;
 };
 export type Row = {
@@ -74,7 +75,15 @@ export const label = (l: Level, lang: Lang = "en") => LABEL[l][lang];
 // --- Windows -------------------------------------------------------------------------------------
 export const WINDOW_NAME: Record<"live" | "sim", Record<WindowKey, Text>> = {
   live: { next_24h: { en: "Next 24 h", hi: "अगले 24 घंटे" }, day_2: { en: "24–48 h", hi: "24–48 घंटे" } },
-  sim: { next_24h: { en: "24 h from 08:30", hi: "08:30 से 24 घंटे" }, day_2: { en: "The 24 h after", hi: "उसके बाद 24 घंटे" } },
+  // The replay's two windows by date: 08:30 IST on SIM_DATE to 08:30 the next day, then the day after.
+  sim: (() => {
+    const d = new Date(`${SIM_DATE}T12:00:00Z`), day = (n: number) => new Date(d.getTime() + n * 86400_000).getUTCDate();
+    const mon = d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" }), monHi = d.toLocaleString("hi-IN", { month: "long", timeZone: "UTC" });
+    return {
+      next_24h: { en: `${day(0)}–${day(1)} ${mon} (0–24 h)`, hi: `${day(0)}–${day(1)} ${monHi} (0–24 घंटे)` },
+      day_2: { en: `${day(1)}–${day(2)} ${mon} (24–48 h)`, hi: `${day(1)}–${day(2)} ${monHi} (24–48 घंटे)` },
+    };
+  })(),
 };
 export const windowName = (k: WindowKey, sim: boolean, lang: Lang = "en") => WINDOW_NAME[sim ? "sim" : "live"][k][lang];
 

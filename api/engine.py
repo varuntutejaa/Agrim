@@ -203,12 +203,15 @@ def window(start: str) -> dict:
         c = comp.loc[(p.weather_grid_id, p.prediction_time_utc)]
         cd = {k: c[k] for k in ("c_intensity", "c_accumulation", "c_anomaly_wet", "c_wetness", "rain_3h_mm", "rain_24h_mm", "soil_moisture")}
         cd["anomaly_pct"] = c["anomaly_pct_vs_2023_25"]
+        # Every input the engine's anomaly model reads, at the hour that set the level (as stored, rounded for display).
+        model_inputs = {k: _num(c[k]) if k != "soil_moisture" else view.num(c[k], 3) for k in e.features}
         out.append(view.assessed_row(
             b, p.warning_level, onset_at=_ist(onset[hid]) if hid in onset.index else None, peak_at=_ist(p.prediction_time_utc),
             rain=rain.get(p.weather_grid_id), comp=cd, basis="recorded", flags=flags,
             risk={"hazard": _num(p.hazard_index), "hazard_band": p.hazard_band, "risk": _num(p.risk_score),
                   "risk_lo": _num(p.risk_score_lo), "risk_hi": _num(p.risk_score_hi), "level_upper": p.warning_level_upper,
-                  "peak_hour": _ist(p.prediction_time_utc)}))
+                  "peak_hour": _ist(p.prediction_time_utc)},
+            extra={"model_inputs": model_inputs}))
     out = view.order_rows(out)
     end = (_date.fromisoformat(start) + timedelta(days=1)).isoformat()
     return {"start": f"{start}T08:30:00+05:30", "end": f"{end}T08:30:00+05:30", "counts": view.counts(out),

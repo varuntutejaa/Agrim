@@ -24,8 +24,11 @@ export const ROUTE_TEXT = {
     min: "min", km: "km", riskWindow: "When are you leaving?", noRisk: "Risk data unavailable",
     noFlag: "No moderate or higher risk flagged", riskCount: (n: number) => `${n} risk point${n === 1 ? "" : "s"} flagged`,
     unchecked: (n: number) => `${n} unassessed`, reports: (n: number) => `${n} resident report${n === 1 ? "" : "s"}`,
+    flooded: (n: number) => `${n} resident report${n === 1 ? "" : "s"} of flooding on this route`,
+    avoids: "Avoids the reported flooding", reportAt: "Reported", verified: "verified by MCG",
     snap: (stop: string, m: number) => `${stop}: driving route joins the road ${m} m from your pin.`,
-    note: "Estimated drive times without live traffic. Risk covers listed waterlogging points.",
+    noTraffic: "no traffic",
+    note: "Drive times are free-flow: no traffic, signals or waterlogging delay, so the real drive usually takes longer. Risk covers listed waterlogging points and residents' reports from the last 48 h.",
     same: "Choose a different destination.", failed: "Couldn't find a route. Try again.",
   },
   hi: {
@@ -43,8 +46,11 @@ export const ROUTE_TEXT = {
     min: "मिनट", km: "किमी", riskWindow: "आप कब निकलेंगे?", noRisk: "जोखिम की जानकारी उपलब्ध नहीं",
     noFlag: "मध्यम या ज़्यादा जोखिम दर्ज नहीं", riskCount: (n: number) => `${n} जोखिम वाली जगहें`,
     unchecked: (n: number) => `${n} बिना आकलन`, reports: (n: number) => `${n} निवासी रिपोर्ट`,
+    flooded: (n: number) => `इस रास्ते पर जलभराव की ${n} निवासी रिपोर्ट`,
+    avoids: "रिपोर्ट किए गए जलभराव से बचता है", reportAt: "रिपोर्ट", verified: "MCG द्वारा जाँची गई",
     snap: (stop: string, m: number) => `${stop} पर गाड़ी का रास्ता पिन से ${m} मीटर दूर सड़क से जुड़ता है।`,
-    note: "समय का अनुमान लाइव ट्रैफ़िक के बिना है। जोखिम का आकलन सूचीबद्ध जलभराव स्थलों पर है।",
+    noTraffic: "बिना ट्रैफ़िक",
+    note: "समय खाली सड़क का है: ट्रैफ़िक, सिग्नल या जलभराव की देरी शामिल नहीं, इसलिए असल में ज़्यादा समय लगता है। जोखिम सूचीबद्ध जलभराव स्थलों और पिछले 48 घंटों की निवासी रिपोर्टों पर है।",
     same: "दूसरी मंज़िल चुनें।", failed: "रास्ता नहीं मिला। फिर कोशिश करें।",
   },
 };
@@ -114,7 +120,7 @@ export default function RoutePlanner({ lang, stops, busy, locating, error, trip,
                       <span className="flex items-center justify-between gap-2">
                         <span className="flex flex-wrap items-baseline gap-x-2">
                           <strong className="text-[20px] leading-tight">{route.eta_min} {s.min}</strong>
-                          <span className="text-[13px] text-muted">{route.distance_km} {s.km}</span>
+                          <span className="text-[13px] text-muted">{route.distance_km} {s.km} · {s.noTraffic}</span>
                         </span>
                         {route.recommended && trip.available && <span className="rounded-full bg-accent-soft px-2 py-1 text-[11px] font-bold text-accent">{s.recommended}</span>}
                         {active && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-white"><RouteIcon name="check" className="h-3.5 w-3.5" /></span>}
@@ -123,6 +129,13 @@ export default function RoutePlanner({ lang, stops, busy, locating, error, trip,
                       <span className={`mt-1 block text-xs font-semibold ${!trip.available || route.flagged.length ? "text-saffron-ink" : "text-ink-2"}`}>
                         {!trip.available ? s.noRisk : route.flagged.length ? s.riskCount(route.flagged.length) : s.noFlag}
                       </span>
+                      {route.reports.length > 0 ? (
+                        <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-[#a21caf]">
+                          <i className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#d946ef]" aria-hidden />{s.flooded(route.reports.length)}
+                        </span>
+                      ) : route.recommended && trip.routes.some((o) => o.reports.length > 0) && (
+                        <span className="mt-1 block text-xs font-semibold text-accent">✓ {s.avoids}</span>
+                      )}
                     </button>
                     {active && <RouteDetail route={route} trip={trip} lang={lang} onPin={onPin} />}
                   </li>
@@ -132,7 +145,7 @@ export default function RoutePlanner({ lang, stops, busy, locating, error, trip,
             <p className="mt-3 text-xs leading-relaxed text-muted">{s.note}</p>
           </div>
           {!expanded && <div className="flex min-h-14 items-center justify-between gap-3 px-4 pb-2 pt-1 text-[13px] lg:hidden">
-            <span className="min-w-0 truncate text-muted"><strong className="mr-2 text-[17px] text-ink">{selected.eta_min} {s.min}</strong>{selected.distance_km} {s.km} · {selected.summary}</span>
+            <span className="min-w-0 truncate text-muted"><strong className="mr-2 text-[17px] text-ink">{selected.eta_min} {s.min}</strong>{selected.distance_km} {s.km} · {s.noTraffic} · {selected.summary}</span>
             <button type="button" onClick={onEdit} className="route-text-button shrink-0">{s.edit}</button>
           </div>}
         </>
@@ -202,8 +215,12 @@ function RouteDetail({ route, trip, lang, onPin }: { route: TripRoute; trip: Tri
   return (
     <div className="space-y-1.5 px-2 pt-1.5 text-xs leading-relaxed text-muted">
       {!!route.flagged.length && <p>{route.flagged.map((point) => point.name).slice(0, 3).join(" · ")}</p>}
-      {[route.unassessed.length ? s.unchecked(route.unassessed.length) : "", route.reports.length ? s.reports(route.reports.length) : ""]
-        .filter(Boolean).join(" · ")}
+      {route.reports.map((p) => (
+        <p key={p.id ?? p.name} className="rounded-lg bg-[#fdf4ff] px-2 py-1.5 text-[#86198f]">
+          <b>{s.reportAt}: {p.name}</b>{p.verified ? ` · ${s.verified}` : ""} · {p.distance_m} m
+        </p>
+      ))}
+      {route.unassessed.length > 0 && <p>{s.unchecked(route.unassessed.length)}</p>}
       {keys.map((key) => {
         const snap = key === "from" ? route.geometry[0] : route.geometry.at(-1);
         if (!snap) return null;

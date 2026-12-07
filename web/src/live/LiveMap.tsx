@@ -39,6 +39,7 @@ const emptyStops: RouteStops = { from: null, to: null };
 const T = {
   en: {
     title: "Waterlogging map",
+    legend: "Predicted severity", legendSim: "Predicted severity · storm replay", legendNote: "Colours by the MCG risk engine; tap a spot for what the model used.",
     simTitle: "Historical storm replay", simLine: (d: string) => `${d}: the risk engine run on the satellite rain recorded then. This is a replay of a past storm, not an advance forecast.`,
     liveLine: (t: string) => `Forecast issued ${t} IST. Experimental: not yet validated against enough real flooding.`,
     loading: "Loading the outlook…", failed: "Couldn't load the outlook. Grey points have no assessment.",
@@ -53,6 +54,7 @@ const T = {
   },
   hi: {
     title: "जलभराव का नक्शा",
+    legend: "अनुमानित गंभीरता", legendSim: "अनुमानित गंभीरता · तूफ़ान रीप्ले", legendNote: "रंग MCG रिस्क इंजन से; मॉडल ने क्या इस्तेमाल किया, देखने के लिए जगह पर टैप करें।",
     simTitle: "तूफ़ान का ऐतिहासिक रीप्ले", simLine: (d: string) => `${d}: उस समय दर्ज सैटेलाइट बारिश पर रिस्क इंजन। यह पिछले तूफ़ान का रीप्ले है, पहले से किया गया पूर्वानुमान नहीं।`,
     liveLine: (t: string) => `पूर्वानुमान ${t} IST पर जारी। प्रायोगिक: अभी पर्याप्त असली जलभराव से जाँचा नहीं गया।`,
     loading: "रिस्क इंजन के नतीजे लोड हो रहे हैं…", failed: "रिस्क इंजन के नतीजे लोड नहीं हुए: हर जगह स्लेटी है (जानकारी उपलब्ध नहीं), इसका मतलब सुरक्षित नहीं।",
@@ -549,6 +551,30 @@ export default function LiveMap({ lang, focus, initialWindow, openTrip = false }
           <button type="button" className="btn min-h-11 rounded-full px-3.5" aria-pressed={panel === "layers"}
             onClick={() => changePanel(panel === "layers" ? null : "layers")}>{s.layers}</button>
         </div>
+      )}
+      {/* Severity legend with the time window: the pins' colours, and how many spots have each. */}
+      {!pinTarget && panel === null && (
+        <section aria-label={sim ? s.legendSim : s.legend}
+          className={`route-surface absolute bottom-8 left-3 z-10 w-[min(300px,calc(100%-24px))] rounded-[16px] border border-rule bg-paper/95 p-3 shadow-lg backdrop-blur lg:left-4 ${place ? "hidden lg:block" : ""}`}>
+          <h2 className="text-[13px] font-bold text-ink">{sim ? s.legendSim : s.legend}</h2>
+          <div role="group" aria-label={s.window} className="mt-2 grid grid-cols-2 gap-1.5">
+            {WINDOWS.map((k) => (
+              <button key={k} type="button" aria-pressed={win === k} onClick={() => changeWindow(k)}
+                className={`btn btn--sm !min-h-9 !px-2 !text-[12px] ${win === k ? "btn--primary" : ""}`}>{windowName(k, sim, lang)}</button>
+            ))}
+          </div>
+          {w && <p className="mt-1 text-[11px] text-muted">{fmtIst(w.start, lang)} → {fmtIst(w.end, lang)} IST</p>}
+          <ul className="mt-2 grid grid-cols-1 gap-0.5 text-[12.5px]">
+            {LEVELS.map((l) => (
+              <li key={l} className="flex items-center gap-2">
+                <i className="inline-block h-3 w-3 shrink-0 rounded-full border border-[#15232c]" style={{ background: COLOR[l] }} aria-hidden />
+                <span className="flex-1">{label(l, lang)}</span>
+                <b className="tabular-nums">{rows ? mcg.filter((p) => (rows.get(p.id)?.level ?? "UNAVAILABLE") === l).length : "–"}</b>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-[11px] leading-snug text-muted">{s.legendNote}</p>
+        </section>
       )}
       {streetReady && (
         <div className="route-surface absolute right-2.5 top-24 z-20">

@@ -62,7 +62,7 @@ and uses that rating everywhere:
 | **Hotspot card** | Risk level, expected rain, peak time, the reasons in plain words, travel advice; formulas and model details folded away |
 | **Trip check** | Up to three road routes, the spots on each and its travel time; the safer one recommended |
 | **Agrim Sathi** | A chat assistant (English and Hindi) that answers from the engine's result, e.g. "Subhash Chowk tomorrow?" |
-| **MCG desk** | Per-zone orders from the engine's own actions, the SOP timeline (T-24 to T+24), checklist, officer-approved citizen alerts |
+| **MCG desk** | Spots to manage by level (Severe first) with SOP deadlines, crew SMS and citizen alert text to copy, per-zone order sheet; residents' community reports to verify or leave |
 | **Field and community reports** | Crew reports after the rain (the ground truth the engine still needs) and residents' unverified posts |
 | **Simulator** | A **historical storm replay**: the whole site as on 23 Aug 2026, with the engine run on the rain satellites recorded then. Not a forecast |
 | **About** | How risk is worked out, data and assumptions, the proposed sensor network, every source |

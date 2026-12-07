@@ -42,7 +42,7 @@ built: nothing is retrained or changed. Method: [MODEL.md](MODEL.md).
 | Basemap: satellite imagery | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) tiles | No key; attribution "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community", shown on the map |
 | Basemap: place and road names | [OpenFreeMap](https://openfreemap.org/), built on [OpenMapTiles](https://openmaptiles.org/) | Free, no key; © OpenMapTiles © OpenStreetMap contributors |
 | Place search (top bar, community form, trips) | Photon (komoot), OpenStreetMap, and [Overture Maps Places](https://docs.overturemaps.org/guides/places/) | © OpenStreetMap contributors (ODbL) and [Overture Maps Foundation and its upstream providers](https://docs.overturemaps.org/attribution/#places) (CDLA Permissive 2.0 and CC0) |
-| Routes and travel times | OSRM public demo server on OpenStreetMap roads | © OpenStreetMap contributors, ODbL. Typical speeds, not live traffic |
+| Routes and travel times | OSRM public demo server on OpenStreetMap roads | © OpenStreetMap contributors, ODbL. Free-flow times: no traffic, signals or waterlogging delay |
 | Underpasses named in citizen alerts | OpenStreetMap via Overpass (`web/public/layers/underpasses.geojson`, from `pipeline/fetch_osm_extended.py`) | © OpenStreetMap contributors, ODbL. Unnamed ones are described as "Unnamed underpass near …" |
 | Bandhwari village centre | Wikidata Q4854574 | CC0 |
 | Agrim Sathi answers | openai/gpt-oss-120b on Groq, grounded per question in the engine's levels and Agrim's data | Questions go to Groq; nothing typed is stored by Agrim |

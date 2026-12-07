@@ -2,7 +2,7 @@
 import { authHeaders, sessionEnded } from "./auth";
 import { tracked } from "./server";
 import type { WindowKey } from "./engine";
-import type { AlertDraft, AlertRecord, CheckItem, CheckTick, Orders } from "./types";
+import type { AlertDraft, Orders } from "./types";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -81,16 +81,9 @@ async function send<T>(path: string, body: unknown): Promise<T> {
 /** Orders from the engine's levels: the live forecast, or with simDate a drill on the simulator's replay. */
 export const fetchOrders = (zone: string, window: WindowKey, simDate: string | null) =>
   getJson<Orders>(`/orders/${encodeURIComponent(zone)}?window=${window}${simDate ? `&sim_date=${simDate}` : ""}`);
-export const fetchChecklist = (runKey: string) =>
-  getJson<{ available: boolean; ticks: CheckTick[] }>(`/checklist?run_key=${encodeURIComponent(runKey)}`);
-export const postCheck = (body: { run_key: string; zone: string; hotspot_id: string; item: CheckItem; done: boolean; officer: string }) =>
-  send<CheckTick>("/checklist", body);
 
 // --- Citizen alerts (Severe spots) ---
 
 type AlertSource = { window: WindowKey; sim_date?: string | null };
 export const fetchAlertDrafts = (req: AlertSource) =>
   send<{ exercise: boolean; channel: string; alerts: AlertDraft[] }>("/alerts/draft", req);
-export const sendAlerts = (req: AlertSource & { officer: string; hotspot_ids: string[] }) =>
-  send<{ sent: number; results: { channel: string; to: string; status: string; hotspot_id: string }[] }>("/alerts/send", req);
-export const fetchAlertLog = () => getJson<{ available: boolean; alerts: AlertRecord[] }>("/alerts/log");

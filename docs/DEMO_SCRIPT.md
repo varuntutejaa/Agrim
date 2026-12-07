@@ -11,7 +11,7 @@ NASA's satellites recorded then. Say "replay", never "forecast", while it is on.
 - [ ] Open https://agrim-api.onrender.com/health and wait for `"ok": true` (up to a minute if it was asleep).
 - [ ] Open https://agrim-two.vercel.app in a clean window, 1440 px wide. If "Connecting to the live server" shows, wait.
 - [ ] Simulator **On** (masthead pill; it is on by default). The banner says "Historical storm replay: 23 Aug 2026".
-- [ ] Sign in to the MCG desk with a test account and open it. If an earlier run left a box ticked, untick it.
+- [ ] Sign in to the MCG desk ("Open demo dashboard" on the sign-in page) and open it. In Community reports, Undo anything an earlier run verified.
 - [ ] Screen recorder: full window, microphone on.
 
 ## 0:00–0:20 · The problem (Home)
@@ -57,17 +57,19 @@ Open **Technical details** for a second:
 
 ## 1:30–2:15 · The MCG desk (Exercise)
 
-**Click: MCG desk → "The 24 h after".**
+**Click: MCG desk** (in the replay it opens on "The 24 h after", where the storm is).
 
-- Point at the headline: the spots to prepare, by level, and the **SOP timeline** (T-24 orders, T-12 inlets and pumps,
-  T-3 pumps running at Severe spots, T+24 field reports).
-- Tick **Inlets cleared** on one spot; the timeline moves.
-- Open **Crew SMS** (next to the order sheet): "one SMS per spot for its crew, 160 characters at most, with the engine's
-  own action for each level."
-- Citizen alerts:
+- Point at the headline and the counts: Severe, High, Moderate, each with what the zone must do. Click **High** to list
+  only those spots.
+- Click **Orders** on the first spot: what to do, the SOP deadlines (ready by T-12 h, pumps running by T-3 h at Severe
+  spots, report back at T+24 h), and the crew SMS with **Copy**: "one SMS per spot for its crew, 160 characters at most,
+  with the engine's own action for each level." **Copy order sheet** gives the whole zone's orders.
+- Severe spots also carry the citizen alert text, in Hindi and English:
 
-> "Citizen SMS go out only for Severe spots, after an officer approves, in Hindi and English. This storm had no Severe
-> spot, so the panel says there's nothing to send: the High spots get crew orders instead."
+> "Severe spots get a citizen alert as well as crew orders. This storm had no Severe spot, so the High spots get crew
+> orders instead."
+
+- Scroll to **Community reports**: mark a resident's report as verified; the home page and map then show it as verified.
 
 ## 2:15–2:45 · Live, and honest about it
 
@@ -90,7 +92,7 @@ Open **Technical details** for a second:
 
 ## After recording
 
-Simulator **On** again (the default). On the MCG desk, untick anything you ticked.
+Simulator **On** again (the default). On the MCG desk, Undo any report you verified for the demo.
 
 ## If something breaks live
 

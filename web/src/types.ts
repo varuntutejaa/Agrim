@@ -24,8 +24,6 @@ export type Orders = {
   zones: string[];
 };
 
-export type CheckItem = "list_issued" | "gullies_cleared" | "pump_moved" | "pump_tested";
-export type CheckTick = { run_key: string; zone: string; hotspot_id: string; item: CheckItem; done: boolean; officer: string; updated_at: string };
 
 // --- Citizen alerts (api/alerts.py) ---
 
@@ -34,7 +32,3 @@ export type AlertDraft = {
   all_clear_en?: string; all_clear_hi?: string;   // sent by an officer after the rain, once the spot is checked
 };
 
-export type AlertRecord = {
-  id: number; created_at: string; officer: string; hotspot_id: string; level: string; is_exercise: boolean;
-  channel: string; recipient: string; status: string; detail: string | null; sms_en: string; sms_hi: string;
-};

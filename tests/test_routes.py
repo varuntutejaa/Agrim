@@ -25,7 +25,7 @@ def line(*pts):
 def test_osrm_sends_selected_coordinates_and_limits_endpoint_snap(monkeypatch):
     def get(url, params, timeout):
         assert url.endswith("77.033025,28.447005;77.048000,28.450000;77.040000,28.450000")
-        assert params["radiuses"] == "250;unlimited;250"
+        assert params["radiuses"] == "250;60;250"           # a detour point stays on its public road
         return {"code": "Ok", "routes": [{
             "geometry": {"coordinates": line((77.033, 28.447), (77.04, 28.45))},
             "distance": 800, "duration": 120, "legs": [{"summary": "Road"}],
@@ -63,6 +63,50 @@ def test_flags_risks_near_each_route_and_weighs_time():
     assert calm[0]["recommended"]                                      # one Moderate spot isn't worth 6 extra minutes
     unknown = routes.assess([dict(straight), dict(around)], [{**grey, "lat": 28.4501}])
     assert unknown[0]["recommended"] and unknown[0]["score"] == 0     # no assessment is listed, never scored as risk
+
+
+def test_a_resident_report_counts_against_a_route_and_brings_detours(monkeypatch):
+    straight = {"geometry": line((77.00, 28.45), (77.04, 28.45)), "distance_km": 4.0, "eta_min": 8, "summary": "A Road"}
+    around = {"geometry": line((77.00, 28.45), (77.02, 28.47), (77.04, 28.45)), "distance_km": 6.0, "eta_min": 14, "summary": "B Road"}
+    post = {"id": "p1", "place_name": "Test chowk", "lat": 28.4501, "lon": 77.02, "created_at": "2026-08-24T08:00:00+00:00",
+            "note": "SYNTHETIC test: knee-deep water"}
+    out = routes.assess([dict(straight), dict(around)], [], routes.report_points([post]))
+    assert out[0]["reports"][0]["name"] == "Test chowk" and out[0]["score"] == 3
+    assert out[1]["recommended"] and not out[0]["recommended"]        # 6 min more beats driving into a reported flood
+    verified = routes.report_points([{**post, "verified": True}])[0]
+    assert verified["weight"] == 5 and "verified by MCG staff" in verified["detail"]
+    # Only one way by road, past the report: real detours around it are looked for.
+    calls = []
+    monkeypatch.setattr(routes, "osrm", lambda a, b, via=None, alternatives=True: calls.append(via) or
+                        [{**around, "eta_min": 12} if via else dict(straight)])   # within DETOUR_MAX of 8 min
+    view_ = {"windows": {"next_24h": {"start": None, "end": None, "hotspots": []}}, "available": True, "mode": "forecast"}
+    monkeypatch.setattr(routes, "risk_points", lambda v, w="next_24h": [])
+    monkeypatch.setattr(routes, "snap_public", lambda lon, lat: (lon, lat))    # synthetic roads: every point is public
+    monkeypatch.setattr(routes, "off_public_m", lambda r, step=20: 0)
+    res = routes.check({"lat": 28.45, "lon": 77.00}, {"lat": 28.45, "lon": 77.04}, view_, [post])
+    assert any(calls), "a detour was requested"
+    assert len(res["routes"]) == 2 and next(r for r in res["routes"] if r["recommended"])["summary"] == "B Road"
+
+
+def test_alternatives_keep_to_public_roads(tmp_path, monkeypatch):
+    import json
+    # One SYNTHETIC public road along 28.45 N; a route that leaves it mid-trip (a society's lanes) is refused.
+    road = {"type": "Feature", "properties": {"highway": "primary"}, "geometry": {"type": "LineString",
+            "coordinates": [[76.99, 28.45], [77.05, 28.45]]}}
+    path = tmp_path / "public_roads.geojson"
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": [road]}))
+    monkeypatch.setattr(routes, "PUBLIC_ROADS", path)
+    routes._public.cache_clear()
+    try:
+        along = {"geometry": line((77.00, 28.45), (77.04, 28.45))}
+        through = {"geometry": line((77.00, 28.45), (77.015, 28.45), (77.02, 28.46), (77.025, 28.45), (77.04, 28.45))}
+        assert routes.off_public_m(along) == 0
+        assert routes.off_public_m(through) > routes.OFF_PUBLIC_MAX_M
+        lon, lat = routes.snap_public(77.02, 28.455)                   # a detour point moves onto the road
+        assert abs(lat - 28.45) < 1e-4 and abs(lon - 77.02) < 1e-3
+        assert routes.snap_public(77.02, 28.60) is None                 # no public road within reach
+    finally:
+        routes._public.cache_clear()
 
 
 def test_missing_place_is_a_plain_error(monkeypatch):

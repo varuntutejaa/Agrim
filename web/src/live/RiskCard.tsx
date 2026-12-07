@@ -29,6 +29,9 @@ const T = {
     expLive: "Experimental: live predictions have not yet been validated against enough real flooding.",
     replayNote: "Recorded satellite rain, run through the engine afterwards: not a forecast anyone had at the time.",
     hours: (n: number) => `${n} h scored`,
+    model: "What the model used", modelAt: (t: string) => `At the hour that set this level: ${t} IST`,
+    outputs: "Model results", anomalyPct: "Unusual-rain percentile (Isolation Forest)", hazard: "Rain hazard (0–100)",
+    V: "Vulnerability of the spot (0–100)", risk: "Risk score", level: "Severity",
   },
   hi: {
     title: "यहाँ जलभराव का जोखिम", rain: "अनुमानित बारिश", peak: "सबसे ज़्यादा जोखिम", from: "लगभग शुरुआत", why: "क्यों", advice: "क्या करें",
@@ -52,6 +55,9 @@ const T = {
     expLive: "प्रायोगिक: लाइव पूर्वानुमान अभी पर्याप्त असली जलभराव से जाँचे नहीं गए हैं।",
     replayNote: "दर्ज सैटेलाइट बारिश, बाद में इंजन से चलाई गई: उस समय किसी के पास यह पूर्वानुमान नहीं था।",
     hours: (n: number) => `${n} घंटे का आकलन`,
+    model: "मॉडल ने क्या इस्तेमाल किया", modelAt: (t: string) => `उस घंटे पर जिसने यह स्तर तय किया: ${t} IST`,
+    outputs: "मॉडल के नतीजे", anomalyPct: "असामान्य बारिश पर्सेंटाइल (Isolation Forest)", hazard: "बारिश का ख़तरा (0–100)",
+    V: "जगह की संवेदनशीलता (0–100)", risk: "जोखिम स्कोर", level: "गंभीरता",
   },
 };
 
@@ -73,6 +79,49 @@ export function Status({ level, lang = "en", big = false }: { level: Level; lang
 }
 
 const n = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "–" : +x.toFixed(d));
+
+/** The engine's model inputs (flood_ml_engine/config/hazard_model_*_config.json "if_features"), in words with units. */
+const INPUT: Record<string, { en: string; hi: string; unit: string }> = {
+  rain_1h_mm: { en: "Rain in that hour", hi: "उस घंटे की बारिश", unit: "mm" },
+  rainfall_mm: { en: "Rain in that hour", hi: "उस घंटे की बारिश", unit: "mm" },
+  rain_3h_mm: { en: "Rain, last 3 h", hi: "बारिश, पिछले 3 घंटे", unit: "mm" },
+  rain_6h_mm: { en: "Rain, last 6 h", hi: "बारिश, पिछले 6 घंटे", unit: "mm" },
+  rain_24h_mm: { en: "Rain, last 24 h", hi: "बारिश, पिछले 24 घंटे", unit: "mm" },
+  rain_48h_mm: { en: "Rain, last 48 h", hi: "बारिश, पिछले 48 घंटे", unit: "mm" },
+  rain_7d_mm: { en: "Rain, last 7 days", hi: "बारिश, पिछले 7 दिन", unit: "mm" },
+  rain_max_1h_24h_mm: { en: "Wettest hour in the last 24 h", hi: "पिछले 24 घंटे का सबसे गीला घंटा", unit: "mm" },
+  peak_30min_rate_3h_mm_h: { en: "Peak 30-min rain rate, last 3 h", hi: "पिछले 3 घंटे में 30 मिनट की सबसे तेज़ दर", unit: "mm/h" },
+  soil_moisture: { en: "Soil moisture", hi: "मिट्टी की नमी", unit: "m³/m³" },
+};
+
+/** The model's inputs and results for this spot, at the hour that set its level: only values the engine returned. */
+function ModelInputs({ d, level, lang }: { d: NonNullable<Row["details"]>; level: Level; lang: Lang }) {
+  const s = T[lang];
+  const inputs = d.model_inputs ?? (d.inputs ? { rain_3h_mm: d.inputs.rain_3h_mm, rain_24h_mm: d.inputs.rain_24h_mm, soil_moisture: d.inputs.soil_moisture } : null);
+  if (!inputs) return null;
+  const line = (k: string, name: string, value: string) => (
+    <div key={k} className="flex items-baseline justify-between gap-3 border-b border-rule py-1 last:border-b-0">
+      <dt className="text-ink-2">{name}</dt><dd className="m-0 shrink-0 font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+  return (
+    <div className="mt-3 rounded-inner border border-rule bg-paper-2 px-2.5 py-2 text-[12.5px]">
+      <h4 className="text-[12.5px] font-bold text-ink">{s.model}</h4>
+      {d.peak_hour && <p className="text-[11.5px] text-muted">{s.modelAt(fmtIst(d.peak_hour, lang))}</p>}
+      <dl className="mt-1">
+        {Object.entries(inputs).map(([k, v]) => line(k, INPUT[k]?.[lang] ?? k.replace(/_/g, " "), v === null || v === undefined ? "–" : `${v} ${INPUT[k]?.unit ?? ""}`))}
+      </dl>
+      <h4 className="mt-2 text-[12.5px] font-bold text-ink">{s.outputs}</h4>
+      <dl className="mt-1">
+        {d.components?.anomaly_pct !== null && d.components?.anomaly_pct !== undefined && line("pct", s.anomalyPct, `${Math.floor(d.components.anomaly_pct * 100)}%`)}
+        {d.hazard !== null && d.hazard !== undefined && line("hz", s.hazard, `${d.hazard}${d.hazard_band ? ` (${d.hazard_band})` : ""}`)}
+        {d.V !== null && line("v", s.V, `${d.V}${d.tier ? ` (${d.tier})` : ""}`)}
+        {d.risk !== null && d.risk !== undefined && line("r", s.risk, `${d.risk}`)}
+        {line("lv", s.level, label(level, lang))}
+      </dl>
+    </div>
+  );
+}
 
 export default function RiskCard({ rows, view, error, win, onWin, lang, sim }: {
   rows: Record<WindowKey, Row | undefined> | null; view: EngineView | null; error: string | null;
@@ -123,6 +172,7 @@ export default function RiskCard({ rows, view, error, win, onWin, lang, sim }: {
           </ul>
         </>
       )}
+      {r && d && level !== "UNAVAILABLE" && <ModelInputs d={d} level={level} lang={lang} />}
       {meta && (
         <>
           <h4 className="mt-3 text-[12.5px] font-bold text-ink-2">{s.advice}</h4>

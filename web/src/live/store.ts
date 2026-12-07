@@ -11,9 +11,9 @@ export type Place = {
   source?: "osm" | "overture";
 };
 /** A place near a route: an MCG point the engine rates Moderate or worse ("engine"), one it can't assess
- *  ("unassessed", listed only), or a resident report (shown, not scored). */
+ *  ("unassessed", listed only), or a resident report (counts against the route, like a High-risk spot). */
 export type NearPoint = {
-  kind: "engine" | "unassessed" | "resident"; level?: Level; weight?: number; id?: string;
+  kind: "engine" | "unassessed" | "resident"; level?: Level; weight?: number; id?: string; verified?: boolean;
   name: string; lat: number; lon: number; detail: string; distance_m: number;
 };
 export type TripRoute = {
