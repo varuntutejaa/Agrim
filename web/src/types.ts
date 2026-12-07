@@ -2,7 +2,7 @@
 // engine.ts, next to the MCG flood-risk engine that is its only source.
 import type { Level, WindowKey } from "./engine";
 
-export type View = "home" | "forecast" | "ops" | "field" | "about" | "login" | "community" | "spot";
+export type View = "home" | "forecast" | "ops" | "field" | "field-collection" | "about" | "login" | "community" | "spot";
 export type AboutTab = "about" | "method" | "data" | "sensors" | "sources";
 
 // --- MCG operations desk (api/orders.py, api/ops.py) ---

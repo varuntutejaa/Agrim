@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { WindowKey } from "./engine";
 import type { AboutTab, View } from "./types";
 
-const VIEWS: View[] = ["home", "forecast", "ops", "field", "about", "login", "community", "spot"];
+const VIEWS: View[] = ["home", "forecast", "ops", "field", "field-collection", "about", "login", "community", "spot"];
 const ABOUT: AboutTab[] = ["about", "method", "data", "sensors", "sources"];
 // The Map page is the "forecast" view (#/map). Old #/drainage and #/simulator links land on the Map;
 // old About links (#/about/backtest, #/about/overrides) land on "How risk is worked out".

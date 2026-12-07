@@ -9,7 +9,7 @@
 // MCG staff only ("Staff sign in" at the top right; api/auth.py decides what each role may do):
 //   MCG desk   orders from the engine's levels, SOP checklist, citizen alerts, field reports
 //   Field      the crew's field flood report
-//   Login      the sign-in page (credentials are issued by MCG; a public read-only demo account too)
+//   Login      sign in with municipal credentials or open a public demo workspace
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { fmtIst, useEngine } from "./engine";
 import { SIM_LABEL, setSim } from "./sim";
@@ -42,6 +42,7 @@ import type { AboutTab, View } from "./types";
 const loadMap = () => import("./live/LiveMap");
 const LiveMap = lazy(loadMap);
 const SpotDetail = lazy(() => import("./live/SpotDetail"));
+const CollectionPage = lazy(() => import("./collection/CollectionPage"));
 
 export default function App() {
   const [route, go] = useRoute();
@@ -49,7 +50,7 @@ export default function App() {
 
   // Hindi applies to the public views (home, map) and the masthead; officer tools stay in English.
   const [langChoice, setLangChoice] = useState<Lang>(savedLang);
-  const lang: Lang = view === "about" || view === "ops" ? "en" : langChoice;
+  const lang: Lang = view === "about" || view === "ops" || view === "field-collection" ? "en" : langChoice;
   const onLang = (l: Lang) => {
     setLangChoice(l);
     saveLang(l);
@@ -61,9 +62,9 @@ export default function App() {
   const staff = useStaff();
   const [zoom, setZoom] = useTextZoom();
   useEffect(() => { refreshStaff(); }, []);
-  // Signed in while on the sign-in page: go to the first page this role may open.
+  // Officers start at the desk. The public demo opens its practice workspace.
   useEffect(() => {
-    if (view === "login" && staff) go(staffViews(staff)[0] ?? "home");
+    if (view === "login" && staff) go(staff.demo && can(staff, "collection:demo") ? "field-collection" : staffViews(staff)[0] ?? "home");
   }, [view, staff]); // eslint-disable-line react-hooks/exhaustive-deps
   // Field Flood Reports: rain trigger (checked every 10 minutes), which form trigger, which desk tab.
   const [rainStatus, setRainStatus] = useState<RainStatus | null>(null);
@@ -156,7 +157,7 @@ export default function App() {
     <SathiChat lang={langChoice} onShowRoutes={() => { if (view !== "forecast") go("forecast"); }} />;
 
   // Staff pages: the sign-in page for the public, a plain refusal for a role that may not open them.
-  const staffGate = (page: "ops" | "field") => {
+  const staffGate = (page: "ops" | "field" | "field-collection") => {
     const allowed = staffViews(staff).includes(page);
     if (!staff) {
       return <StaffLogin lang={langChoice} />;
@@ -166,7 +167,7 @@ export default function App() {
         <div className="mx-auto my-14 max-w-xl rounded-card border border-rule bg-paper p-8 shadow-[var(--shadow-card)]">
           <h1 className="text-[22px] font-bold text-ink">Not open to your role</h1>
           <p className="mt-2 text-[15px] text-ink-2">
-            Signed in as <b>{staff.username}</b> ({ROLE_LABEL[staff.role]}), which can't open {page === "ops" ? "the MCG desk" : "field reports"}.
+            Signed in as <b>{staff.username}</b> ({ROLE_LABEL[staff.role]}), which can't open {page === "ops" ? "the MCG desk" : page === "field" ? "field reports" : "Field Data Collection"}.
             Ask MCG if you need it.
           </p>
         </div>
@@ -176,13 +177,13 @@ export default function App() {
   };
 
   if (view !== "forecast") {
-    const gate = view === "ops" || view === "field" ? staffGate(view) : null;
+    const gate = view === "ops" || view === "field" || view === "field-collection" ? staffGate(view) : null;
     const showDesk = view === "ops" && !gate;
     const showFieldReview = showDesk && can(staff, "field:read");
     return (
       <div className="flex h-full flex-col">
         {masthead}
-        {simBanner}
+        {view !== "field-collection" && simBanner}
         {banner}
         {rainBanner}
         <div ref={pageScroll} className={`min-h-0 flex-1 overflow-y-auto overflow-x-clip ${view === "login" || gate ? "bg-paper-2" : "bg-paper"}`}>
@@ -198,6 +199,11 @@ export default function App() {
           {view === "community" && <CommunityPage lang={lang} openMap={() => go("forecast")} />}
           {gate}
           {view === "field" && !gate && <FieldReportPage lang={lang} rain={rainStatus} trigger={fieldTrigger} />}
+          {view === "field-collection" && !gate && (
+            <Suspense fallback={<p role="status" className="p-6">Loading Field Data Collection…</p>}>
+              <CollectionPage staff={staff!.username} demo={staff!.demo === true} />
+            </Suspense>
+          )}
           {showFieldReview && (
             <div className="mx-auto max-w-[1360px] px-4 pt-6 md:px-10">
               <TextTabs label="Desk" size="md" value={deskTab} onChange={setDeskTab}

@@ -4,13 +4,13 @@
 
 ### Waterlogging early warning for Gurugram
 
-**Rain forecasts say how much rain is coming. Agrim says which of MCG's waterlogging spots are at risk in the next 48 hours, why, and what residents and crews should do.**
+**Agrim estimates waterlogging severity at Gurugram's municipal hotspots over the next 48 hours and helps MCG staff record what they find on the ground.**
 
 [![CI](https://github.com/varuntutejaa/Agrim/actions/workflows/ci.yml/badge.svg)](https://github.com/varuntutejaa/Agrim/actions/workflows/ci.yml)
 [![Live app](https://img.shields.io/badge/live-agrim--two.vercel.app-17191e?style=flat-square)](https://agrim-two.vercel.app)
 [![API docs](https://img.shields.io/badge/API-OpenAPI_docs-24527a?style=flat-square)](https://agrim-api.onrender.com/docs)
 [![Status](https://img.shields.io/badge/status-pilot-c27a0e?style=flat-square)](#limits)
-[![SustainX 2026](https://img.shields.io/badge/SustainX-2026-3f7a50?style=flat-square)](#)
+![SustainX 2026](https://img.shields.io/badge/SustainX-2026-3f7a50?style=flat-square)
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
@@ -20,18 +20,18 @@
 ![MapLibre](https://img.shields.io/badge/MapLibre_GL-396CB2?style=flat-square&logo=maplibre&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/Neon_Postgres-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 
-[**Open the live app**](https://agrim-two.vercel.app) · [How risk is worked out](docs/MODEL.md) · [API reference](#api-reference) · [Demo script](docs/DEMO_SCRIPT.md)
+[**Open the live app**](https://agrim-two.vercel.app) · [Run locally](#getting-started) · [Field Data Collection](#field-data-collection) · [Model](docs/MODEL.md) · [API reference](#api-reference)
 
 </div>
 
-> Agrim is a pilot built for SustainX 2026. It is not an official MCG or Government of India service. Its live risk
-> levels are experimental: they have not yet been validated against enough observed flooding.
+> Agrim is an independent pilot built for SustainX 2026. Operational forecast validation requires more verified observations of both flooded and dry locations.
 
 ---
 
 ## Contents
 
 - [What it does](#what-it-does)
+- [Field Data Collection](#field-data-collection)
 - [One risk engine](#one-risk-engine)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
@@ -51,28 +51,38 @@
 
 ## What it does
 
-The Municipal Corporation of Gurugram (MCG) publishes a monsoon list of waterlogging spots and watches them round the
-clock. Agrim rates each of those spots for the **next 24 hours** and the **24 hours after**, with one flood-risk engine,
-and uses that rating everywhere:
+Agrim uses the Municipal Corporation of Gurugram (MCG) monsoon hotspot list and one risk engine for the **next 24 hours** and **24–48 hours**.
 
 | Part | What it shows |
 |---|---|
-| **Home** | How many spots are at each level, the most serious ones, with expected rain and the time of highest risk |
-| **Map** | MCG's 157 map points coloured by level, with Next 24 h and 24–48 h buttons, place search, live weather and residents' reports |
-| **Hotspot card** | Risk level, expected rain, peak time, the reasons in plain words, travel advice; formulas and model details folded away |
-| **Trip check** | Up to three road routes, the spots on each and its travel time; the safer one recommended |
+| **Home** | Gurugram's current outlook, expected rain, and quick access to the map and route planner |
+| **Map** | Satellite imagery by default, 157 municipal pins, two forecast windows, place search, weather and recent reports |
+| **Spot details** | Tap the information button on a municipal pin to inspect its terrain, drainage, source weather, hourly scores and severity rules. Download the evidence as JSON. |
+| **Route planner** | Search for a start and destination or set exact map pins. Compare up to three routes using flagged hotspots, recent reports and estimated driving times without live traffic. |
 | **Agrim Sathi** | A chat assistant (English and Hindi) that answers from the engine's result, e.g. "Subhash Chowk tomorrow?" |
-| **MCG desk** | Spots to manage by level (Severe first) with SOP deadlines, crew SMS and citizen alert text to copy, per-zone order sheet; residents' community reports to verify or leave |
-| **Field and community reports** | Crew reports after the rain (the ground truth the engine still needs) and residents' unverified posts |
-| **Simulator** | A **historical storm replay**: the whole site as on 23 Aug 2026, with the engine run on the rain satellites recorded then. Not a forecast |
-| **About** | How risk is worked out, data and assumptions, the proposed sensor network, every source |
+| **MCG Desk** | Zone orders, SOP deadlines, checklists, alert drafts, and field and community report review for authorized roles |
+| **Field Data Collection** | Verified physical inspections, a daily register, Excel and CSV exchange, and a labelled dataset export |
+| **Field and community reports** | Crew flood reports can be reviewed by staff. Residents can publish photo reports, and staff can verify them or post under MCG's configured identity. |
+| **Storm replay** | Historical risk calculated from satellite rain recorded during the 23 August 2026 storm. |
+| **About** | Model methodology, data and assumptions, sources, and the proposed sensor network |
+
+## Field Data Collection
+
+**Field Data Collection** sits beside **MCG Desk** for authenticated officers and admins. The sign-in page also offers **Open demo Field Data Collection**, which opens a private practice workspace with the same workflow. Every demo sign-in has its own records, photos, audit history and exports.
+
+1. Search the **155 hotspot records** by name, ID, ward or zone, select a map pin, or use GPS to suggest the nearest verified hotspot.
+2. Confirm the hotspot and enter the inspection time in IST. Agrim looks up terrain, drainage, weather and available archived forecasts for that location and hour. Model scores and warning levels appear after the observation is saved.
+3. Record Flooded, Not flooded, or Not inspected. Positive and negative labels require physical verification. Depth, road access, drainage, pumping, remarks and photos can be recorded when available. Each edit adds a revision to the audit trail.
+4. Use the **Daily Register** to filter by date, ward, zone and inspection status. Repeat visits remain separate. Download a prefilled Excel or CSV sheet for offline entry and upload the completed file for validation.
+5. Use **Model readiness** to review verification and coverage, then export one row per inspection. Verified flooded is `1`, verified not flooded is `0`, and missed inspections have a blank target. The export identifies advance predictions, retrospective weather and intervention records. The existing engine remains in use.
+
+The archive retains Agrim's forecast retrieval time and hourly valid times. Upstream initialization times are unavailable from the existing feed. IMD gauges provide daily totals. The scheduled IMERG backfill requires an Earth Engine service account. [Data coverage and setup](docs/FIELD_COLLECTION.md)
 
 ---
 
 ## One risk engine
 
-Every colour, count and warning comes from the **MCG flood-risk engine** (`flood_ml_engine/`). Nothing else on the
-site scores risk. Full method: [docs/MODEL.md](docs/MODEL.md).
+Agrim's severity levels come from the **MCG flood-risk engine** in `flood_ml_engine/`. [Model methodology](docs/MODEL.md)
 
 | Level | Colour | Means |
 |---|---|---|
@@ -80,24 +90,19 @@ site scores risk. Full method: [docs/MODEL.md](docs/MODEL.md).
 | Moderate risk | Yellow | Water on the road is possible in heavy rain |
 | High risk | Orange | Waterlogging likely around the peak time: avoid the spot then |
 | Severe risk | Red | Severe waterlogging risk: avoid during and after the heavy rain |
-| Information unavailable | Grey | No assessment (spot not rated, or no usable forecast). **Never shown as low risk** |
+| Information unavailable | Grey | The spot could not be assessed |
 
-1. **Rain hazard H (0–100)**, hour by hour: `H = 100 × (0.45 intensity + 0.35 accumulation + 0.20 unusual rain) × (0.6 + 0.4 wetness)`.
-   "Unusual rain" comes from an Isolation Forest trained on the monsoon hours of 2023–25.
-2. **Vulnerability V (0–100)** of each spot: MCG's recorded cause, built-up land, low ground, local hollows, flatness;
-   K-Means profiles explain it. Quarters Q1–Q4 are cut at V = 50.345, 59.3 and 70.15.
-3. **Warning level** from the engine's matrix of hazard band × vulnerability quarter; the highest level in the window is shown.
-4. **Risk R = H × (0.4 + 0.6 × V/100)** orders spots within a level. H, V and R are indices, **not probabilities**.
+1. Hourly **rain hazard H (0–100)** is `100 × (0.45 intensity + 0.35 accumulation + 0.20 unusual rain) × (0.6 + 0.4 wetness)`. The unusual-rain component uses an Isolation Forest trained on the 2023–25 monsoons.
+2. **Vulnerability V (0–100)** combines documented causes, built-up land, low ground, local hollows and flatness. K-means profiles describe the hotspots. Quarters Q1–Q4 are cut at V = 50.345, 59.3 and 70.15.
+3. **Warning level** comes from a matrix of hazard bands and vulnerability quarters. Agrim takes each weather model's highest hourly warning within the window.
+4. **Risk R = H × (0.4 + 0.6 × V/100)** orders spots within a level. H, V and R are severity indices.
 
 | Mode | Rain | Model |
 |---|---|---|
-| **Live** (`GET /engine/live`) | Hourly forecasts from ECMWF IFS, GFS and ICON (Open-Meteo) plus the 7 days before, ECMWF soil moisture, quantile-mapped to the engine's training data | The engine's ERA5 model, each weather model scored separately; the level shown is the one at least two reach |
-| **Simulator** (`GET /engine/at`) | NASA GPM IMERG V07 rain as recorded, ERA5-Land soil moisture | The engine's IMERG model; reproduces the engine's stored results exactly ([docs/ENGINE_REPLAY_CHECK.md](docs/ENGINE_REPLAY_CHECK.md)) |
+| **Live** (`GET /engine/live`) | Hourly forecasts from ECMWF IFS, GFS and ICON (Open-Meteo) plus the 7 days before, with ECMWF soil moisture and calibration against the engine's training data | The ERA5 model scores each forecast separately. Agrim shows the highest level reached by a majority of the available forecasts. |
+| **Simulator** (`GET /engine/at`) | Recorded NASA GPM IMERG V07 rainfall and ERA5-Land soil moisture | The IMERG model reproduces the stored historical results. [Replay checks](docs/ENGINE_REPLAY_CHECK.md) |
 
-The engine holds 155 MCG spots; 131 have checked coordinates and are rated, 24 are grey. The map shows MCG's list as 157
-points (some entries are several points). Replayed on recorded rain, the engine gave an Orange or Red warning on the
-documented day for **91.7%** of probable waterlogging cases (11 of 12), against **50.0%** for its earlier ERA5 model:
-event alignment on a small, unverified sample, not forecast accuracy.
+The engine holds 155 hotspot records, with 131 eligible for assessment and 24 with missing or unverified coordinates. Some municipal entries have multiple pins, so the public map has 157 points. On a small retrospective sample of 12 probable waterlogging events, the IMERG replay reached Orange or Red on 11 documented days and the earlier ERA5 model reached those levels on six. The events were identified from news reports and await field verification. [Evaluation and caveats](docs/MODEL.md)
 
 ---
 
@@ -106,8 +111,8 @@ event alignment on a small, unverified sample, not forecast accuracy.
 ```mermaid
 flowchart LR
   OM["Open-Meteo<br/>ECMWF · GFS · ICON"] --> LIVE["api/engine_live.py<br/>live: next 24 h, 24-48 h"]
-  GH["GitHub Actions<br/>forecast job, 05:05 / 17:05 IST"] -->|"raw forecast"| DB[("Neon Postgres")]
-  DB -->|"when Open-Meteo refuses Render"| LIVE
+  GH["GitHub Actions<br/>Forecast at 05:05 / 17:05 IST<br/>daily weather backfill"] -->|"latest inputs and hourly archives"| DB[("Neon Postgres")]
+  DB -->|"forecast fallback"| LIVE
   ENG["flood_ml_engine/<br/>Isolation Forests, configs,<br/>vulnerability table"] --> LIVE
   ENG --> SIM["api/engine.py<br/>historical storm replay (IMERG)"]
   LIVE --> VIEW["api/engine_view.py<br/>one result shape"]
@@ -115,35 +120,45 @@ flowchart LR
   VIEW --> RISK["api/risk.py"]
   RISK --> R1["routes · Sathi · orders ·<br/>alerts · field reports"]
   VIEW --> WEB["web/src/engine.ts<br/>map · card · home · desk"]
+  LIVE --> EVIDENCE["Spot details"]
+  SIM --> EVIDENCE
+  DB <-->|"inspections, revisions, photos and weather evidence"| FIELD["api/collection.py"]
+  FIELD <--> STAFF["web/src/collection/<br/>official and demo workspaces"]
 ```
 
-- **One shape.** Live and replay answer in the same shape (`api/engine_view.py`), so every page reads them the same way.
-- **Grey, never green.** A spot the engine can't rate, a forecast that can't be loaded, or one more than 14 hours old
-  shows as *Information unavailable* on the server and again in the browser (`web/src/engine.ts`).
-- **No stored live forecast.** The web app keeps a stored copy only of the simulator's replay (`web/public/snapshot/`).
+- The live and replay endpoints share the response shape in `api/engine_view.py`.
+- The API and browser show *Information unavailable* for unassessed spots and when the forecast is missing or more than 14 hours old.
+- The browser bundles a snapshot of the fixed storm replay. Postgres stores the latest forecast for server fallback and the hourly forecast archive for field inspections.
 
 ---
 
 ## Getting started
 
-Python **3.11** and Node **20+**; optionally a Postgres (Neon) connection string for the MCG desk.
+Use Python **3.11** and Node.js **22**, the versions used by CI. SQLite supports local staff and demo workflows. Hosted operations and forecast archives use Postgres.
 
 ```bash
-git clone https://github.com/varuntutejaa/Agrim.git && cd Agrim
+git clone https://github.com/varuntutejaa/Agrim.git
+cd Agrim
 
 # API
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-pipeline.txt       # API only: requirements.txt
-cp .env.example .env                            # optional: DATABASE_URL, AUTH_SECRET, GROQ_API_KEY
-FIELD_REPORTS_DB=sqlite:data/field/dev.sqlite uvicorn api.main:app --reload --port 8000
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+python -c 'import secrets; print(secrets.token_urlsafe(48))'
+# Paste the generated value into AUTH_SECRET in .env to enable staff and demo sign-in.
+FIELD_REPORTS_DB=sqlite:data/field/dev.sqlite python -m uvicorn api.main:app --reload --port 8000
 
 # Web (second terminal)
-cd web && npm install && cp .env.example .env.local
-npm run dev                                     # http://localhost:5173
+cd web
+npm ci
+cp .env.example .env.local
+npm run dev
 ```
 
-The engine's models, settings and stored results are committed in `flood_ml_engine/`; nothing needs training. The
-first `GET /engine/live` fetches the forecast by itself.
+Open [localhost:5173](http://localhost:5173). For the inspection workflow, open [MCG sign in](http://localhost:5173/#/login) and click **Open demo Field Data Collection**. To create a local officer account, run `FIELD_REPORTS_DB=sqlite:data/field/dev.sqlite python -m api.auth create-user local-officer --role officer` from the repository root and set a password at the prompt.
+
+The models, settings and historical data ship in `flood_ml_engine/`. The first `GET /engine/live` loads the forecast on demand. Install `requirements-pipeline.txt` for the test suite and data-processing scripts.
 
 <details>
 <summary><b>Engine checks and data scripts</b></summary>
@@ -168,13 +183,16 @@ Secrets live in `.env` (gitignored) locally and in each host's settings in produ
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `DATABASE_URL` | API, GitHub secret | Neon Postgres: desk checklist, alert log, the saved live forecast |
-| `AUTH_SECRET` | API | Signs staff sessions; without it nobody can sign in to the desk or send field reports |
+| `DATABASE_URL` | API, GitHub Actions secret | Neon Postgres for staff accounts, operations, reports, inspections, audits and weather archives |
+| `AUTH_SECRET` | API | A random value of at least 32 characters for signing staff and demo sessions |
+| `DEMO_ACCOUNT` | API | The public demo is enabled by default. Set `0` to disable it. |
 | `SCHEDULER` | API | `on` refreshes the live engine every hour at :05 IST |
 | `CORS_ORIGINS` | API | Extra allowed web origins |
 | `GROQ_API_KEY`, `SATHI_MODEL` | API | Agrim Sathi (server side only) |
 | `ALERT_CHANNEL`, `ALERT_TEST_NUMBERS`, `TWILIO_*` | API | `console` (log only, default) or `twilio`, which may text only the listed test numbers |
-| `FIELD_REPORTS_DB` | API | Unset: Postgres. `sqlite:data/field/dev.sqlite` for local development |
+| `FIELD_REPORTS_DB` | API | Uses Postgres by default. Set `sqlite:data/field/dev.sqlite` for local staff, report and inspection storage. |
+| `AGRIM_EE_SERVICE_ACCOUNT_JSON` | GitHub Actions secret | Enables scheduled NASA IMERG backfill from Earth Engine |
+| `AGRIM_EE_PROJECT` | GitHub Actions variable | Optional Earth Engine project override |
 | `FIELD_RAIN_MMH`, `FIELD_RAIN_WINDOW_H` | API | Rain trigger for the field form, from the live engine's forecast |
 | `SATHI_PER_IP`, `ROUTES_PER_IP`, `COMMUNITY_PER_HOUR`, `WEATHER_PER_IP` | API | Rate limits |
 | `MCG_CONTACT_NAME`, `MCG_CONTACT_PHONE` | API | Preset contact on reports MCG staff post (default MCG Gurugram, 1800-180-1817) |
@@ -185,41 +203,47 @@ Secrets live in `.env` (gitignored) locally and in each host's settings in produ
 
 ## API reference
 
-Interactive docs: **[agrim-api.onrender.com/docs](https://agrim-api.onrender.com/docs)**.
+Browse the interactive API docs. [Local OpenAPI](http://localhost:8000/docs) · [Hosted OpenAPI](https://agrim-api.onrender.com/docs)
 
 | Group | Method and path | What it does |
 |---|---|---|
 | Risk | `GET /engine/live` | The engine on the latest forecast: both windows, every spot, levels, reasons, rain, details |
 | | `GET /engine/at?date=YYYY-MM-DD` | Historical storm replay of that day (the simulator) |
 | | `GET /engine/hotspots` · `GET /engine/health` | Static vulnerability per spot · engine files loaded? |
-| Trips | `GET /routes/check?from=&to=&window=` | Routes with the spots the engine rates Moderate or worse on each |
+| | `GET /engine/point-details/{point_id}` | Pin-specific severity, weather inputs and hourly evidence. Use `window=next_24h` or `day_2` and optionally `date=YYYY-MM-DD` for replay. |
+| Trips | `GET /routes/check?from_lat=&from_lon=&to_lat=&to_lon=&window=` | Routes from exact coordinates, with model flags and recent reports. The endpoint also accepts `from` and `to` place names. |
 | Sathi | `POST /sathi/chat` · `GET /sathi/status` | Answers from the engine's result, place search and routes |
 | MCG desk | `GET /orders/{zone}?window=&sim_date=` | Order sheet and crew SMS from the engine's levels and actions (`sim_date`: a drill) |
 | | `GET /checklist` · `POST /checklist` · `POST /exercise/reset` | SOP ticks (sign-in needed to write) |
 | Alerts | `GET /alerts/public` · `POST /alerts/draft` · `POST /alerts/send` · `GET /alerts/log` | High and Severe spots in plain words; SMS and mock IVR for Severe spots; officer-approved sending; the log |
 | Weather | `GET /weather/point` · `GET /rain/imd?date=` | Weather at a place · IMD gauge rain for the replay's weather panels (not used for risk) |
-| Field | `POST /field-reports` · `GET /field-reports` · `POST /field-reports/{id}/review` · `GET /field/...` | Crew reports, review, places, rain trigger |
-| Community | `GET/POST /community/posts` · moderation | Residents' reports (unverified) |
-| Staff | `POST /auth/login` · `GET /auth/me` · `GET /auth/roles` | Sign-in for MCG staff |
+| Field reports | `POST /field-reports` · `GET /field-reports` · `POST /field-reports/{id}/review` · `GET /field/rain-status` | Crew submissions, staff review and the rain trigger |
+| Field Data Collection | `GET /field-collection/hotspots` · `GET /field-collection/evidence/{hotspot_id}?observed_at=` | Municipal records and weather evidence. Observation times include a timezone offset. |
+| | `POST /field-collection/observations` · `PUT /field-collection/observations/{id}?version=` | Save an inspection or add a versioned edit. An observation also has `/evidence` and `/audit` endpoints. |
+| | `GET /field-collection/photos/{id}` | Retrieve a photo from the current inspection workspace |
+| | `GET /field-collection/register?day=` · `GET /field-collection/readiness` | The daily register and coverage for future training |
+| | `GET /field-collection/sheet?day=&format=` · `POST /field-collection/sheet?format=` · `GET /field-collection/training` | Download Excel or CSV, upload a completed sheet as the request body, and export labelled inspections |
+| Community | `GET /community/posts` · `POST /community/posts` · `POST /community/posts/{post_id}/{action}` | Resident submissions, MCG staff posts and staff moderation |
+| Staff | `POST /auth/login` · `GET /auth/me` · `GET /auth/roles` · `GET /auth/demo` | Staff sign-in, permissions and the public demo |
 | Other | `GET /health` · `GET /sensors/proposed` · `GET /network/streams` · `GET /network/drains` | Status · proposed sensor sites (illustrative) · drainage geography |
 
 ```bash
 API=https://agrim-api.onrender.com
-curl -s "$API/engine/live" | jq '.windows.next_24h.counts'
-curl -s "$API/engine/at?date=2026-08-23" | jq '.windows.day_2.counts'
+curl -fsS "$API/engine/live" | jq '.windows.next_24h.counts'
+curl -fsS "$API/engine/at?date=2026-08-23" | jq '.windows.day_2.counts'
+curl -fsS "$API/engine/point-details/MCG-001?date=2026-08-23&window=day_2" | jq '.assessment.level'
 ```
+
+Field Data Collection endpoints require the bearer token returned by staff or demo sign-in. The API assigns the workspace from the signed session.
 
 ---
 
 ## Data and honesty
 
-- **Nothing shown as real is made up.** Spots without an assessment are grey, never green. The replay is labelled a
-  historical storm replay on recorded rain, never a forecast. Desk drills are marked **EXERCISE / अभ्यास**.
-- **No probabilities.** Levels, hazard, vulnerability and risk are relative severity. Agreement between weather models
-  is not presented as confidence.
-- **The engine is used as built.** Its models, thresholds and feature engineering are not retrained or adjusted here.
-- **Every source is cited** in [docs/SOURCES.md](docs/SOURCES.md) and on the site's Sources page.
-- **What MCG's own data would add**, with evidence it exists: [docs/DATA_REQUIREMENTS.md](docs/DATA_REQUIREMENTS.md).
+- Missing inputs and unknown outcomes remain unavailable. The map uses grey for unassessed spots, and the inspection export leaves unverified outcomes blank.
+- Hazard, vulnerability and risk are relative severity indices. The replay uses recorded rainfall. Desk drills are labelled **EXERCISE / अभ्यास**.
+- Field collection preserves source and time metadata for gauge, satellite, reanalysis and forecast data. Demo records stay outside the official register and training exports. [Field data sources](docs/FIELD_COLLECTION.md)
+- Source credits and MCG data requirements are documented in the repository and on the site's Sources page. [Sources](docs/SOURCES.md) · [Data requirements](docs/DATA_REQUIREMENTS.md)
 
 ---
 
@@ -227,11 +251,12 @@ curl -s "$API/engine/at?date=2026-08-23" | jq '.windows.day_2.counts'
 
 | Component | Where | How to release |
 |---|---|---|
-| API | Render web service `agrim-api` (`render.yaml`) | Deploy the API first |
+| API | Render web service `agrim-api` (`render.yaml`) | Deploy from `main` first and verify `/health`. Configure `DATABASE_URL` and `AUTH_SECRET` for staff workflows. |
 | Web | Vercel project `agrim` → [agrim-two.vercel.app](https://agrim-two.vercel.app) | `python scripts/web_snapshot.py` against an API running the same code, then `cd web && vercel deploy --prod --build-env VITE_API_URL=https://agrim-api.onrender.com` |
-| Database | Neon Postgres | Tables created on first use |
-| Forecast copy | GitHub Actions `forecast.yml`, 05:05 and 17:05 IST: `python -m api.engine_live push` | Needs the `DATABASE_URL` repository secret |
-| Keep-awake | `keep-awake.yml` pings `/health` and `/engine/live` in the daytime | Stops itself after 9 Dec 2026 |
+| Database | Neon Postgres | Tables are created on first use. Demo inspections and official inspections use separate tables. |
+| Forecast and archives | GitHub Actions `forecast.yml` at 05:05 and 17:05 IST | Set `DATABASE_URL`. Each successful run saves the latest forecast and archives hourly inputs and scores. The morning run also backfills inspection weather. |
+| Satellite backfill | Earth Engine, called from the Forecast workflow | Set `AGRIM_EE_SERVICE_ACCOUNT_JSON` and validate the credentialed IMERG request. [Backfill setup](docs/FIELD_COLLECTION.md#scheduled-collection) |
+| Keep-awake | `keep-awake.yml` pings `/health` and `/engine/live` in the daytime | Temporary judging workflow through 9 December 2026 |
 
 ---
 
@@ -242,6 +267,8 @@ curl -s "$API/engine/at?date=2026-08-23" | jq '.windows.day_2.counts'
 | "Connecting to the live server" | The free Render instance was asleep | Wait up to a minute; open `/health` before a demo |
 | Every spot grey, "Risk unavailable" | No forecast newer than 14 h: Open-Meteo refused the server and the saved copy is old | Run the **Forecast** workflow (or check its `DATABASE_URL` secret) |
 | Desk says actions are off | `DATABASE_URL` or `AUTH_SECRET` missing on the server | Add them in Render → agrim-api → Environment |
+| Demo button is missing | Staff storage or signing is unavailable, or the public demo is disabled | Configure `AUTH_SECRET` and staff storage. Check `DEMO_ACCOUNT` and restart the API. |
+| Inspection weather says "Awaiting data" | The source hour is missing, awaiting publication, or awaiting backfill | Check the source and time shown in the evidence panel and the **Forecast** workflow logs. [Data availability](docs/FIELD_COLLECTION.md#data-and-availability) |
 | Sathi says it isn't switched on | `GROQ_API_KEY` missing | Add it on the server |
 | Browser blocks API calls | Site address not allowed (CORS) | Add it to `CORS_ORIGINS` |
 
@@ -250,28 +277,24 @@ curl -s "$API/engine/at?date=2026-08-23" | jq '.windows.day_2.counts'
 ## Testing
 
 ```bash
+python -m pip install -r requirements-pipeline.txt
 FIELD_REPORTS_DB=sqlite:/tmp/agrim-test.sqlite python -m pytest -q tests
 cd web && npm test && npm run build
 ```
 
-- The engine: the replay reproduces the engine's stored results, the windows, unrated spots grey, the risk formula,
-  the past-storm figures on the site, the live forecast (calibration, consensus, missing hours never green, the
-  scheduled job's copy, too-old forecasts grey).
-- Everything that reads it: routes, Sathi (place and time questions), orders, alerts, field reports, and a check that
-  no other risk source or stored live forecast exists.
-- Web: the 14-hour guard, map-point counts, labels matching the engine, rain wording.
+- Engine tests cover historical replay, live consensus, calibration, freshness and the point-level evidence behind severity levels.
+- API tests cover routes, Sathi, alerts, staff roles, field and community reports, and Field Data Collection. Collection tests include revisions, atomic Excel and CSV import, timed forecast joins, nullable labels and demo isolation.
+- Web tests cover place suggestions, field form logic, risk labels and forecast freshness.
 - Database tests run in a throwaway schema and are skipped without `DATABASE_URL`. CI runs both suites on every push.
 
 ---
 
 ## Security and privacy
 
-- **No secrets in the repo.** `.env` is gitignored; secrets are set per host.
-- **Alerts are safe by default.** The console channel only writes a log; Twilio may text only `ALERT_TEST_NUMBERS`.
-  Every send needs a signed-in officer and is logged with masked numbers; the server writes the text itself.
-- **No impersonation.** Messages say "Agrim pilot" and never claim to come from MCG.
-- **Minimal personal data.** No reporter names or phone numbers in field reports; residents' phone numbers are never
-  shown; photos are re-encoded without their hidden location data.
+- `.env` and host settings hold private credentials. The sign-in page displays the public demo credentials for practice use.
+- Official inspections require officer or admin permissions. Demo access is scoped to the signed session, including inspection photos, audits and exports. Official imports reject demo monitoring sheets.
+- Alert sends require an authorized officer and are logged with masked recipients. The default console channel logs only, and the Twilio channel is restricted to `ALERT_TEST_NUMBERS`. Messages identify Agrim as a pilot.
+- The public community feed omits residents' contact numbers. Photo uploads are re-encoded to remove embedded metadata.
 
 ---
 
@@ -284,13 +307,17 @@ Agrim/
 │   ├── engine.py         historical storm replay (IMERG) and the engine's hotspots
 │   ├── engine_live.py    the engine on live forecasts; the saved copy
 │   ├── engine_view.py    the one result shape: levels, labels, advice, reasons
+│   ├── spot_detail.py    terrain, weather and hourly scores behind a map pin
+│   ├── collection*.py   inspections, workspaces, photo and audit storage, sheets and weather archives
 │   ├── risk.py           how every other part reads the engine
 │   ├── routes.py · sathi.py · orders.py · alerts.py · field.py · community.py · weather.py
 │   └── main.py · auth.py · db.py · ops.py · notify.py · scheduler.py
 ├── web/src/
 │   ├── engine.ts         the engine in the browser: types, colours, labels, the 14-hour guard
-│   ├── live/             map, hotspot card, place panel, trip check, Sathi
-│   └── components/       home, MCG desk (ops/), About (about/), field, community
+│   ├── live/             satellite map, place search, route planner and spot details
+│   ├── collection/       Field Data Collection for officials and demo sessions
+│   ├── field/ · community/   crew reports and resident reports
+│   └── components/       home, sign-in, MCG Desk, About and Sathi
 ├── pipeline/             data scripts: MCG points, GPS fixes, IMD rain, OpenStreetMap, terrain, proposed sensors
 ├── scripts/              engine checks, calibration, the web snapshot
 ├── data/                 MCG list, field places, geography, calibration, IMD rain, templates
@@ -302,12 +329,11 @@ Agrim/
 
 ## Limits
 
-- **Not yet validated.** There is no record of which spots flooded and which stayed dry, so the levels can't be called
-  right or wrong yet; MCG's post-storm records and Agrim's field reports are how that record starts.
+- **Operational forecast validation is pending.** Field Data Collection provides a way to build the verified flooded and dry sample needed for independent evaluation.
 - **Forecast rain** misplaces and under-reads short cloudbursts; the engine was trained on reanalysis and satellite rain.
 - **Coarse rain grid** (cells about 10 km across): nearby spots get the same rain and differ only by vulnerability.
-- **24 spots unrated** until their coordinates are checked, including the one with a verified flooding history.
-- **Drain condition on the day** is not an input.
+- **24 engine hotspots lack verified coordinates** for assessment.
+- **Day-of drainage and interventions** are recorded for future analysis. The live engine uses a static vulnerability score and forecast weather.
 
 ---
 
@@ -320,6 +346,7 @@ Agrim/
 | [docs/ENGINE_LIVE_CALIBRATION.md](docs/ENGINE_LIVE_CALIBRATION.md) | Mapping forecast rain and soil moisture onto the engine's training data |
 | [docs/ENGINE_MAPPING_AUDIT.md](docs/ENGINE_MAPPING_AUDIT.md) | MCG's 157 map points against the engine's 155 hotspots |
 | [docs/DATA_REQUIREMENTS.md](docs/DATA_REQUIREMENTS.md) | Assumptions, MCG data requests with evidence |
+| [docs/FIELD_COLLECTION.md](docs/FIELD_COLLECTION.md) | Inspection workflow, demo isolation, weather backfill and labelled exports |
 | [docs/SOP.md](docs/SOP.md) | How the MCG desk follows the monsoon SOP |
 | [docs/SOURCES.md](docs/SOURCES.md) | Every data source and licence |
 | [docs/SENSORS.md](docs/SENSORS.md) | The proposed sensor network |
@@ -332,16 +359,11 @@ Agrim/
 
 ## Author
 
-**Varun Tuteja**: design, data pipeline, the MCG flood-risk engine, API, web app and deployment.
-GitHub: [varuntutejaa](https://github.com/varuntutejaa)
+**Varun Tuteja** built Agrim's design, data pipeline, flood-risk engine, API and web app. [GitHub profile](https://github.com/varuntutejaa)
 
 ### Data credits
 
-Rain: [Open-Meteo](https://open-meteo.com) (ECMWF IFS, NOAA GFS, DWD ICON; CC BY 4.0) · NASA GPM IMERG V07 · ERA5-Land
-(© Copernicus Climate Change Service) · IMD gridded rainfall · Terrain: SRTM (NASA/USGS), Copernicus DEM GLO-30 (© DLR /
-Airbus, provided under COPERNICUS by the EU and ESA) · Land cover: ESA WorldCover 2021 (CC BY 4.0) · Drains, roads and
-place search: © OpenStreetMap contributors (ODbL) · Basemap: OpenFreeMap / OpenMapTiles, satellite imagery © Esri, Maxar,
-Earthstar Geographics · Waterlogging points: MCG public notice.
+Weather sources include Open-Meteo, NASA GPM IMERG, Copernicus ERA5 and ERA5-Land, and IMD gridded rainfall. Terrain and land cover come from SRTM, Copernicus DEM and ESA WorldCover. Geography and search use the MCG hotspot list, OpenStreetMap and Overture Maps. Basemaps use Esri satellite imagery and OpenFreeMap street data. [Full attribution and licences](docs/SOURCES.md)
 
 ### License
 

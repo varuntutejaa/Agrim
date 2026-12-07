@@ -22,8 +22,8 @@ passed as an argument or stored in plain text):
     python -m api.auth deactivate <username>      (activate <username> to undo)
 
 Usernames are staff ids such as z3-je-07: not names, not phone numbers.
-One public demo account (DEMO_USERNAME below, dashboard preview only) is kept by the server itself and
-shown on the sign-in page, so visitors can see the desk; DEMO_ACCOUNT=0 switches it off.
+One public demo account (DEMO_USERNAME below) is shown on the sign-in page. It opens the desk and a
+private practice workspace for Field Data Collection; DEMO_ACCOUNT=0 switches it off.
 Passwords are hashed with scrypt; they are never stored or logged in plain text.
 A session is a signed token (HMAC-SHA256 with AUTH_SECRET from .env) that lasts
 SESSION_HOURS and is sent as "Authorization: Bearer <token>". Every request
@@ -63,12 +63,14 @@ PERMISSIONS = {
     "ops:write": "Live desk actions: checklist ticks, sending alerts",
     "field:submit": "Send real field reports",
     "field:read": "Read field reports",
+    "collection:inspect": "Record verified hotspot inspections and manage the field data register",
+    "collection:demo": "Practise Field Data Collection in a demo workspace",
     "field:review": "Approve or reject field reports",
     "community:review": "Mark residents' community reports as verified, or leave them unverified",
 }
 ROLES = {
     "admin": set(PERMISSIONS),
-    "officer": {"dashboard:view", "ops:write", "field:submit", "field:read", "field:review", "community:review"},
+    "officer": {"dashboard:view", "ops:write", "field:submit", "field:read", "field:review", "community:review", "collection:inspect"},
     "crew": {"field:submit"},
     "viewer": {"dashboard:view", "field:read"},
 }
@@ -81,7 +83,7 @@ ROLES = {
 DEMO_USERNAME = "mcg-demo"
 DEMO_PASSWORD = "Monsoon-Sector-5177"
 DEMO_ROLE = "viewer"
-DEMO_PERMISSIONS = ["community:review", "dashboard:view"]
+DEMO_PERMISSIONS = ["collection:demo", "community:review", "dashboard:view"]
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 PHONE = re.compile(r"\d{7,}")
 
@@ -148,7 +150,10 @@ def _secret() -> bytes:
 def make_token(username: str, token_version: int, now: float | None = None) -> tuple[str, int]:
     now = int(now if now is not None else time.time())
     exp = now + SESSION_HOURS * 3600
-    body = _b64(json.dumps({"sub": username, "tv": token_version, "iat": now, "exp": exp}, separators=(",", ":")).encode())
+    claims = {"sub": username, "tv": token_version, "iat": now, "exp": exp}
+    if username == DEMO_USERNAME:
+        claims["demo_workspace"] = secrets.token_hex(16)
+    body = _b64(json.dumps(claims, separators=(",", ":")).encode())
     sig = _b64(hmac.new(_secret(), body.encode(), hashlib.sha256).digest())
     return f"{body}.{sig}", exp
 
@@ -372,7 +377,10 @@ def optional_user(authorization: str | None = Header(default=None)) -> dict | No
     u = _store_or_503().get(claims["sub"])
     if not u or not u["active"] or int(u["token_version"]) != int(claims.get("tv", -1)):
         raise HTTPException(401, "Your session has ended. Sign in again.")
-    return public_user(u)
+    user = public_user(u)
+    if user.get("demo") and claims.get("demo_workspace"):
+        user["demo_workspace"] = claims["demo_workspace"]
+    return user
 
 
 def check(user: dict | None, perm: str) -> dict:
@@ -439,7 +447,7 @@ def login(body: LoginIn, request: Request):
 def me(user: dict | None = Depends(optional_user)):
     if user is None:
         raise HTTPException(401, "Not signed in.")
-    return {"user": user}
+    return {"user": {key: value for key, value in user.items() if key != "demo_workspace"}}
 
 
 @router.get("/roles")
@@ -449,7 +457,7 @@ def roles():
 
 @router.get("/demo")
 def demo():
-    """Offer the dashboard preview when the demo account can sign in."""
+    """Offer the desk and practice workspace when the demo account can sign in."""
     if not demo_enabled():
         return {"enabled": False}
     try:

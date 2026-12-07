@@ -15,9 +15,10 @@ import NavMenu, { type MenuItem } from "./NavMenu";
 // "forecast" is the Map page; the storm replay is a switch for the whole site, not a page.
 const PUBLIC_KEYS = ["home", "forecast", "community", "about"] as const;
 /** The staff pages a signed-in user's role may open. */
-export function staffViews(u: StaffUser | null): ("ops" | "field")[] {
-  const v: ("ops" | "field")[] = [];
+export function staffViews(u: StaffUser | null): ("ops" | "field" | "field-collection")[] {
+  const v: ("ops" | "field" | "field-collection")[] = [];
   if (can(u, "dashboard:view")) v.push("ops");
+  if (can(u, u?.demo ? "collection:demo" : "collection:inspect")) v.push("field-collection");
   if (can(u, "field:submit") || (!u?.demo && can(u, "dashboard:view"))) v.push("field");
   return v;
 }
@@ -115,7 +116,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
   const finderBox = useRef<HTMLDivElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const showMode = sim || view === "forecast" || view === "ops" || view === "field";
+  const showMode = view !== "field-collection" && (sim || view === "forecast" || view === "ops" || view === "field");
   useEffect(() => { setMenu(false); setFinder(false); }, [view, aboutTab]);
   useEffect(() => {
     if (!menu) return;
@@ -175,6 +176,12 @@ export default function Masthead({ view, onView, updated, lang, onLang, unavaila
                 {s.tabs.ops}
               </button>
             </>
+          )}
+          {staffKeys.includes("field-collection") && (
+            <button type="button" onClick={() => onView("field-collection")} aria-current={view === "field-collection" ? "page" : undefined}
+              className={linkClass(view === "field-collection")}>
+              {s.tabs["field-collection"]}
+            </button>
           )}
         </nav>
 

@@ -8,6 +8,10 @@
 # Without it the job skips.
 name: Forecast
 
+concurrency:
+  group: agrim-forecast-and-inspection-weather
+  cancel-in-progress: false
+
 on:
   schedule:
     - cron: "35 23 * * *"   # 05:05 IST
@@ -38,3 +42,14 @@ jobs:
         run: |
           python -m api.engine_live push
           python -m api.engine_live status
+          python -m api.collection_weather forecast
+      - name: Backfill inspection weather archives
+        if: ${{ !cancelled() && env.DATABASE_URL != '' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '35 23 * * *') }}
+        env:
+          AGRIM_EE_SERVICE_ACCOUNT_JSON: ${{ secrets.AGRIM_EE_SERVICE_ACCOUNT_JSON }}
+          AGRIM_EE_PROJECT: ${{ vars.AGRIM_EE_PROJECT }}
+        run: |
+          if [ -n "$AGRIM_EE_SERVICE_ACCOUNT_JSON" ]; then
+            python -m pip install 'earthengine-api>=1,<2'
+          fi
+          python -m api.collection_weather backfill

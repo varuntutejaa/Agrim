@@ -1,7 +1,6 @@
 // MCG staff sign-in. Credentials are issued by MCG, so there is no sign-up, no account screen
 // and no password change here (see api/auth.py). The server also offers one public demo
-// account (a read-only desk preview), shown in a box below
-// the form with a one-click sign-in.
+// account with a practice workspace and a one-click sign-in below the form.
 import { useEffect, useRef, useState } from "react";
 import { type DemoAccount, SignInError, fetchDemo, signIn, takeEndedNote } from "../auth";
 import type { Lang } from "../i18n";
@@ -14,8 +13,8 @@ const TEXT = {
     username: "Username", password: "Password", show: "Show password", hide: "Hide password",
     submit: "Sign in", busy: "Signing in…",
     help: "Forgot your password? Ask your MCG administrator for a reset.",
-    demoTitle: "Try the demo", demoLead: "Explore the operations desk. The demo can verify residents' reports; everything else is read-only.",
-    demoUse: "Open demo dashboard", copy: "Copy", copied: "Copied",
+    demoTitle: "Try the MCG demo", demoLead: "Practise inspections, photo uploads, and spreadsheet import and export in your own demo workspace.",
+    demoUse: "Open demo Field Data Collection", copy: "Copy", copied: "Copied",
     offline: "Can't reach the sign-in service. Try again in a moment.",
     credentials: "Check your username and password, or contact your MCG administrator.",
     limited: "Too many sign-in attempts. Try again in 15 minutes.",
@@ -27,8 +26,8 @@ const TEXT = {
     username: "यूज़रनेम", password: "पासवर्ड", show: "पासवर्ड दिखाएँ", hide: "पासवर्ड छिपाएँ",
     submit: "साइन इन करें", busy: "साइन इन हो रहा है…",
     help: "पासवर्ड भूल गए? अपने MCG एडमिन से रीसेट करवाएँ।",
-    demoTitle: "डेमो आज़माएँ", demoLead: "डेमो में ऑपरेशन डेस्क देखें। डेमो निवासियों की रिपोर्ट जाँच सकता है; बाकी सब केवल देखने के लिए है।",
-    demoUse: "डेमो डैशबोर्ड खोलें", copy: "कॉपी", copied: "कॉपी हुआ",
+    demoTitle: "MCG डेमो आज़माएँ", demoLead: "अपने डेमो में निरीक्षण दर्ज करें, फ़ोटो जोड़ें और स्प्रेडशीट आयात या निर्यात करें।",
+    demoUse: "मैदानी डेटा संग्रह का डेमो खोलें", copy: "कॉपी", copied: "कॉपी हुआ",
     offline: "साइन इन सेवा से संपर्क नहीं हो सका। कुछ देर में फिर कोशिश करें।",
     credentials: "यूज़रनेम और पासवर्ड जाँचें या अपने MCG एडमिन से संपर्क करें।",
     limited: "बहुत बार साइन इन की कोशिश की गई। 15 मिनट बाद फिर कोशिश करें।",

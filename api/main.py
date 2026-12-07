@@ -87,7 +87,8 @@ from api import auth  # noqa: E402
 app.include_router(auth.router)
 from api import sathi  # noqa: E402
 app.include_router(sathi.router)
-from api import community, engine, engine_live, routes, spot_detail, weather  # noqa: E402
+from api import collection, community, engine, engine_live, routes, spot_detail, weather  # noqa: E402
+app.include_router(collection.router)
 app.include_router(community.router)
 app.include_router(routes.router)
 app.include_router(weather.router)

@@ -1,11 +1,11 @@
 // MCG staff sign-in (api/auth.py). The public site needs none of this.
 // Credentials are issued by MCG: there is no sign-up and no account screen here. One public
-// demo account (a read-only viewer) is offered by the server for visitors (fetchDemo).
+// demo account offers a desk preview and a private Field Data Collection workspace.
 // The session token lives in this tab's sessionStorage, so it ends when the browser closes.
 import { useSyncExternalStore } from "react";
 
 export type Role = "admin" | "officer" | "crew" | "viewer";
-export type Perm = "dashboard:view" | "ops:write" | "field:submit" | "field:read" | "field:review" | "community:review";
+export type Perm = "dashboard:view" | "ops:write" | "field:submit" | "field:read" | "field:review" | "community:review" | "collection:inspect" | "collection:demo";
 export type StaffUser = { username: string; role: Role; zone: string | null; permissions: Perm[]; demo?: boolean };
 type Session = { token: string; expires_at: number; user: StaffUser };
 
