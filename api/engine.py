@@ -38,6 +38,7 @@ DISCLAIMER = ("Relative severity from documented assumptions (MCG flood-risk eng
               "not a probability of waterlogging and not validated against flood outcomes.")
 
 _lock = threading.Lock()
+_replay_lock = threading.Lock()
 router = APIRouter(prefix="/engine")
 
 
@@ -153,9 +154,16 @@ def _ist(ts) -> str:
     return ts.tz_convert("Asia/Kolkata").isoformat()
 
 
-@lru_cache(maxsize=4)
 def replay_window_frames(start: str):
     """The IMERG inputs and unrounded hourly results behind a replay window."""
+    # A cold server can receive map and point requests together. Load the stored
+    # features and build the reference percentiles once before scoring either.
+    with _replay_lock:
+        return _replay_window_frames(start)
+
+
+@lru_cache(maxsize=4)
+def _replay_window_frames(start: str):
     import pandas as pd
     e, f = _engine(), _features()
     t0 = pd.Timestamp(f"{start}T03:00:00Z")
