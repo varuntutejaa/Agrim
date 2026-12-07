@@ -55,9 +55,26 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
   const [available, setAvailable] = useState<boolean | null>(null);
   // When the last answer's risk data is from, and whether it was the storm replay.
   const [forecastAt, setForecastAt] = useState<{ at: string; replay: boolean } | null>(null);
+  // On every page load the intro card shows and stays until the first click elsewhere; then it
+  // folds into a badge on the button, which goes once the chat is opened.
+  const [intro, setIntro] = useState(true);
+  const [badge, setBadge] = useState(false);
+  const launcher = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
+  useEffect(() => { if (open) { setIntro(false); setBadge(false); } }, [open]);
+  useEffect(() => {
+    if (!intro) return;
+    const away = (e: PointerEvent) => {
+      if (launcher.current?.contains(e.target as Node)) return;
+      setIntro(false); setBadge(true);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setIntro(false); setBadge(true); } };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [intro]);
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-20))); } catch { /* private mode */ } }, [msgs]);
   // Other parts of the page (the home page's "Ask Agrim Sathi") open the chat with this event.
   useEffect(() => {
@@ -164,10 +181,12 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
       )}
 
       {/* The launcher, with a branded card on hover or keyboard focus so people know what it is. */}
-      <div className="sathi-launch group fixed bottom-5 right-5 z-[60]">
+      <div ref={launcher} className="sathi-launch group fixed bottom-5 right-5 z-[60]">
       {!open && (
-        <div role="tooltip" id="sathi-tip"
-          className="pointer-events-none absolute bottom-full right-0 mb-3 w-[272px] translate-y-1 rounded-card border border-rule bg-paper p-3.5 opacity-0 shadow-[var(--shadow-pop)] transition duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+        <div role="tooltip" id="sathi-tip" onClick={intro ? () => setOpen(true) : undefined}
+          className={`absolute bottom-full right-0 mb-3 w-[min(272px,calc(100vw-40px))] rounded-card border border-rule bg-paper p-3.5 shadow-[var(--shadow-pop)] transition duration-150 ${intro
+            ? "pointer-events-auto cursor-pointer translate-y-0 opacity-100"
+            : "pointer-events-none translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100"}`}>
           <div className="flex items-center gap-2.5">
             <LogoMark className="h-9 w-9 shrink-0" />
             <div className="min-w-0">
@@ -180,7 +199,7 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
           <span className="absolute -bottom-[7px] right-7 h-3 w-3 rotate-45 border-b border-r border-rule bg-paper" aria-hidden />
         </div>
       )}
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={s.openLabel} aria-describedby={open ? undefined : "sathi-tip"}
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={badge && !open ? `${s.openLabel} (${s.tipTag})` : s.openLabel} aria-describedby={open ? undefined : "sathi-tip"}
         className="relative flex h-12 w-12 items-center justify-center gap-2.5 rounded-full bg-accent text-accent-ink shadow-xl ring-4 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-offset-4 sm:h-14 sm:w-auto sm:pl-3 sm:pr-5">
         <span className="grid h-9 w-9 place-items-center rounded-full bg-white/15" aria-hidden>
           {open
@@ -188,6 +207,12 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
             : <SathiIcon />}
         </span>
         <span className="hidden text-[15px] font-bold sm:inline">{s.open}</span>
+        {badge && !open && (
+          <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent-2 px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white" aria-hidden>
+            1
+            <span className="absolute inset-0 animate-ping rounded-full bg-accent-2 opacity-40 motion-reduce:hidden" />
+          </span>
+        )}
       </button>
       </div>
     </>
