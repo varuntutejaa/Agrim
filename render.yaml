@@ -1,7 +1,8 @@
 # Render Blueprint for the Agrim API (documents the live setup; the service
 # was created with the Render CLI using the same values).
-# Secrets are NOT in this file: set DATABASE_URL in the Render dashboard
-# (Service -> Environment). OPS_TOKEN and RUN_TOKEN are optional.
+# Secrets are NOT in this file: set DATABASE_URL, AUTH_SECRET and GROQ_API_KEY in the
+# Render dashboard (Service -> Environment). Flood risk comes only from the MCG risk
+# engine (flood_ml_engine/); its live forecast is refreshed by .github/workflows/forecast.yml.
 services:
   - type: web
     name: agrim-api
