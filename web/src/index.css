@@ -257,3 +257,51 @@ body { font-variant-numeric: tabular-nums; }
 @media (max-width: 63.99rem) {
   .agrim-map-view:has(.route-planner) .sathi-launch { display: none; }
 }
+
+/* A resident's report on the map: a pink pin holding a small preview of its photo.
+   The marker root is positioned by MapLibre (its transform), so only the inner button is styled and scaled. */
+.post-photo-pin { width: 44px; height: 52px; }
+.post-photo-pin:hover, .post-photo-pin:focus-within { z-index: 5; }
+.post-photo-pin button {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 4px rgb(21 35 44 / 0.4));
+  transform-origin: bottom center;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+.post-photo-pin button::before {
+  position: absolute;
+  inset: 0 0 8px;
+  border-radius: 50%;
+  background: var(--pin);
+  box-shadow: 0 0 0 2px #fff;
+  content: "";
+}
+.post-photo-pin button::after {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  border-top: 10px solid var(--pin);
+  border-right: 6px solid transparent;
+  border-left: 6px solid transparent;
+  translate: -50% 0;
+  content: "";
+}
+.post-photo-pin img {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.post-photo-pin button:hover, .post-photo-pin button:focus-visible { transform: scale(1.15); }
+.post-photo-pin button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 50%; }

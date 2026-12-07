@@ -16,7 +16,7 @@ import {
 } from "../engine";
 import { SIM_DATE, SIM_LABEL } from "../sim";
 import type { Lang } from "../i18n";
-import { type McgPoint, type Post, checkRoute, fetchMcgPoints, fetchPosts } from "./api";
+import { type McgPoint, type Post, checkRoute, fetchMcgPoints, fetchPosts, photoSrc } from "./api";
 import PlacePanel from "./PlacePanel";
 import { metres, nameOf } from "./places";
 import { satelliteStyle, STREET_STYLE } from "./basemap";
@@ -189,8 +189,9 @@ export default function LiveMap({ lang, focus, initialWindow, openTrip = false }
         m.addLayer({ id: "mcg-label", type: "symbol", source: "mcg", minzoom: 13,
           layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 11.5, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
           paint: { "text-color": "#ffffff", "text-halo-color": "#111111", "text-halo-width": 1.6 } });
+        // Residents' reports are drawn as photo pins (HTML markers, below); this layer stays as their tap target.
         m.addLayer({ id: "posts", type: "circle", source: "posts", paint: {
-          "circle-radius": 8, "circle-color": COLOR_UI.post, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } });
+          "circle-radius": 14, "circle-translate": [0, -26], "circle-opacity": 0, "circle-stroke-opacity": 0 } });
         m.addLayer({ id: "flags", type: "circle", source: "flags", paint: {
           "circle-radius": 11, "circle-color": "transparent", "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } });
         m.addLayer({ id: "me-halo", type: "circle", source: "me", paint: { "circle-radius": 18, "circle-color": COLOR_UI.me, "circle-opacity": 0.18 } });
@@ -298,6 +299,35 @@ export default function LiveMap({ lang, focus, initialWindow, openTrip = false }
   useEffect(() => {
     if (ready) src("posts")?.setData(fc(show.posts ? posts.map((p) => pt(p.lon, p.lat, { id: p.id, place: p.place_name ?? "" })) : []));
   }, [ready, posts, show.posts]);
+  // Each resident report as a pink pin with a small preview of its photo.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !show.posts) return;
+    const markers = posts.map((p) => {
+      const name = p.place_name || (lang === "hi" ? "निवासी रिपोर्ट" : "Resident report");
+      // MapLibre positions the marker by its root's transform, so the pin itself is an inner button.
+      const element = document.createElement("div");
+      element.className = "post-photo-pin";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.style.setProperty("--pin", COLOR_UI.post);
+      button.setAttribute("aria-label", `${lang === "hi" ? "निवासी रिपोर्ट" : "Resident report"}: ${name}`);
+      const img = document.createElement("img");
+      img.src = photoSrc(p.photo_url);
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.onerror = () => img.remove();
+      button.appendChild(img);
+      element.appendChild(button);
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setPlace({ name, label: "", lon: p.lon, lat: p.lat, kind: "community", ref: p.id });
+      });
+      return new maplibregl.Marker({ element, anchor: "bottom" }).setLngLat([p.lon, p.lat]).addTo(map);
+    });
+    return () => { markers.forEach((marker) => marker.remove()); };
+  }, [ready, posts, show.posts, lang]);
   useEffect(() => { if (ready) src("me")?.setData(fc(me ? [pt(me.lon, me.lat, {})] : [])); }, [ready, me]);
   useEffect(() => {
     if (!ready) return;
