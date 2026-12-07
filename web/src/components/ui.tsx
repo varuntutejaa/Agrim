@@ -66,3 +66,12 @@ export function ExerciseBand({ label, note, compact = false, className = "" }: {
     </div>
   );
 }
+
+/** The tag on reports posted by signed-in MCG staff (they are verified when posted). */
+export function McgTag({ lang = "en", className = "" }: { lang?: "en" | "hi"; className?: string }) {
+  return (
+    <span className={`inline-flex items-center rounded-full border-2 border-accent-2 bg-saffron-soft px-2 text-[12px] font-bold text-saffron-ink ${className}`}>
+      {lang === "hi" ? "MCG द्वारा पोस्ट" : "Posted by MCG"}
+    </span>
+  );
+}

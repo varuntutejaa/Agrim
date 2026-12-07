@@ -5,6 +5,7 @@ import { type McgPoint, type Post, fetchMcgPoints, fetchPosts, photoSrc } from "
 import { setPlace } from "../live/store";
 import type { View } from "../types";
 import PlaceSearch from "./PlaceSearch";
+import { McgTag } from "./ui";
 
 export type MapOpen = { point?: string; trip?: boolean };
 type Props = {
@@ -204,9 +205,12 @@ function RecentReports({ lang, go, openMap }: Pick<Props, "lang" | "go" | "openM
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <b className="text-[15px]">{s.kinds[post.kind]}</b>
                   {post.depth && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent">{s.depths[post.depth]}</span>}
-                  {post.verified
-                    ? <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[12px] font-semibold text-accent-ink">{s.verified}</span>
-                    : <span className="tag ml-auto">{s.unverified}</span>}
+                  <span className="ml-auto flex flex-wrap justify-end gap-1">
+                    {post.source === "mcg" && <McgTag lang={lang} />}
+                    {post.verified
+                      ? <span className="rounded-full bg-accent px-2 py-0.5 text-[12px] font-semibold text-accent-ink">{s.verified}</span>
+                      : <span className="tag">{s.unverified}</span>}
+                  </span>
                 </p>
                 {post.place_name && (
                   <h3 className="mt-2 flex items-start gap-1.5 text-[16px] font-bold">

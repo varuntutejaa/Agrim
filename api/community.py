@@ -1,7 +1,10 @@
 """Community reports: residents report waterlogging with a photo, a note and the exact place.
 
 POST /community/posts                    anyone; a photo is required; posted at once, marked
-                                         "unverified resident report"
+                                         "unverified resident report". Signed in with
+                                         'community:review', it is MCG's own post: tagged MCG,
+                                         filed under MCG's preset name and phone, verified at once
+GET  /community/mcg-contact              that preset name and phone ('community:review')
 GET  /community/posts                    the public feed, newest first: never any contact details
 GET  /community/posts/staff              the same with review state, for MCG staff ('field:read' or
                                          'community:review'); contact details only with 'field:read'
@@ -63,9 +66,21 @@ CREATE TABLE IF NOT EXISTS {t} (
 """
 # Added after the first release; init() adds them to an older table.
 REVIEW_COLS = ("review", "reviewed_by", "reviewed_at")   # review: NULL (new), 'verified' or 'left'
+SOURCE_COLS = ("source", "posted_by")                    # source: NULL/'resident', or 'mcg' (posted by signed-in staff)
 
 PUBLIC = ("id", "created_at", "lat", "lon", "accuracy_m", "location_source", "place_name", "kind", "depth", "note",
           "display_name", "status")
+
+# Reports posted by signed-in MCG staff carry MCG's preset contact, not a person's: MCG's
+# toll-free citizen helpline, as published for MCG complaints (MCG_CONTACT_NAME and
+# MCG_CONTACT_PHONE override them). Like every contact, it is never shown publicly.
+MCG_NAME = "MCG Gurugram"
+MCG_PHONE = "1800-180-1817"
+
+
+def mcg_contact() -> dict:
+    return {"name": os.getenv("MCG_CONTACT_NAME", "").strip() or MCG_NAME,
+            "phone": os.getenv("MCG_CONTACT_PHONE", "").strip() or MCG_PHONE}
 
 
 class CommunityStore(field_store.Store):
@@ -81,14 +96,14 @@ class CommunityStore(field_store.Store):
             with self._lock:
                 self._con.execute(stmt)
                 have = {r[1] for r in self._con.execute("PRAGMA table_info(community_posts)")}
-                for col in REVIEW_COLS:
+                for col in REVIEW_COLS + SOURCE_COLS:
                     if col not in have:
                         self._con.execute(f"ALTER TABLE community_posts ADD COLUMN {col} TEXT")
                 self._con.commit()
         else:
             with self._db.connect() as con:
                 con.execute(stmt)
-                for col in REVIEW_COLS:
+                for col in REVIEW_COLS + SOURCE_COLS:
                     con.execute(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {col} TEXT")
 
     def add(self, row: dict) -> tuple[dict, bool]:
@@ -145,9 +160,10 @@ def reset_for_tests(spec: str) -> CommunityStore:
 
 def public(r: dict) -> dict:
     out = {k: r.get(k) for k in PUBLIC}
-    out["display_name"] = r.get("display_name") or "Resident"
+    out["source"] = "mcg" if r.get("source") == "mcg" else "resident"
+    out["display_name"] = "MCG" if out["source"] == "mcg" else (r.get("display_name") or "Resident")
     out["photo_url"] = f"/field-photos/{r['photo_token']}"
-    # Verified only once MCG staff have checked it and said so on the desk.
+    # Verified once MCG staff have checked it and said so on the desk (MCG's own posts start verified).
     out["verified"] = r.get("review") == "verified"
     out["verified_at"] = r.get("reviewed_at") if out["verified"] else None
     return out
@@ -155,7 +171,7 @@ def public(r: dict) -> dict:
 
 def staff_view(r: dict) -> dict:
     return {**public(r), "contact_name": r.get("contact_name"), "contact_phone": r.get("contact_phone"),
-            "moderated_by": r.get("moderated_by"), "moderated_at": r.get("moderated_at"),
+            "moderated_by": r.get("moderated_by"), "moderated_at": r.get("moderated_at"), "posted_by": r.get("posted_by"),
             "review": r.get("review"), "reviewed_by": r.get("reviewed_by"), "reviewed_at": r.get("reviewed_at")}
 
 
@@ -223,14 +239,23 @@ def _allowed(ip: str) -> bool:
 router = APIRouter(prefix="/community")
 
 
+@router.get("/mcg-contact")
+def mcg_contact_view(user: dict | None = Depends(auth.optional_user)):
+    """The preset name and phone a staff member's post is filed under (shown on their report form)."""
+    auth.check(user, "community:review")
+    return mcg_contact()
+
+
 @router.post("/posts")
-def create_post(body: PostIn, request: Request):
+def create_post(body: PostIn, request: Request, user: dict | None = Depends(auth.optional_user)):
+    # Signed-in staff who may verify reports post as MCG: tagged MCG, MCG's preset contact, verified.
+    mcg = "community:review" in (user or {}).get("permissions", [])
     if not body.consent:
         raise HTTPException(422, "Please agree that your photo, note and place are posted publicly.")
     s, w, n, e = REGION
     if not (s <= body.lat <= n and w <= body.lon <= e):
         raise HTTPException(422, "That place is outside Gurugram and its surroundings.")
-    if not _allowed(request.client.host if request.client else "-"):
+    if not mcg and not _allowed(request.client.host if request.client else "-"):
         raise HTTPException(429, "You've posted several reports in the last hour. Please try again later.")
     jpeg = process_photo(body.photo_b64)
     st = store()
@@ -242,7 +267,12 @@ def create_post(body: PostIn, request: Request):
         "note": body.note, "photo_token": token, "photo_sha256": sha,
         "display_name": body.contact_name.split()[0] if body.show_name else None,
         "contact_name": body.contact_name, "contact_phone": body.contact_phone, "status": "visible",
+        "source": "resident",
     }
+    if mcg:
+        c, now = mcg_contact(), field_store._now()
+        row.update(display_name="MCG", contact_name=c["name"], contact_phone=c["phone"], source="mcg",
+                   posted_by=user["username"], review="verified", reviewed_by=user["username"], reviewed_at=now)
     saved, created = st.add(row)
     return {"post": public(saved), "created": created}
 
@@ -255,12 +285,14 @@ def _since(hours: int) -> str:
 def list_posts(hours: int = 168, limit: int = 50):
     hours, limit = max(1, min(hours, 24 * 30)), max(1, min(limit, 200))
     return {"posts": [public(r) for r in store().posts(_since(hours), limit, include_hidden=False)],
-            "note": "Unverified reports from residents. MCG staff can hide wrong or abusive posts."}
+            "note": ("Reports from residents (unverified unless MCG staff mark them verified) and from MCG staff "
+                     "(source 'mcg', verified). MCG staff can hide wrong or abusive posts.")}
 
 
 def review_view(r: dict) -> dict:
     """The desk's view without contact details (accounts that may review but not read field reports)."""
-    return {**public(r), "review": r.get("review"), "reviewed_by": r.get("reviewed_by"), "reviewed_at": r.get("reviewed_at")}
+    return {**public(r), "review": r.get("review"), "reviewed_by": r.get("reviewed_by"), "reviewed_at": r.get("reviewed_at"),
+            "posted_by": r.get("posted_by")}
 
 
 @router.get("/posts/staff")

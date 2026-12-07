@@ -36,13 +36,13 @@ def req(ip="10.1.1.1"):
     return Request({"type": "http", "client": (ip, 1), "headers": []})
 
 
-def post(ip="10.1.1.1", **kw):
+def post(ip="10.1.1.1", user=None, **kw):
     base = dict(client_id=f"test-{len(kw)}-{ip.replace('.', '')}-{kw.get('note', 'n')[:3]}", contact_name="Test Resident",
                 contact_phone="98765 43210", show_name=False, consent=True, lat=HHC[0], lon=HHC[1], accuracy_m=12,
                 location_source="gps", place_name="Hero Honda Chowk", kind="waterlogging", depth="knee",
                 note="Knee-deep water at the underpass", photo_b64=jpeg_b64())
     base.update(kw)
-    return community.create_post(community.PostIn(**base), req(ip))
+    return community.create_post(community.PostIn(**base), req(ip), user=user)
 
 
 def test_public_feed_never_shows_contact_details():
@@ -147,6 +147,35 @@ def test_demo_can_verify_and_leave_but_not_hide_or_see_contacts():
             community.staff_posts(user=who)
 
 
+def test_staff_post_as_mcg_tagged_preset_and_verified(monkeypatch):
+    monkeypatch.setenv("MCG_CONTACT_PHONE", "1800-000-0000")
+    officer = auth.public_user({"username": "t-officer", "role": "officer", "zone": None})
+    out = post(client_id="test-mcg-0001", user=officer, contact_name="Someone Else", show_name=True)
+    pub = out["post"]
+    assert pub["source"] == "mcg" and pub["display_name"] == "MCG" and pub["verified"] is True and pub["verified_at"]
+    assert "contact_phone" not in pub and "1800" not in str(community.list_posts())
+    staff = community.staff_posts(user=officer)["posts"][0]
+    assert staff["contact_name"] == community.MCG_NAME and staff["contact_phone"] == "1800-000-0000"
+    assert staff["posted_by"] == "t-officer" and staff["review"] == "verified" and staff["reviewed_by"] == "t-officer"
+    assert community.mcg_contact_view(user=officer) == {"name": community.MCG_NAME, "phone": "1800-000-0000"}
+    # Residents, and staff without the review permission, post as residents.
+    crew = auth.public_user({"username": "t-crew", "role": "crew", "zone": None})
+    for who, cid in ((None, "test-mcg-0002"), (crew, "test-mcg-0003")):
+        p = post(client_id=cid, user=who)["post"]
+        assert p["source"] == "resident" and p["verified"] is False and p["display_name"] == "Resident"
+    with pytest.raises(HTTPException):
+        community.mcg_contact_view(user=crew)
+    monkeypatch.delenv("MCG_CONTACT_PHONE")
+    assert community.mcg_contact() == {"name": "MCG Gurugram", "phone": "1800-180-1817"}
+
+
+def test_mcg_posts_skip_the_hourly_limit(monkeypatch):
+    monkeypatch.setenv("COMMUNITY_PER_HOUR", "1")
+    officer = auth.public_user({"username": "t-officer", "role": "officer", "zone": None})
+    for i in range(3):
+        assert post(client_id=f"test-mcg-lim-{i}", user=officer)["post"]["source"] == "mcg"
+
+
 def test_review_columns_added_to_an_older_table(tmp_path):
     import sqlite3
     path = tmp_path / "old.sqlite"
@@ -157,7 +186,7 @@ def test_review_columns_added_to_an_older_table(tmp_path):
     st = community.reset_for_tests(f"sqlite:{path}")
     st.init()
     have = {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(community_posts)")}
-    assert set(community.REVIEW_COLS) <= have
+    assert set(community.REVIEW_COLS + community.SOURCE_COLS) <= have
 
 
 def test_reports_accepted_anywhere_in_gurugram_district():

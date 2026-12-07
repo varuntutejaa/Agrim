@@ -177,6 +177,7 @@ Secrets live in `.env` (gitignored) locally and in each host's settings in produ
 | `FIELD_REPORTS_DB` | API | Unset: Postgres. `sqlite:data/field/dev.sqlite` for local development |
 | `FIELD_RAIN_MMH`, `FIELD_RAIN_WINDOW_H` | API | Rain trigger for the field form, from the live engine's forecast |
 | `SATHI_PER_IP`, `ROUTES_PER_IP`, `COMMUNITY_PER_HOUR`, `WEATHER_PER_IP` | API | Rate limits |
+| `MCG_CONTACT_NAME`, `MCG_CONTACT_PHONE` | API | Preset contact on reports MCG staff post (default MCG Gurugram, 1800-180-1817) |
 | `AGRIM_DB_SCHEMA` | Tests | Throwaway schema for database tests |
 | `VITE_API_URL` | Web build | API address baked into the web build |
 

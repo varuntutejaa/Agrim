@@ -19,6 +19,7 @@ export type Post = {
   kind: "waterlogging" | "drain_blocked" | "road_blocked" | "other"; depth: "ankle" | "knee" | "waist" | "vehicles_stuck" | null;
   note: string; display_name: string; status: "visible" | "hidden"; photo_url: string;
   verified: boolean; verified_at?: string | null;           // checked and marked verified by MCG staff on the desk
+  source?: "mcg" | "resident"; posted_by?: string | null;   // "mcg": posted by signed-in MCG staff (verified at once)
   contact_name?: string; contact_phone?: string | null;
   review?: "verified" | "left" | null; reviewed_by?: string | null; reviewed_at?: string | null;   // staff feed only
 };
@@ -73,13 +74,23 @@ export type NewPost = {
   kind: Post["kind"]; depth: Post["depth"]; note: string; photo_b64: string;
 };
 
+/** The preset name and phone that a staff member's report is filed under (it posts as MCG). */
+export async function fetchMcgContact(): Promise<{ name: string; phone: string | null }> {
+  const res = await fetch(`${API_URL}/community/mcg-contact`, { headers: authHeaders() });
+  if (res.status === 401) sessionEnded();
+  if (!res.ok) throw new Error(await detail(res));
+  return res.json();
+}
+
+/** Sends a report. Signed-in staff send their session, so the server files it as MCG's (verified). */
 export async function sendPost(body: NewPost): Promise<Post> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/community/posts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(`${API_URL}/community/posts`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
   } catch {
     throw new Error("No connection. Check your internet and try again.");
   }
+  if (res.status === 401) sessionEnded();
   if (!res.ok) throw new Error(await detail(res));
   return (await res.json()).post;
 }

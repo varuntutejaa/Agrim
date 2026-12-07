@@ -6,7 +6,8 @@ import { can, useStaff } from "../auth";
 import PlaceSearch from "../components/PlaceSearch";
 import { preparePhoto } from "../field/photo";
 import type { Lang } from "../i18n";
-import { type NewPost, type Post, fetchPosts, fetchStaffPosts, moderatePost, photoSrc, sendPost } from "../live/api";
+import { McgTag } from "../components/ui";
+import { type NewPost, type Post, fetchMcgContact, fetchPosts, fetchStaffPosts, moderatePost, photoSrc, sendPost } from "../live/api";
 import { nameOf } from "../live/places";
 import { type Place, setPlace } from "../live/store";
 import { SIM_LABEL, setSim, simNow, useSim } from "../sim";
@@ -30,6 +31,9 @@ const T = {
     note: "Note: what's happening and the exact spot", notePh: "e.g. Knee-deep water in the left lane under the flyover, near the petrol pump. Cars are turning back.",
     noNumbers: "No phone numbers in the note.", consent: "I agree that my photo, note and the place are posted publicly.",
     send: "Post report", sending: "Posting…", sent: "Thank you. Your report is posted below.",
+    asMcg: "Posting as MCG", sentMcg: "Posted as MCG and marked verified. It is shown below.",
+    asMcgNote: (u: string) => `Signed in as ${u}. This report is tagged “Posted by MCG”, filed under MCG's name and phone, and shows as verified at once.`,
+    phoneUnset: "Not set on the server yet", mcgPhone: "Phone",
     missing: { name: "Enter your name.", photo: "Add a photo.", loc: "Set the location.", note: "Write a short note (at least 5 letters).", consent: "Tick the agreement." } as Record<string, string>,
     feed: "Latest reports", feedNote: "Reports from residents. Unverified unless marked as verified by MCG staff.", verified: "✓ Verified by MCG", loading: "Loading reports…", feedError: "Couldn't load reports.", retry: "Try again", empty: "No recent reports.",
     showMap: "Show on map", hide: "Hide", unhide: "Show again", hidden: "Hidden by MCG staff", staffView: "Staff view: contact details are visible to you only.",
@@ -50,6 +54,9 @@ const T = {
     note: "नोट: क्या हो रहा है और सटीक जगह", notePh: "जैसे: फ़्लाईओवर के नीचे बाईं लेन में घुटने तक पानी, पेट्रोल पंप के पास। गाड़ियाँ वापस मुड़ रही हैं।",
     noNumbers: "नोट में फ़ोन नंबर न लिखें।", consent: "मैं सहमत हूँ कि मेरी फ़ोटो, नोट और जगह सार्वजनिक रूप से दिखेंगे।",
     send: "रिपोर्ट पोस्ट करें", sending: "पोस्ट हो रही है…", sent: "धन्यवाद। आपकी रिपोर्ट नीचे दिख रही है।",
+    asMcg: "MCG के नाम से पोस्ट", sentMcg: "MCG के नाम से पोस्ट हुई और जाँची गई चिह्नित हुई। नीचे दिख रही है।",
+    asMcgNote: (u: string) => `${u} के रूप में साइन इन। यह रिपोर्ट “MCG द्वारा पोस्ट” टैग के साथ, MCG के नाम और फ़ोन पर दर्ज होगी और तुरंत जाँची गई दिखेगी।`,
+    phoneUnset: "सर्वर पर अभी सेट नहीं", mcgPhone: "फ़ोन",
     missing: { name: "अपना नाम लिखें।", photo: "फ़ोटो जोड़ें।", loc: "लोकेशन चुनें।", note: "छोटा नोट लिखें (कम से कम 5 अक्षर)।", consent: "सहमति पर टिक करें।" } as Record<string, string>,
     feed: "ताज़ा रिपोर्ट", feedNote: "निवासियों की रिपोर्ट। जब तक MCG स्टाफ़ जाँच कर चिह्नित न करे, बिना जाँची।", verified: "✓ MCG द्वारा जाँची गई", loading: "रिपोर्ट लोड हो रही हैं…", feedError: "रिपोर्ट लोड नहीं हो सकीं।", retry: "फिर कोशिश करें", empty: "हाल की कोई रिपोर्ट नहीं।",
     showMap: "नक्शे पर देखें", hide: "छिपाएँ", unhide: "फिर दिखाएँ", hidden: "MCG स्टाफ़ ने छिपाया", staffView: "स्टाफ़ दृश्य: संपर्क जानकारी सिर्फ़ आपको दिखती है।",
@@ -106,6 +113,7 @@ export default function CommunityPage({ lang, openMap }: { lang: Lang; openMap: 
                 <div className="min-w-0 text-[14px]">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <b>{s.kinds[p.kind]}</b>{p.depth && <span className="rounded-full bg-accent-soft px-2 text-[12px] font-semibold text-accent">{s.depths[p.depth]}</span>}
+                    {p.source === "mcg" && <McgTag lang={lang} />}
                     {p.verified && <span className="rounded-full bg-accent px-2 text-[12px] font-semibold text-accent-ink">{s.verified}</span>}
                     <span className="text-[12px] text-muted">· {fmtIst(p.created_at)} · {p.display_name}</span>
                   </p>
@@ -139,6 +147,14 @@ export default function CommunityPage({ lang, openMap }: { lang: Lang; openMap: 
 function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => void }) {
   const s = T[lang];
   const sim = useSim();
+  const staff = useStaff();
+  // Staff who may verify reports post as MCG: preset name and phone, tagged, verified at once.
+  const asMcg = can(staff, "community:review");
+  const [mcg, setMcg] = useState<{ name: string; phone: string | null } | null>(null);
+  useEffect(() => {
+    if (!asMcg) { setMcg(null); return; }
+    fetchMcgContact().then(setMcg).catch(() => setMcg(null));
+  }, [asMcg]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [showName, setShowName] = useState(false);
@@ -167,19 +183,22 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
       () => setGpsState("denied"), { enableHighAccuracy: true, timeout: 15_000 });
   };
 
-  const missing = [!name.trim() && "name", !photo && "photo", !loc && "loc", note.trim().length < 5 && "note", !consent && "consent"].filter(Boolean) as string[];
+  const missing = [!asMcg && !name.trim() && "name", !photo && "photo", !loc && "loc", note.trim().length < 5 && "note", !consent && "consent"].filter(Boolean) as string[];
   const submit = async () => {
     if (missing.length) { setMsg({ ok: false, text: missing.map((k) => s.missing[k]).join(" ") }); return; }
     setBusy(true); setMsg(null);
     const body: NewPost = {
-      client_id: clientId, contact_name: name.trim(), contact_phone: phone.trim() || null, show_name: showName, consent,
+      client_id: clientId, consent,
+      // For MCG the server files it under MCG's preset contact whatever is sent here.
+      contact_name: asMcg ? (mcg?.name ?? "MCG Gurugram") : name.trim(), contact_phone: asMcg ? null : phone.trim() || null,
+      show_name: asMcg ? false : showName,
       lat: loc!.lat, lon: loc!.lon, accuracy_m: loc!.acc, location_source: loc!.source, place_name: loc!.name,
       kind, depth: kind === "waterlogging" ? depth : null, note: note.trim(), photo_b64: photo!.b64,
     };
     try {
       const p = await sendPost(body);
       onPosted(p);
-      setMsg({ ok: true, text: s.sent });
+      setMsg({ ok: true, text: p.source === "mcg" ? s.sentMcg : s.sent });
       setPhoto(null); setNote(""); setDepth(null); setConsent(false); setLoc(null); setClientId(newId());
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
@@ -271,6 +290,18 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
         <p className="text-[11.5px] text-muted">{s.noNumbers} {note.length}/500</p>
       </fieldset>
 
+      {asMcg ? (
+      <fieldset className="mt-5 rounded-inner border-2 border-accent-2 bg-saffron-soft p-3">
+        <legend className="flex items-center gap-2 px-1 text-[14px] font-bold">{s.asMcg} <McgTag lang={lang} /></legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label><span className="label">{s.name}</span>
+            <input className="field mt-1 w-full bg-paper-2" value={mcg?.name ?? "MCG Gurugram"} readOnly /></label>
+          <label><span className="label">{s.mcgPhone}</span>
+            <input className="field mt-1 w-full bg-paper-2" value={mcg ? mcg.phone ?? s.phoneUnset : "…"} readOnly /></label>
+        </div>
+        <p className="mt-2 text-[12.5px] text-ink-2">{s.asMcgNote(staff!.username)}</p>
+      </fieldset>
+      ) : (
       <fieldset className="mt-5">
         <legend className="text-[14px] font-bold">{s.you}</legend>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -282,6 +313,7 @@ function ReportForm({ lang, onPosted }: { lang: Lang; onPosted: (p: Post) => voi
         <p className="mt-1 text-[12px] text-muted">{s.phoneNote}</p>
         <label className="mt-2 flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="check" checked={showName} onChange={(e) => setShowName(e.target.checked)} />{s.showName}</label>
       </fieldset>
+      )}
 
       <label className="mt-4 flex items-start gap-2 text-[13.5px] font-semibold">
         <input type="checkbox" className="check mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{s.consent}

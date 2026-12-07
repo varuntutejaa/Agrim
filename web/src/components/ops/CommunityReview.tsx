@@ -9,7 +9,7 @@ import { can, useStaff } from "../../auth";
 import { fmtIst } from "../../engine";
 import { type Post, fetchRecentPosts, fetchStaffPosts, moderatePost, photoSrc } from "../../live/api";
 import { setPlace } from "../../live/store";
-import { TextTabs } from "../ui";
+import { McgTag, TextTabs } from "../ui";
 
 const KIND: Record<Post["kind"], string> = { waterlogging: "Waterlogging", drain_blocked: "Blocked drain", road_blocked: "Road blocked", other: "Resident report" };
 const DEPTH: Record<NonNullable<Post["depth"]>, string> = { ankle: "Ankle deep", knee: "Knee deep", waist: "Waist deep", vehicles_stuck: "Vehicles stuck" };
@@ -96,12 +96,13 @@ export default function CommunityReview({ onCount }: { onCount?: (n: number) => 
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <b>{KIND[p.kind]}</b>
                   {p.depth && <span className="rounded-full bg-accent-soft px-2 py-px text-[12px] font-semibold text-accent">{DEPTH[p.depth]}</span>}
+                  {p.source === "mcg" && <McgTag />}
                   <ReviewPill p={p} />
                 </p>
                 {p.place_name && <p className="mt-1 font-semibold text-ink">{p.place_name}</p>}
                 <p className="mt-1 whitespace-pre-line break-words text-ink-2">{p.note}</p>
                 <p className="mt-1.5 text-[12.5px] text-muted">
-                  {fmtIst(p.created_at)} IST · {p.contact_name || p.display_name}
+                  {fmtIst(p.created_at)} IST · {p.contact_name || p.display_name}{p.posted_by ? ` (${p.posted_by})` : ""}
                   {p.contact_phone ? <> · <a className="underline" href={`tel:${p.contact_phone}`}>{p.contact_phone}</a></> : null}
                   {p.review && p.reviewed_at ? ` · ${p.review === "verified" ? "verified" : "left"}${p.reviewed_by ? ` by ${p.reviewed_by}` : ""}, ${fmtIst(p.reviewed_at)}` : ""}
                 </p>

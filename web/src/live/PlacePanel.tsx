@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
 import { pointHref } from "../route";
 import { type EngineView, type Row, type WindowKey, COLOR, RANK, byMcgId, label } from "../engine";
+import { McgTag } from "../components/ui";
 import { type McgPoint, type Post, photoSrc } from "./api";
 import { fmtDistance, metres } from "./places";
 import RiskCard, { Status } from "./RiskCard";
@@ -149,7 +150,7 @@ export default function PlacePanel({ place, lang, mcg, posts, view, error, win, 
             <div className="mt-1 space-y-1.5">
               <img src={photoSrc(thisPost.photo_url)} alt="" className="max-h-48 w-full rounded-inner object-cover" />
               <p className="text-[13.5px]">{thisPost.note}</p>
-              <p className="text-[12px] text-muted">{thisPost.verified ? <b className="text-accent">{s.verified}</b> : s.unverified} · {thisPost.display_name} · {fmtIst(thisPost.created_at)}</p>
+              <p className="text-[12px] text-muted">{thisPost.source === "mcg" ? <McgTag lang={lang} /> : thisPost.verified ? <b className="text-accent">{s.verified}</b> : s.unverified} · {thisPost.display_name} · {fmtIst(thisPost.created_at)}</p>
             </div>
           </section>
         )}
