@@ -14,14 +14,17 @@ Inputs (Open-Meteo forecast API, no key), at the 5 cell centres:
     other layers). It is the state at the hour, like ERA5-Land.
   * calibration: each model's rain and ECMWF's soil moisture are quantile-mapped to the engine's
     ERA5 inputs (data/model/engine_live_calibration.json, scripts/engine_live_calibration.py).
-Nothing is filled in: a missing hour stays missing, and a window with no usable hour is UNAVAILABLE.
-Every result carries the flag weather_qc:forecast. Not validated against flooding.
+Nothing is filled in: a missing hour stays missing. A model with no usable hour in a window, or rated low risk
+with hours missing, gives no assessment for it; a hotspot no model can assess is UNAVAILABLE (grey).
+Every result carries the flag weather_qc:forecast. Experimental: not validated against flooding.
+The result has the same shape as the simulator's replay (api/engine_view.py).
 
 Open-Meteo refuses Render's shared address at times (HTTP 429), so the scheduled GitHub job
 (.github/workflows/forecast.yml) also saves the raw forecast to the database; when the server
-can't fetch, it scores that copy (at most 23 h old, so it still covers the next 48 h).
+can't fetch, it scores that copy. Forecast data older than FRESH_MAX is not used: every hotspot is
+then UNAVAILABLE (grey), never shown as low risk.
 
-  GET /engine/live                    computed at most once an hour, kept for the hour
+  GET /engine/live                    scored at most once an hour, kept for the hour
   python -m api.engine_live push      fetch the forecast and save it to the database
   python -m api.engine_live status
 """
@@ -39,6 +42,7 @@ import requests
 from fastapi import APIRouter, HTTPException
 
 from api import db
+from api import engine_view as view
 from api import engine as imerg_engine
 from api.weather import HOSTS
 from pipeline.config import ROOT, USER_AGENT
@@ -49,11 +53,11 @@ SOIL_MODEL = "ecmwf_ifs"
 SOIL_VAR = "soil_moisture_0_to_7cm"
 CALIBRATION = ROOT / "data" / "model" / "engine_live_calibration.json"
 HISTORY_H = 168
-TTL_S = 3600
-STALE_OK_S = 6 * 3600
+WINDOW_H = 24                                           # hours in each window (next 24 h, 24-48 h)
+RETRY_S = 600                                           # after a failed fetch, wait before asking Open-Meteo again
 STORE_KEY = "engine_live_inputs"
-STORE_MAX_AGE = pd.Timedelta(hours=23)                  # fetched with 4 forecast days: still covers 48 h ahead
-ORDER = ["GREEN", "YELLOW", "ORANGE", "RED"]
+FRESH_MAX = pd.Timedelta(hours=14)                      # the scheduled job saves a copy every 12 h, plus slack
+ORDER = view.LEVELS
 DISCLAIMER = ("Relative severity from forecast rain (MCG flood-risk engine, ERA5 model); not a probability of "
               "waterlogging. The engine was fitted on reanalysis, not forecasts, and has not been validated "
               "against flooding on forecast input.")
@@ -68,6 +72,11 @@ def _engine():
     imerg_engine._engine()                                   # puts flood_ml_engine/src on the path
     from flood_engine import FloodRiskEngine
     return FloodRiskEngine("era5", root=imerg_engine.ENGINE_ROOT)
+
+
+def _utcnow() -> datetime:
+    """The time now, when a forecast is fetched (the tests set it)."""
+    return datetime.now(timezone.utc)
 
 
 def cells() -> list[dict]:
@@ -189,7 +198,8 @@ def stored() -> dict | None:
     return json.loads(gzip.decompress(row["body"]).decode()) if row else None
 
 
-def from_store(issued: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], str] | None:
+def from_store(issued: pd.Timestamp) -> dict | None:
+    """The scheduled job's copy, if it is fresh enough: {inputs, source, fetched}."""
     try:
         s = stored()
     except Exception:                                   # the database being unreachable must not break the page
@@ -197,10 +207,11 @@ def from_store(issued: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], str] | No
     if not s:
         return None
     fetched = pd.Timestamp(s["fetched_at"])
-    if not (pd.Timedelta(0) <= issued - fetched.floor("h") <= STORE_MAX_AGE):
+    if not (pd.Timedelta(0) <= issued - fetched.floor("h") <= FRESH_MAX):
         return None
     when = fetched.tz_convert("Asia/Kolkata").strftime("%d %b %H:%M")
-    return parse(s["data"]), f"Open-Meteo forecast API ({s['host']}), fetched {when} IST by Agrim's scheduled job"
+    return {"inputs": parse(s["data"]), "fetched": fetched,
+            "source": f"Open-Meteo forecast API ({s['host']}), fetched {when} IST by Agrim's scheduled job"}
 
 
 def _peak(hourly: pd.DataFrame, t0, t1) -> pd.DataFrame:
@@ -220,10 +231,15 @@ def _consensus(levels: list[str]) -> str:
     return ORDER[idx[(len(idx) - 1) // 2] if len(idx) % 2 else idx[len(idx) // 2 - 1]]
 
 
+def _ist(ts) -> str:
+    return pd.Timestamp(ts).tz_convert("Asia/Kolkata").isoformat()
+
+
 def score(inputs: dict[str, pd.DataFrame], issued: pd.Timestamp) -> dict:
+    """Every listed hotspot in the next 24 h and the 24 h after, from each model's forecast; the level
+    shown is the one most models reach (api/engine_view.py shape)."""
     e = _engine()
-    links = imerg_engine.mcg_links()
-    names = e.vuln.set_index("hotspot_id").hotspot_name_clean
+    bases = imerg_engine.bases()
     wins = {"next_24h": (issued + pd.Timedelta(hours=1), issued + pd.Timedelta(hours=25)),
             "day_2": (issued + pd.Timedelta(hours=25), issued + pd.Timedelta(hours=49))}
     per_model, inputs_meta = {}, {}
@@ -233,51 +249,101 @@ def score(inputs: dict[str, pd.DataFrame], issued: pd.Timestamp) -> dict:
         feats = e.build_features(x)
         feats["data_flag"] = "forecast"
         need = feats[(feats.prediction_time_utc >= wins["next_24h"][0]) & (feats.prediction_time_utc < wins["day_2"][1])]
-        risk = e.risk(e.hazard(need.reset_index(drop=True)))
-        per_model[m] = {k: _peak(risk, *t) for k, t in wins.items()}
+        hz = e.hazard(need.reset_index(drop=True))
+        risk = e.risk(hz)
+        # The forecast's own (uncalibrated) rain, for the amounts shown to people.
+        raw = e.build_features(hourly).set_index(["weather_grid_id", "prediction_time_utc"])
+        above = risk[risk.warning_level.isin(["YELLOW", "ORANGE", "RED"])]
+        rain = {}
+        for k, (t0, t1) in wins.items():
+            w = raw[(raw.index.get_level_values(1) >= t0) & (raw.index.get_level_values(1) < t1)][e.rain_col]
+            rain[k] = {}
+            for cell, g in w.groupby(level=0):
+                ok = g.dropna()
+                wet = len(ok) and ok.max() > 0
+                rain[k][cell] = {"total": float(ok.sum()) if len(ok) else None, "peak": float(ok.max()) if len(ok) else None,
+                                 "peak_hour": _ist(ok.idxmax()[1] - pd.Timedelta(hours=1)) if wet else None}
+        per_model[m] = {
+            "peak": {k: _peak(risk, *t) for k, t in wins.items()},
+            "onset": {k: above[(above.prediction_time_utc >= t0) & (above.prediction_time_utc < t1)].groupby("hotspot_id").prediction_time_utc.min()
+                      for k, (t0, t1) in wins.items()},
+            "hz": hz.set_index(["weather_grid_id", "prediction_time_utc"]), "raw": raw, "rain": rain,
+        }
         inputs_meta[m] = {
             "history_hours": int(before.groupby("weather_grid_id").rain_1h_mm.apply(lambda s: s.notna().sum()).min()),
             "forecast_hours": int(hourly[hourly.timestamp_utc >= issued].groupby("weather_grid_id").rain_1h_mm.apply(lambda s: s.notna().sum()).min()),
-            "rain_next_24h_max_mm": round(float(x[(x.timestamp_utc >= issued) & (x.timestamp_utc < issued + pd.Timedelta(hours=24))]
-                                                .groupby("weather_grid_id").rain_1h_mm.sum(min_count=1).max()), 1),
         }
+    scored = set(int(h) for h in e._hot.hotspot_id.unique())
     windows = {}
     for k, (t0, t1) in wins.items():
         rows = []
-        for hid in sorted(e._hot.hotspot_id.unique()):
+        for hid, b in bases.items():
+            if hid not in scored:
+                rows.append(view.unavailable_row(b, b["static"]["status"] if b["static"]["V"] is None else "not_linked"))
+                continue
             by = {}
             for m in inputs:
-                p = per_model[m][k]
+                p = per_model[m]["peak"][k]
                 if hid in p.index:
                     r = p.loc[hid]
                     by[m] = {"level": r.warning_level, "risk": round(float(r.risk_score), 1), "hazard": round(float(r.hazard_index), 1),
-                             "peak_at": r.prediction_time_utc.tz_convert("Asia/Kolkata").isoformat(), "hours": int(r.hours_ok)}
+                             "peak_at": _ist(r.prediction_time_utc), "hours": int(r.hours_ok)}
+                    if r.warning_level == "GREEN" and int(r.hours_ok) < WINDOW_H:
+                        # Low risk on part of the window says nothing about the missing hours: no assessment.
+                        by[m] = {"level": "UNAVAILABLE", "hours": int(r.hours_ok)}
                 else:
                     by[m] = {"level": "UNAVAILABLE"}
             levels = [v["level"] for v in by.values() if v["level"] in ORDER]
             lv = _consensus(levels)
-            first = next((per_model[m][k].loc[hid] for m in inputs if hid in per_model[m][k].index), None)
-            flags = sorted({f for f in (str(first.uncertainty_flags).split(";") if first is not None else []) if f})
+            if lv == "UNAVAILABLE":
+                rows.append(view.unavailable_row(b, "no_weather", ["weather_qc:forecast"], {"models": by}))
+                continue
+            # The model that sets the level (at the consensus level, the highest risk): its peak hour and reasons.
+            mr = max((m for m in by if by[m]["level"] == lv), key=lambda m: by[m]["risk"])
+            rep = per_model[mr]["peak"][k].loc[hid]
+            key = (rep.weather_grid_id, rep.prediction_time_utc)
+            c = per_model[mr]["hz"].loc[key]
+            rw = per_model[mr]["raw"].loc[key]
+            comp = {"c_intensity": c["c_intensity"], "c_accumulation": c["c_accumulation"], "c_anomaly_wet": c["c_anomaly_wet"],
+                    "c_wetness": c["c_wetness"], "anomaly_pct": c["anomaly_pct_vs_2023_25"], "soil_moisture": c["soil_moisture"],
+                    "rain_3h_mm": rw["rain_3h_mm"], "rain_24h_mm": rw["rain_24h_mm"]}
+            cell_rain = [per_model[m]["rain"][k].get(rep.weather_grid_id) for m in inputs]
+            totals = [x["total"] for x in cell_rain if x and x["total"] is not None]
+            wettest = max((x for x in cell_rain if x and x["peak"] is not None), key=lambda x: x["peak"], default=None)
+            rain = {"min_mm": view.num(min(totals)) if totals else None, "max_mm": view.num(max(totals)) if totals else None,
+                    "peak_1h_mm": view.num(wettest["peak"]) if wettest else None, "peak_hour": wettest["peak_hour"] if wettest else None,
+                    "basis": "forecast", "source": "ECMWF, GFS and ICON forecasts (Open-Meteo), uncalibrated"}
+            flags = sorted({f for f in str(rep.uncertainty_flags).split(";") if f})
             if len(levels) < len(inputs):
                 flags.append("some_models_unavailable")
             if any(0 < v.get("hours", 0) < 24 for v in by.values()):
                 flags.append("hours_missing")                      # scored on the hours that have all inputs
-            if levels and max(ORDER.index(l) for l in levels) - min(ORDER.index(l) for l in levels) >= 2:
+            if max(ORDER.index(l) for l in levels) - min(ORDER.index(l) for l in levels) >= 2:
                 flags.append("models_disagree")
-            rows.append({"hotspot_id": int(hid), "name": names.get(hid), "mcg_ids": links.get(int(hid), []), "level": lv,
-                         "level_max": ORDER[max(ORDER.index(l) for l in levels)] if levels else "UNAVAILABLE",
-                         "V": round(float(first.V), 1) if first is not None else None, "models": by, "flags": flags})
-        windows[k] = {"start": t0.tz_convert("Asia/Kolkata").isoformat(), "end": t1.tz_convert("Asia/Kolkata").isoformat(),
-                      "counts": {l: sum(1 for r in rows if r["level"] == l) for l in ORDER + ["UNAVAILABLE"]}, "hotspots": rows}
+            onset = per_model[mr]["onset"][k]
+            rows.append(view.assessed_row(
+                b, lv, onset_at=_ist(onset[hid]) if hid in onset.index else None, peak_at=_ist(rep.prediction_time_utc),
+                rain=rain, comp=comp, basis="forecast", flags=flags,
+                risk={"hazard": view.num(rep.hazard_index), "hazard_band": rep.hazard_band, "risk": view.num(rep.risk_score),
+                      "risk_lo": view.num(rep.risk_score_lo), "risk_hi": view.num(rep.risk_score_hi),
+                      "level_upper": rep.warning_level_upper, "level_max": ORDER[max(ORDER.index(l) for l in levels)],
+                      "peak_hour": _ist(rep.prediction_time_utc), "set_by": MODEL_NAMES[mr]},
+                extra={"models": by}))
+        rows = view.order_rows(rows)
+        windows[k] = {"start": _ist(t0), "end": _ist(t1), "counts": view.counts(rows),
+                      "rain_max_mm": max((r["rain"]["max_mm"] for r in rows if r["rain"] and r["rain"]["max_mm"] is not None), default=None),
+                      "hotspots": rows}
     return {"windows": windows, "inputs": inputs_meta}
 
 
 def caveats(issued: pd.Timestamp, cal: dict | None) -> list[str]:
-    c = ["Forecast rain, not observed rain. The engine was fitted on ERA5-Land reanalysis (Jun-Sep 2023-25); "
-         "it has not been validated on forecast input or against flooding.",
+    c = ["Experimental: forecast rain, not observed rain. The engine was fitted on ERA5-Land reanalysis (Jun-Sep 2023-25); "
+         "it has not been validated on forecast input or against enough observed flooding.",
          "The 168 h before now come from the same forecast models' recent runs, not from gauges or satellites.",
          "Soil moisture: ECMWF IFS 0-7 cm for every model run (GFS and ICON give other soil layers).",
-         "Each model is scored separately; the colour is the level most models reach, and every model's level is listed."]
+         "Each weather model is scored separately; the level shown is the one most of them reach. Agreement between "
+         "models is not a statistical confidence.",
+         "Risk levels are relative severity, not probabilities of waterlogging."]
     c.append(f"Inputs quantile-mapped to the engine's ERA5 inputs (fit on Jun-Sep {cal['fit_years'][0]}-{cal['fit_years'][-1]} "
              "archived forecasts)." if cal else "Inputs NOT calibrated: data/model/engine_live_calibration.json is missing.")
     if issued.tz_convert("Asia/Kolkata").month not in (6, 7, 8, 9):
@@ -285,41 +351,115 @@ def caveats(issued: pd.Timestamp, cal: dict | None) -> list[str]:
     return c
 
 
+def inputs_for(issued: pd.Timestamp) -> dict | None:
+    """Forecast inputs fresh enough to score at `issued`: {inputs, source, fetched}. Fetches at most once an
+    hour (and not again for RETRY_S after a failure); falls back to the scheduled job's database copy."""
+    have = _cache.get("inputs")
+    fresh = have and issued - have["fetched"].floor("h") < pd.Timedelta(hours=1)
+    if not fresh and time.time() - _cache.get("fail_at", 0) > RETRY_S:
+        try:
+            data, host = fetch_raw()
+            have = _cache["inputs"] = {"inputs": parse(data), "fetched": pd.Timestamp(_utcnow()),
+                                       "source": f"Open-Meteo forecast API ({host})"}
+        except RuntimeError:
+            _cache["fail_at"] = time.time()
+            got = from_store(issued)
+            if got and (not have or got["fetched"] > have["fetched"]):
+                have = _cache["inputs"] = got
+    if have and pd.Timedelta(0) <= issued - have["fetched"].floor("h") <= FRESH_MAX:
+        return have
+    return None
+
+
+def _envelope(issued: pd.Timestamp, available: bool, windows: dict, extra: dict) -> dict:
+    e = _engine()
+    actions = e.risk_cfg["operational_actions"]
+    floor = float(e.risk_cfg["vuln_floor"])
+    cal = calibration()
+    bases = imerg_engine.bases()
+    return {
+        "mode": "forecast", "issued_at": _ist(issued), "date": issued.tz_convert("Asia/Kolkata").date().isoformat(),
+        "available": available, "stale": not available, **extra,
+        "models": {m: MODEL_NAMES[m] for m in MODELS},
+        "engine_model": "ERA5 model: hourly rain + 0-7 cm soil moisture, Isolation Forest anomaly, x static vulnerability",
+        "calibration": None if not cal else {"fit_years": cal["fit_years"], "built_at": cal["built_at"]},
+        "windows": windows, "hotspots_total": len(bases), "assessable": sum(1 for b in bases.values() if b["static"]["V"] is not None),
+        "levels": view.level_meta(actions), "actions": actions, "vuln_floor": floor,
+        "formula": f"risk = hazard x ({floor:g} + {1 - floor:g} x V/100)",
+        "caveats": caveats(issued, cal), "disclaimer": DISCLAIMER,
+    }
+
+
+def unavailable(issued: pd.Timestamp, why: str = "no_forecast") -> dict:
+    """No usable forecast: every hotspot grey (UNAVAILABLE), never shown as low risk."""
+    windows = {}
+    for k, h in (("next_24h", 1), ("day_2", 25)):
+        rows = [view.unavailable_row(b, why) for b in imerg_engine.bases().values()]
+        windows[k] = {"start": _ist(issued + pd.Timedelta(hours=h)), "end": _ist(issued + pd.Timedelta(hours=h + 24)),
+                      "counts": view.counts(rows), "rain_max_mm": None, "hotspots": rows}
+    return _envelope(issued, False, windows, {"source": None, "fetched_at": None, "data_age_hours": None,
+                                              "unavailable_reason": "No forecast newer than "
+                                              f"{int(FRESH_MAX.total_seconds() // 3600)} h could be loaded."})
+
+
 def live(now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     issued = pd.Timestamp(now).tz_convert("UTC").floor("h")
     with _lock:
         hit = _cache.get("live")
-        if hit and hit["issued"] == issued:
+        if hit and hit["issued"] == issued and time.time() < hit["until"]:
             return hit["body"]
-        try:
-            try:
-                inputs, source = fetch_forecast()
-            except RuntimeError:
-                got = from_store(issued)                        # Open-Meteo refused: the scheduled job's copy
-                if got is None:
-                    raise
-                inputs, source = got
-            body = score(inputs, issued)
-        except Exception as e:                                  # serve the last result for a while, marked stale
-            if hit and time.time() - hit["at"] < STALE_OK_S:
-                return {**hit["body"], "stale": True, "stale_reason": f"{type(e).__name__}: forecast refresh failed"}
-            raise
-        cal = calibration()
-        body = {
-            "issued_at": issued.tz_convert("Asia/Kolkata").isoformat(), "kind": "forecast", "stale": False,
-            "source": source, "models": {m: MODEL_NAMES[m] for m in MODELS},
-            "engine_model": "ERA5 model (hourly rain + 0-7 cm soil moisture), flood_ml_engine",
-            "calibration": None if not cal else {"fit_years": cal["fit_years"], "built_at": cal["built_at"]},
-            **body,
-            "not_assessable": [{"hotspot_id": int(r.hotspot_id), "name": r.hotspot_name_clean, "reason": r.vulnerability_status,
-                                "mcg_ids": imerg_engine.mcg_links().get(int(r.hotspot_id), [])}
-                               for r in _engine().unscored_hotspots().itertuples()],
-            "actions": _engine().risk_cfg["operational_actions"], "vuln_floor": float(_engine().risk_cfg["vuln_floor"]),
-            "caveats": caveats(issued, cal), "disclaimer": DISCLAIMER,
-        }
-        _cache["live"] = {"issued": issued, "at": time.time(), "body": body}
+        got = inputs_for(issued)
+        if got is None:
+            body, until = unavailable(issued), time.time() + RETRY_S
+        else:
+            res = score(got["inputs"], issued)
+            age = (issued - got["fetched"].floor("h")).total_seconds() / 3600
+            body = _envelope(issued, True, res["windows"], {
+                "source": got["source"], "fetched_at": _ist(got["fetched"].floor("s")), "data_age_hours": round(age, 1),
+                "inputs": res["inputs"]})
+            until = float("inf")
+        _cache["live"] = {"issued": issued, "until": until, "body": body}
         return body
+
+
+def rain_now(now: datetime | None = None, hours: int = 3) -> dict | None:
+    """The heaviest hourly rain any model forecasts at any of the 5 cells in the `hours` before and after
+    now (uncalibrated), from the inputs already loaded; None when there are none."""
+    now = pd.Timestamp(now or datetime.now(timezone.utc)).tz_convert("UTC")
+    with _lock:
+        got = inputs_for(now.floor("h"))
+    if not got:
+        return None
+    best = None
+    for m, df in got["inputs"].items():
+        w = df[(df.timestamp_utc >= now - pd.Timedelta(hours=hours)) & (df.timestamp_utc <= now + pd.Timedelta(hours=hours))]
+        w = w[w.rain_1h_mm.notna()]
+        if len(w):
+            r = w.loc[w.rain_1h_mm.idxmax()]
+            if best is None or r.rain_1h_mm > best["mm"]:
+                best = {"mm": round(float(r.rain_1h_mm), 1), "at": _ist(r.timestamp_utc), "model": MODEL_NAMES[m], "cell": r.weather_grid_id}
+    return {"max_mm_per_h": best["mm"] if best else None, "at_time": best["at"] if best else None,
+            "model": best["model"] if best else None, "fetched_at": _ist(got["fetched"].floor("s")), "source": got["source"]}
+
+
+def rain_at(lat: float, lon: float, now: datetime | None = None) -> dict:
+    """ECMWF's forecast rain at the nearest of the engine's 5 cells, the last 1 h and 3 h (a model estimate,
+    not a gauge), from the inputs already loaded."""
+    now = pd.Timestamp(now or datetime.now(timezone.utc)).tz_convert("UTC")
+    with _lock:
+        got = inputs_for(now.floor("h"))
+    if not got or SOIL_MODEL not in got["inputs"]:
+        return {"last_1h_mm": None, "last_3h_mm": None, "label": "model estimate (no forecast loaded)"}
+    c = min(cells(), key=lambda c: (c["lat"] - lat) ** 2 + ((c["lon"] - lon) * np.cos(np.radians(lat))) ** 2)
+    df = got["inputs"][SOIL_MODEL]
+    s = df[df.weather_grid_id == c["id"]].set_index("timestamp_utc").rain_1h_mm
+    t = now.floor("h")
+    last = lambda h: s[(s.index >= t - pd.Timedelta(hours=h)) & (s.index < t)].dropna()   # noqa: E731
+    one, three = last(1), last(3)
+    return {"last_1h_mm": round(float(one.sum()), 1) if len(one) else None,
+            "last_3h_mm": round(float(three.sum()), 1) if len(three) else None, "grid_point": c["id"],
+            "label": "model estimate (ECMWF IFS forecast, 0.1 deg cell), not a rain gauge"}
 
 
 @router.get("/live")
@@ -328,8 +468,6 @@ def engine_live():
         return live()
     except (ImportError, OSError) as e:
         raise HTTPException(503, f"The MCG risk engine isn't available on this server ({type(e).__name__}).")
-    except RuntimeError as e:
-        raise HTTPException(502, str(e))
 
 
 def main():

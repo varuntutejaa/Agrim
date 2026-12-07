@@ -1,0 +1,146 @@
+{
+ "formula": "risk_score = hazard_index * (vuln_floor + (1 - vuln_floor) * V/100)",
+ "vuln_floor": 0.4,
+ "hazard_weights": {
+  "intensity": 0.45,
+  "accumulation": 0.35,
+  "anomaly": 0.2
+ },
+ "wetness_floor": 0.6,
+ "hazard_bands": [
+  [
+   0,
+   10,
+   "none"
+  ],
+  [
+   10,
+   25,
+   "low"
+  ],
+  [
+   25,
+   50,
+   "moderate"
+  ],
+  [
+   50,
+   75,
+   "high"
+  ],
+  [
+   75,
+   101,
+   "severe"
+  ]
+ ],
+ "tier_thresholds": [
+  50.345,
+  59.3,
+  70.15
+ ],
+ "tier_basis": "quartiles of static_vulnerability_index over the 118 hotspots with documented causes",
+ "matrix": {
+  "none": {
+   "Q1": "GREEN",
+   "Q2": "GREEN",
+   "Q3": "GREEN",
+   "Q4": "GREEN"
+  },
+  "low": {
+   "Q1": "GREEN",
+   "Q2": "GREEN",
+   "Q3": "GREEN",
+   "Q4": "YELLOW"
+  },
+  "moderate": {
+   "Q1": "YELLOW",
+   "Q2": "YELLOW",
+   "Q3": "ORANGE",
+   "Q4": "ORANGE"
+  },
+  "high": {
+   "Q1": "ORANGE",
+   "Q2": "ORANGE",
+   "Q3": "RED",
+   "Q4": "RED"
+  },
+  "severe": {
+   "Q1": "RED",
+   "Q2": "RED",
+   "Q3": "RED",
+   "Q4": "RED"
+  }
+ },
+ "actions": {
+  "GREEN": "Routine operations; no rainfall-driven action.",
+  "YELLOW": "Watch: confirm pump and crew availability; check drain inlets/grates at the hotspot; monitor rain updates.",
+  "ORANGE": "Prepare: pre-position dewatering pump and crew at the hotspot; clear inlets; alert Traffic Police for diversions; ward JE/AE on call.",
+  "RED": "Respond: pumps running at the hotspot; field team on site; coordinate traffic diversion and GMDA trunk-drain status; public advisory for the ward."
+ },
+ "levels": {
+  "GREEN": {
+   "label": {
+    "en": "Low risk",
+    "hi": "कम जोखिम"
+   },
+   "advice": {
+    "en": "Low risk from the rain in this window. Travel as usual, but take care in any sudden heavy shower.",
+    "hi": "इस समय की बारिश से जोखिम कम है। सामान्य रूप से यात्रा करें, पर अचानक तेज़ बारिश में सावधानी रखें।"
+   }
+  },
+  "YELLOW": {
+   "label": {
+    "en": "Moderate risk",
+    "hi": "मध्यम जोखिम"
+   },
+   "advice": {
+    "en": "Some water on the road is possible in heavy rain. Allow extra time and don't drive through standing water.",
+    "hi": "तेज़ बारिश में सड़क पर पानी भर सकता है। ज़्यादा समय लेकर चलें और भरे पानी में गाड़ी न चलाएँ।"
+   }
+  },
+  "ORANGE": {
+   "label": {
+    "en": "High risk",
+    "hi": "उच्च जोखिम"
+   },
+   "advice": {
+    "en": "High risk of waterlogging around the peak time. Avoid this spot then if you can, or take another road.",
+    "hi": "सबसे ज़्यादा जोखिम के समय जलभराव का ख़तरा ज़्यादा है। हो सके तो उस समय यह जगह टालें या दूसरा रास्ता लें।"
+   }
+  },
+  "RED": {
+   "label": {
+    "en": "Severe risk",
+    "hi": "गंभीर जोखिम"
+   },
+   "advice": {
+    "en": "Severe waterlogging risk. Avoid this spot during and after the heavy rain; never drive or walk through water whose depth you can't see.",
+    "hi": "गंभीर जलभराव का ख़तरा। तेज़ बारिश के दौरान और बाद में यह जगह टालें; जिस पानी की गहराई न दिखे, उसमें न गाड़ी चलाएँ, न पैदल जाएँ।"
+   }
+  },
+  "UNAVAILABLE": {
+   "label": {
+    "en": "Information unavailable",
+    "hi": "जानकारी उपलब्ध नहीं"
+   },
+   "advice": {
+    "en": "No risk assessment for this spot right now. That does not mean it is safe: check conditions before you go.",
+    "hi": "इस जगह का अभी कोई आकलन नहीं है। इसका मतलब यह नहीं कि जगह सुरक्षित है: जाने से पहले हालात देख लें।"
+   }
+  }
+ },
+ "vulnerability_weights": {
+  "c_drainage_cause": 0.4058,
+  "c_imperviousness": 0.2609,
+  "c_low_position": 0.1739,
+  "c_local_depression": 0.1159,
+  "c_flatness": 0.0435
+ },
+ "train_years": [
+  2023,
+  2024,
+  2025
+ ],
+ "test_year": 2026
+}

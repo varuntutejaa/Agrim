@@ -17,15 +17,18 @@ Writes data/model/imd_rain.json (small, committed):
   days         rain in mm per cell, for every day in the ranges with rain somewhere
                (a covered day that is not listed had no rain in any cell)
   climatology  per cell, from the final monsoon days (Jun to Sep): quantiles of
-               the daily total and of 3-day totals, as model/rules.py expects
+               the daily total and of 3-day totals (context only; nothing scores with them)
+
+The API serves it as weather information for the simulator's day (GET /rain/imd, grid() below).
+Agrim's risk levels come only from the MCG flood-risk engine (api/engine.py, api/engine_live.py).
 """
 import argparse
 import json
 from datetime import date, timedelta
+from functools import lru_cache
 
 import numpy as np
 
-from model.rules import QUANTILES
 from pipeline.config import DATA_DIR, RAIN_DIR
 
 OUT = DATA_DIR / "model" / "imd_rain.json"
@@ -33,6 +36,45 @@ LATS = [28.0, 28.25, 28.5, 28.75]             # cells covering the district (28.
 LONS = [76.5, 76.75, 77.0, 77.25, 77.5]       # and (76.65-77.24 E), with a cell of margin
 FIRST_YEAR = 2018
 MONSOON = ("06", "07", "08", "09")
+QUANTILES = [0.5, 0.75, 0.9, 0.95, 0.99, 0.995, 0.999, 1.0]
+
+
+# ---- reading (the API) ---------------------------------------------------------------------------
+
+@lru_cache(maxsize=1)
+def table() -> dict:
+    return json.loads(OUT.read_text())
+
+
+def covered(day: str) -> str | None:
+    """The source of IMD's figure for that rain day (final / realtime), or None if not covered."""
+    return next((r["source"] for r in table()["ranges"] if r["first"] <= day <= r["last"]), None)
+
+
+def rain(day: str) -> list:
+    """Rain per cell (mm) for IMD rain day `day` (the 24 h ending 08:30 IST on it)."""
+    t = table()
+    return t["days"].get(day) or [0.0] * len(t["cells"])
+
+
+def grid(day: str) -> dict:
+    """IMD gauge rain around Gurugram for the simulator's day: the 24 h windows from 08:30 IST on
+    day - 1, day, day + 1 and day + 2, per 0.25 deg cell (for the map and the weather panels)."""
+    d = date.fromisoformat(day)
+    starts = [(d + timedelta(days=k)).isoformat() for k in (-1, 0, 1, 2)]
+    rain_days = [(d + timedelta(days=k)).isoformat() for k in (0, 1, 2, 3)]
+    if any(covered(x) is None for x in rain_days):
+        raise ValueError("No IMD gauge rain on record for those days")
+    t = table()
+    return {
+        "date": day, "source": t["source"], "day": t["day"], "cells": t["cells"], "cell_deg": 0.25,
+        "provisional": any(covered(x) != "final" for x in rain_days),
+        "windows": [{"from": f"{s}T08:30:00+05:30", "to": f"{r}T08:30:00+05:30", "imd_day": r, "mm": rain(r)}
+                    for s, r in zip(starts, rain_days)],
+    }
+
+
+# ---- building (needs imdlib) ----------------------------------------------------------------------
 
 
 def _grid(ds) -> dict[str, list]:

@@ -1,4 +1,4 @@
-"""One command for the whole ground layer: fetch, terrain metrics, X-factor, checks, web files.
+"""One command for the ground layers: fetch, terrain metrics, web files.
 
 Run from the repo root:
     python -m pipeline.ground            # fetch everything, then build
@@ -10,11 +10,9 @@ Order (each step is also runnable on its own):
   fetch_fabdem        FABDEM bare-earth DEM (optional: without it, Copernicus + a building correction)
   fetch_gmda          GMDA OneMap (optional: validation only)
   terrain_metrics     per-cell and per-hotspot terrain metrics
-  x_factor            the X-factor, 100 m grid, possible unlisted hotspots, web overlay, deck map
-  validate_xfactor    docs/X_FACTOR.md
-  validate_gmda       docs/VALIDATION_GMDA.md (if GMDA data was fetched)
-  compare_scoring     docs/BACKTEST.md
   web_layers          web/public/layers/
+These are map and geography layers only. Flood risk comes from the MCG risk
+engine (flood_ml_engine/, api/engine.py, api/engine_live.py), nothing here.
 A source that can't be reached is recorded in data/external/provenance.json and
 the build carries on without it.
 """
@@ -23,9 +21,8 @@ import importlib
 import sys
 
 FETCH = ["pipeline.fetch_osm_extended", "pipeline.fetch_gsw", "pipeline.fetch_fabdem", "pipeline.fetch_gmda"]
-OPTIONAL = {"pipeline.fetch_fabdem", "pipeline.fetch_gmda", "model.validate_gmda"}
-BUILD = ["pipeline.terrain_metrics", "model.x_factor", "model.validate_xfactor", "model.validate_gmda",
-         "model.compare_scoring", "pipeline.web_layers"]
+OPTIONAL = {"pipeline.fetch_fabdem", "pipeline.fetch_gmda"}
+BUILD = ["pipeline.terrain_metrics", "pipeline.web_layers"]
 
 
 def step(name: str) -> bool:
@@ -52,10 +49,7 @@ def main():
     for name in ([] if args.offline else FETCH) + BUILD:
         if not step(name):
             sys.exit(f"Stopped at {name}.")
-    print("\nDone. Ground model used:", end=" ")
-    import json
-    from pipeline.config import NETWORK_DIR
-    print(json.loads((NETWORK_DIR / "x_factor_meta.json").read_text())["ground_model"])
+    print("\nDone.")
 
 
 if __name__ == "__main__":

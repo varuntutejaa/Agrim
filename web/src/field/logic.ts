@@ -53,9 +53,11 @@ export function nearestSpot(spots: Spot[], lat: number, lon: number): { spot: Sp
   return best;
 }
 
-/** Red and Amber spots first, then the rest by name: what a crew should check first in the rain. */
+/** Severe and High-risk spots first, then Moderate, then the rest by name: what a crew should check first in the rain. */
 export function riskyFirst(spots: Spot[]): Spot[] {
-  const rank = (s: Spot) => (s.alert_level === "red" ? 0 : s.alert_level === "amber" ? 1 : 2);
+  // The MCG risk engine's level at the spot: Severe, High, Moderate first; low risk and unassessed last.
+  const order: Record<string, number> = { RED: 0, ORANGE: 1, YELLOW: 2, GREEN: 3 };
+  const rank = (s: Spot) => order[s.alert_level ?? ""] ?? 4;
   return [...spots].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 

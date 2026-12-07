@@ -17,25 +17,26 @@ beside the Agrim name, drawn to the correct proportions and saffron side up.
 1. **Tricolour band:** saffron, white and India green stripes across the top.
 2. **Utility bar:** a "Skip to main content" link (shown on keyboard focus),
    the pilot notice, A− A A+ text size, and English / हिन्दी.
-3. **Header:** the flag, "Agrim" in navy, the subtitle, and when the forecast
-   was last updated (saffron when it is old or a stored copy).
-4. **Navigation band:** Home, Map, MCG desk, About, each with an icon, white on
-   navy. A saffron marker slides to the current page. Map and About have
-   dropdowns (`NavMenu.tsx`): the Map's views (Live forecast, Drainage,
-   Simulator, X-factor heatmap, each with a line of explanation and a tick when
-   on) and the six About pages; click, Enter or Down opens, arrows move, Escape
-   closes. The forecast's status sits on the right (green pulsing "Live", or
-   saffron "Old forecast" / "Stored copy", with the time). On phones the band
-   scrolls sideways without the dropdowns, and the status is a short pill in
-   the header.
-5. **Footer** (Home, MCG desk, About): what Agrim is, useful links, the
-   disclaimer and the forecast's last update.
+3. **Header:** the flag, "Agrim" in navy and the subtitle.
+4. **Navigation band:** Home, Map, Community and About, then the MCG staff
+   pages once signed in, each with an icon, white on navy. A saffron marker
+   slides to the current page. About has a dropdown (`NavMenu.tsx`) with its
+   five pages; click, Enter or Down opens, arrows move, Escape closes. The
+   **Simulator** switch sits in the band (saffron when on). The risk engine's
+   status sits on the right: green pulsing "Live" with the forecast's issue
+   time, saffron "Simulator" in the replay, or saffron "Risk unavailable" when
+   there is no usable forecast. On phones the band scrolls sideways without the
+   dropdown, and the status is a short pill in the header.
+5. **Footer** (Home, MCG desk, About): what Agrim is, useful links and the
+   disclaimer.
 
 ## Tokens
 
-`web/src/tokens.css` holds the system; `web/src/index.css` adds Agrim's data
-colours and the shared components. MapLibre can't read CSS variables, so
-`web/src/mapColors.ts` holds copies for the map. Change both together.
+`web/src/tokens.css` holds the system; `web/src/index.css` adds Agrim's own
+colours and the shared components. MapLibre can't read CSS variables, so the
+five risk levels' map colours are in `web/src/engine.ts` (`COLOR`), next to
+their words (`LABEL`, `SHORT`) and pill classes (`STATUS`). Change the pills in
+`index.css` and `COLOR` together.
 
 | Token | Value | Use |
 |-------|-------|-----|
@@ -45,9 +46,19 @@ colours and the shared components. MapLibre can't read CSS variables, so
 | `accent` (navy) | #0b3d91 | Buttons, links, focus ring, page titles, the navigation band |
 | `accent-2` (saffron) | #ff9933 | The current-page underline, notices, Exercise and Assumption tags |
 | `india-green` | #138808 | The tricolour band |
-| `risk-red` / `risk-amber` / `risk-green` | #c62828 / #b45309 / #2e7d32 | Risk words and pill borders (darker, for contrast on white) |
-| `dot-red` / `dot-amber` / `dot-green` | #d32f2f / #f59e0b / #2e9e4f | Risk dots and swatches, the same as the map |
+| `risk-red` / `risk-green` | #c62828 / #2e7d32 | Error and success messages (not risk levels) |
+| `dot-green` | #2e9e4f | The pulsing "Live" dot |
 | `water`, `drain`, `canal` | blues, teal, brown | Rain, flow lines, mapped drains |
+
+**Risk levels** (one set, everywhere: map, cards, board, desk, alerts, Sathi):
+
+| Level | Word | Map colour | Pill |
+|---|---|---|---|
+| RED | Severe risk | #b91c1c | `.status--severe` |
+| ORANGE | High risk | #f97316 | `.status--high` |
+| YELLOW | Moderate risk | #facc15 | `.status--moderate` |
+| GREEN | Low risk | #16a34a | `.status--low` |
+| UNAVAILABLE | Information unavailable | #9ca3af (grey) | `.status--na` |
 
 ## Type
 
@@ -66,9 +77,11 @@ colours and the shared components. MapLibre can't read CSS variables, so
   saffron underline. `.navband` is the same row in white on navy.
 - `.plate`: a white card with a hairline and a soft shadow (the landing
   board, roads to avoid, the scenario box and key on the map, map popups).
-- `.status--red|amber|green`: the risk word with its dot in a tinted pill.
+- `.status--severe|high|moderate|low|na`: the risk word with its dot in a
+  tinted pill. `.status--approved|rejected|pending` are review states of field
+  reports, not risk.
 - `.tag`: a saffron tag (Exercise / अभ्यास, Proposed, Assumption).
-- `.notice`: a saffron edge on light saffron, for an old forecast or a failed request.
+- `.notice`: a saffron edge on light saffron, for missing risk information or a failed request.
 - `.field`, `.check`, `.link`, `.row-btn`, `.agrim-range`: inputs,
   checkboxes, text links, whole-row buttons, sliders. Every control has
   hover, focus (3px navy outline), active and disabled states.
@@ -77,42 +90,41 @@ colours and the shared components. MapLibre can't read CSS variables, so
 
 - Lead with a sentence that answers the question, then the numbers, then the list.
 - Colour is never the only signal: every risk colour sits next to a word.
-- Red, amber and green stay for risk; saffron and green appear only in the
-  tricolour band and the saffron signals, never as risk colours.
-- Anything simulated carries the **Exercise / अभ्यास** band (light saffron
-  with a saffron rule and tag), on the panel and on the map.
-- The map is satellite imagery (Esri World Imagery) with only the place and
-  road names on top, in white with a dark halo. Hotspot names are bold white;
-  drainage lines use the bright `LINES` colours in `mapColors.ts`, and the key
-  shows them on a dark chip. `BASEMAP = "light"` brings back the pale street
-  map.
+- The five risk colours are only for risk. Saffron and India green appear only
+  in the tricolour band and the saffron signals, never as risk colours.
+- Grey means no assessment, and always says so in words ("Information
+  unavailable"); missing or stale data is never shown green.
+- Levels are relative severity, never a probability, and models agreeing is
+  never shown as confidence.
+- The simulator always says "Historical storm replay" (banner, board, map
+  panel and every card); drills on the MCG desk carry the **Exercise / अभ्यास**
+  tag.
+- The map is satellite imagery (Esri World Imagery, `live/LiveMap.tsx`) with
+  labels in white with a dark halo.
 - **Home** is the one page with motion. The hero carries an original drawing
-  (`home/HeroScene.tsx`: rain over the skyline, water rising in an underpass,
-  pulsing risk pins, a pump squad driving in) behind the headline and today's
-  board; the board's counts count up and each row opens that hotspot on the
-  Map. Below: a numbers strip that counts up on scroll, **See how it works**
-  (`home/Tour.tsx`: five steps with real screenshots in `web/public/img/`,
-  auto-advancing, paused on hover or focus, stopped once a step is picked),
-  cards that lift on hover, and sections that slide in (`home/motion.tsx`).
-  All of it stops under prefers-reduced-motion. Retake the screenshots when
-  the app changes (they are plain JPEGs of the map area at 1440 px).
-- **Map** (nav label; the `forecast` view, address `#/map`) merges the old
-  Forecast and Drainage pages. It is the map alone, full width. Clicking a
-  hotspot opens its details on the left (`PlacePanel.tsx`, with its drainage
-  facts once drainage has loaded); Close, Escape or a click on empty map closes
-  it. One control on the map, the **Layers** box (`LayerBox.tsx`): Show drainage
-  (layers, key, and the drainage lists on the left: Hotspot links, Critical
-  points), the X-factor heatmap (the city's top quarter only), OSM drains and
-  culverts, water bodies built over since 1984, underpasses, and Satellite /
-  Street map. Each row's swatch matches the map, so there is no separate key.
-  The place panel adds the hotspot's X-factor and its top three reasons.
-  Old `#/drainage` links open the Map with drainage on. Built for desktop.
-- **Simulator** is a mode of the Map (Live forecast / Simulator at the top of the
-  Layers box; old `#/simulator` links open it). The left panel shows **Pump
-  squads** first (2/4/6/8; each sent to one of the riskiest hotspots from the
-  nearest base by road, `SquadPanel.tsx`, `squads.ts`), then the storm controls.
-  Routes are yellow with a dark casing; bases navy; squad numbers are dark discs
-  with a yellow ring. Always under the Exercise band.
+  (`home/HeroScene.tsx`: rain over the skyline, traffic, an underpass filling
+  with water; decoration only)
+  behind the headline and the risk board: points per level for the next 24 h
+  (counting up), the 24 h after in one line, and the most serious spots, each
+  opening on the Map. Below: live cards, a numbers strip that counts up on
+  scroll, **See how it works** (`home/Tour.tsx`: five steps with real
+  screenshots in `web/public/img/`, auto-advancing, paused on hover or focus,
+  stopped once a step is picked), cards that lift on hover, and sections that
+  slide in (`home/motion.tsx`). All of it stops under prefers-reduced-motion.
+  Retake the screenshots when the app changes (plain 1440 × 723 JPEGs).
+- **Map** (`#/map`, `live/LiveMap.tsx`) is the map alone, full width. The panel
+  on the left says where the levels come from (forecast issue time, or the
+  replay), has the two windows (Next 24 h / 24–48 h; in the replay "24 h from
+  08:30" / "The 24 h after"), and the layers with their counts per level: MCG's
+  points, residents' reports, and in the replay IMD's gauge rain. Below that,
+  **Check a trip**. Clicking a point or searching a place opens the place panel
+  on the right (`live/PlacePanel.tsx`) with the hotspot card
+  (`live/RiskCard.tsx`): level, expected rain, highest-risk time, why, what to
+  do, and the formula and scores folded under "Technical details". Built for
+  desktop.
+- **Simulator** is not a separate page: the switch in the navigation band turns
+  the whole site (home, map, cards, Sathi, desk) to the historical storm replay
+  of 23 Aug 2026, with a saffron banner on every page.
 - Language: the public Map page and the page frame switch between
   English and Hindi (`web/src/i18n.ts`); officer tools stay in English. Have a
   native speaker review the Hindi (docs/HINDI_REVIEW.md).

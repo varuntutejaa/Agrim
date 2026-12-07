@@ -7,7 +7,7 @@ const en = {
   rainBanner: "It's raining in Gurugram. Submit field checks for your spots.",
   rainBannerShort: "It's raining in Gurugram",
   openForm: "Open the field check",
-  riskyFirst: "Red and Amber spots first:",
+  riskyFirst: "Severe and High-risk spots first:",
   crewTitle: "Your crew",
   crewId: "Crew ID", crewIdHelp: "Not your name or phone number. For example Z3-JE-07.",
   zone: "Zone", crewIdSignedIn: "Your MCG sign-in. Reports carry this id, never a name or phone number.",
@@ -21,8 +21,9 @@ const en = {
   nearest: "Nearest known spot", away: (m: number) => `${Math.round(m)} m away`,
   rainHere: "Rain here (model estimate)",
   rainNums: (a: number | null, b: number | null) => `last 1 h: ${a ?? "–"} mm · last 3 h: ${b ?? "–"} mm`,
-  alert: "Agrim's alert for this spot", notScored: "not a scored spot",
-  level: { red: "Red", amber: "Amber", green: "Green" } as Record<string, string>,
+  alert: "Risk engine, next 24 h (nearest MCG point)", notScored: "no MCG point within 300 m",
+  level: { RED: "Severe risk", ORANGE: "High risk", YELLOW: "Moderate risk", GREEN: "Low risk", UNAVAILABLE: "Information unavailable",
+    red: "Red (earlier rules)", amber: "Amber (earlier rules)", green: "Green (earlier rules)" } as Record<string, string>,
   q1: "1. Place", thisSpot: "This spot", another: "Choose another", newPlace: "New place",
   pickSpot: "Choose the spot", placeName: "Name of the place", dropPin: "Tap the map to drop a pin",
   pinSet: "Pin set", newPlaceNote: "New places go to the desk for review first.",
@@ -61,7 +62,7 @@ const hi: typeof en = {
   rainBanner: "गुरुग्राम में बारिश हो रही है। अपनी जगहों की फ़ील्ड जाँच भेजें।",
   rainBannerShort: "गुरुग्राम में बारिश हो रही है",
   openForm: "फ़ील्ड जाँच खोलें",
-  riskyFirst: "पहले लाल और पीली जगहें:",
+  riskyFirst: "पहले गंभीर और उच्च जोखिम वाली जगहें:",
   crewTitle: "आपकी टीम",
   crewId: "क्रू आईडी", crewIdHelp: "अपना नाम या फ़ोन नंबर नहीं। जैसे Z3-JE-07।",
   zone: "ज़ोन", crewIdSignedIn: "आपका MCG साइन-इन। रिपोर्ट में यही आईडी जाती है, नाम या फ़ोन नंबर कभी नहीं।",
@@ -75,8 +76,9 @@ const hi: typeof en = {
   nearest: "सबसे नज़दीकी जानी-पहचानी जगह", away: (m: number) => `${Math.round(m)} मी. दूर`,
   rainHere: "यहाँ बारिश (मॉडल का अनुमान)",
   rainNums: (a: number | null, b: number | null) => `पिछला 1 घंटा: ${a ?? "–"} मिमी · पिछले 3 घंटे: ${b ?? "–"} मिमी`,
-  alert: "इस जगह के लिए Agrim की चेतावनी", notScored: "इस जगह का स्कोर नहीं बनता",
-  level: { red: "लाल", amber: "पीला", green: "हरा" },
+  alert: "रिस्क इंजन, अगले 24 घंटे (सबसे पास की MCG जगह)", notScored: "300 मी के अंदर कोई MCG जगह नहीं",
+  level: { RED: "गंभीर जोखिम", ORANGE: "ज़्यादा जोखिम", YELLOW: "मध्यम जोखिम", GREEN: "कम जोखिम", UNAVAILABLE: "जानकारी उपलब्ध नहीं",
+    red: "लाल (पुराने नियम)", amber: "पीला (पुराने नियम)", green: "हरा (पुराने नियम)" } as Record<string, string>,
   q1: "1. जगह", thisSpot: "यही जगह", another: "दूसरी चुनें", newPlace: "नई जगह",
   pickSpot: "जगह चुनें", placeName: "जगह का नाम", dropPin: "पिन लगाने के लिए नक्शे पर टैप करें",
   pinSet: "पिन लग गया", newPlaceNote: "नई जगहें पहले डेस्क पर जाँच के लिए जाती हैं।",
@@ -111,3 +113,8 @@ const hi: typeof en = {
 
 export const fieldText = (l: Lang) => (l === "hi" ? hi : en);
 export type FieldText = typeof en;
+
+/** The colour of a stored level: the MCG risk engine's, or grey for older records and unknown values. */
+const DOT: Record<string, string> = { RED: "#b91c1c", ORANGE: "#f97316", YELLOW: "#facc15", GREEN: "#16a34a" };
+export const levelDot = (lv: string) => DOT[lv] ?? "#9ca3af";
+export const levelWord = (lv: string, lang: "en" | "hi") => fieldText(lang).level[lv] ?? lv;

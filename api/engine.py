@@ -1,16 +1,17 @@
-"""The MCG flood-risk engine (flood_ml_engine/), served to the website.
+"""The MCG flood-risk engine (flood_ml_engine/): Agrim's one risk system. This module is its simulator side.
 
-The engine scores MCG's listed waterlogging hotspots (155; 131 with verified coordinates) from
-IMERG satellite rain (NASA, half-hourly, ~10 km) and ERA5-Land soil moisture, with an Isolation
-Forest for unusual rain, times each hotspot's static vulnerability (terrain, land cover and the
-causes MCG documented). Warning levels GREEN / YELLOW / ORANGE / RED, with MCG actions.
-Scores are relative severity, NOT probabilities of waterlogging (flood_ml_engine/INTEGRATION.md).
+The engine scores MCG's listed waterlogging hotspots (155; 131 with verified coordinates) from rain and
+soil moisture, with an Isolation Forest for unusual rain, times each hotspot's static vulnerability
+(terrain, land cover and the causes MCG documented; K-Means profiles). Warning levels GREEN / YELLOW /
+ORANGE / RED from its hazard x vulnerability matrix, with MCG actions. Scores are relative severity,
+NOT probabilities of waterlogging (flood_ml_engine/INTEGRATION.md).
 
-It needs IMERG history, so it replays the stored record (Jun-Sep 2023-2026, IST); it has no
-live feed yet. Here it is used for:
+Simulator mode replays the engine's IMERG model on the satellite rain recorded then (Jun-Sep 2023-2026):
+a historical storm replay, not a forecast that was available at the time. Live forecasts use the
+engine's ERA5 model (api/engine_live.py). Both give the same result shape (api/engine_view.py).
   GET /engine/hotspots        static vulnerability of every listed hotspot (live and simulator)
-  GET /engine/at?date=D       simulator mode: peak warning per hotspot in the 24 h from 08:30 IST
-                              on D (next_24h) and on D + 1 (day_2), the windows the site uses
+  GET /engine/at?date=D       simulator mode: every hotspot in the 24 h from 08:30 IST on D (next_24h)
+                              and on D + 1 (day_2), the windows the site uses
   GET /engine/health          engine status
 Each engine hotspot is joined to the map's MCG points (web/public/layers/mcg_points.json): by
 place and name, else by MCG serial number ("mcg_ids").
@@ -28,13 +29,13 @@ from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException
 
+from api import engine_view as view
 from pipeline.config import ROOT
 
 ENGINE_ROOT = ROOT / "flood_ml_engine"
 MCG_POINTS = ROOT / "web" / "public" / "layers" / "mcg_points.json"
 DISCLAIMER = ("Relative severity from documented assumptions (MCG flood-risk engine, IMERG satellite rain); "
               "not a probability of waterlogging and not validated against flood outcomes.")
-LEVELS = ["GREEN", "YELLOW", "ORANGE", "RED"]
 
 _lock = threading.Lock()
 router = APIRouter(prefix="/engine")
@@ -128,69 +129,99 @@ def mcg_links() -> dict[int, list[str]]:
 # ---- results ---------------------------------------------------------------------------------------
 
 def _num(x):
-    return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), 1)
+    return view.num(x)
+
+
+@lru_cache(maxsize=1)
+def bases() -> dict[int, dict]:
+    """Every listed hotspot: id, name, the map's MCG point ids and its static vulnerability (both modes)."""
+    links = mcg_links()
+    return {int(r.hotspot_id): {"hotspot_id": int(r.hotspot_id), "name": r.hotspot_name_clean,
+                                "mcg_ids": links.get(int(r.hotspot_id), []), "static": view.static_info(r)}
+            for r in _engine().vuln.itertuples()}
 
 
 def hotspots() -> dict:
     """Static vulnerability of every listed hotspot."""
-    v, links = _engine().vuln, mcg_links()
-    out = []
-    for r in v.itertuples():
-        out.append({
-            "hotspot_id": int(r.hotspot_id), "name": r.hotspot_name_clean, "mcg_ids": links.get(int(r.hotspot_id), []),
-            "ward": None if r.ward != r.ward else int(r.ward), "zone": None if r.zone != r.zone else int(r.zone),
-            "V": _num(r.static_vulnerability_index), "tier": r.relative_vulnerability_tier if r.relative_vulnerability_tier == r.relative_vulnerability_tier else None,
-            "rank": None if r.vulnerability_rank != r.vulnerability_rank else int(r.vulnerability_rank),
-            "status": r.vulnerability_status, "cluster": r.cluster_name if r.cluster_name == r.cluster_name else None,
-            "top_driver": r.top_driver if r.top_driver == r.top_driver else None,
-            "cause": r.cause_category if r.cause_category == r.cause_category else None,
-        })
+    out = [{"hotspot_id": b["hotspot_id"], "name": b["name"], "mcg_ids": b["mcg_ids"],
+            **{k: b["static"][k] for k in ("ward", "zone", "V", "tier", "rank", "status", "profile", "profile_text", "top_driver", "cause")}}
+           for b in bases().values()]
     return {"hotspots": out, "scored": sum(1 for h in out if h["V"] is not None), "disclaimer": DISCLAIMER}
 
 
+def _ist(ts) -> str:
+    return ts.tz_convert("Asia/Kolkata").isoformat()
+
+
 def window(start: str) -> dict:
-    """Peak warning per hotspot over the 24 h from 08:30 IST on `start` (03:00 UTC)."""
+    """Every listed hotspot over the 24 h from 08:30 IST on `start` (03:00 UTC): the peak warning, by the
+    same rule as the engine's replay() (worst level, then highest risk), with the rain recorded, the reasons
+    and the advice (api/engine_view.py). Hotspots the engine can't assess are UNAVAILABLE."""
     import pandas as pd
     e, f = _engine(), _features()
     t0 = pd.Timestamp(f"{start}T03:00:00Z")
-    rows = f[(f.prediction_time_utc >= t0) & (f.prediction_time_utc < t0 + pd.Timedelta(hours=24))]
+    rows = f[(f.prediction_time_utc >= t0) & (f.prediction_time_utc < t0 + pd.Timedelta(hours=24))].reset_index(drop=True)
     if rows.empty:
         raise ValueError(f"The engine's stored satellite rain doesn't cover {start} (Jun-Sep 2023-2026 only)")
-    hourly = e.risk(e.hazard(rows.reset_index(drop=True)))
+    hz = e.hazard(rows)
+    hourly = e.risk(hz)
     order = {k: i for i, k in enumerate(e.risk_cfg["warning_levels"] + ["UNAVAILABLE"])}
     hourly["_lvl"] = hourly.warning_level.map(order)                # same peak rule as the engine's replay()
-    peak = (hourly.sort_values(["hotspot_id", "_lvl", "risk_score"]).groupby("hotspot_id").tail(1)
-            .sort_values("risk_score", ascending=False))
-    links = mcg_links()
-    out = [{
-        "hotspot_id": int(r.hotspot_id), "name": r.hotspot_name_clean, "mcg_ids": links.get(int(r.hotspot_id), []),
-        "level": r.warning_level, "level_upper": r.warning_level_upper,
-        "hazard": _num(r.hazard_index), "hazard_band": r.hazard_band, "V": _num(r.V),
-        "risk": _num(r.risk_score), "risk_lo": _num(r.risk_score_lo), "risk_hi": _num(r.risk_score_hi),
-        "peak_at": r.prediction_time_utc.tz_convert("Asia/Kolkata").isoformat(),
-        "flags": [x for x in str(r.uncertainty_flags).split(";") if x],
-    } for r in peak.itertuples()]
-    counts = {k: sum(1 for h in out if h["level"] == k) for k in LEVELS + ["UNAVAILABLE"]}
+    peak = hourly.sort_values(["hotspot_id", "_lvl", "risk_score"]).groupby("hotspot_id").tail(1).set_index("hotspot_id")
+    onset = hourly[hourly.warning_level.isin(["YELLOW", "ORANGE", "RED"])].groupby("hotspot_id").prediction_time_utc.min()
+    comp = hz.set_index(["weather_grid_id", "prediction_time_utc"])
+    rain = {}
+    for unit, g in rows.groupby("weather_grid_id"):
+        r1 = g.rain_1h_mm
+        i = r1.idxmax() if r1.notna().any() and r1.max() > 0 else None
+        rain[unit] = {"min_mm": _num(r1.sum(min_count=1)), "max_mm": _num(r1.sum(min_count=1)),
+                      "peak_1h_mm": _num(r1.max()), "peak_hour": _ist(g.timestamp_utc[i]) if i is not None else None,
+                      "basis": "recorded", "source": "IMERG satellite rain"}
+    out = []
+    for hid, b in bases().items():
+        if hid not in peak.index:
+            out.append(view.unavailable_row(b, b["static"]["status"] if b["static"]["V"] is None else "no_weather"))
+            continue
+        p = peak.loc[hid]
+        flags = [x for x in str(p.uncertainty_flags).split(";") if x]
+        if p.warning_level not in view.LEVELS:
+            out.append(view.unavailable_row(b, "no_weather", flags))
+            continue
+        c = comp.loc[(p.weather_grid_id, p.prediction_time_utc)]
+        cd = {k: c[k] for k in ("c_intensity", "c_accumulation", "c_anomaly_wet", "c_wetness", "rain_3h_mm", "rain_24h_mm", "soil_moisture")}
+        cd["anomaly_pct"] = c["anomaly_pct_vs_2023_25"]
+        out.append(view.assessed_row(
+            b, p.warning_level, onset_at=_ist(onset[hid]) if hid in onset.index else None, peak_at=_ist(p.prediction_time_utc),
+            rain=rain.get(p.weather_grid_id), comp=cd, basis="recorded", flags=flags,
+            risk={"hazard": _num(p.hazard_index), "hazard_band": p.hazard_band, "risk": _num(p.risk_score),
+                  "risk_lo": _num(p.risk_score_lo), "risk_hi": _num(p.risk_score_hi), "level_upper": p.warning_level_upper,
+                  "peak_hour": _ist(p.prediction_time_utc)}))
+    out = view.order_rows(out)
     end = (_date.fromisoformat(start) + timedelta(days=1)).isoformat()
-    return {"start": f"{start}T08:30:00+05:30", "end": f"{end}T08:30:00+05:30", "counts": counts,
-            "provisional": any("weather_qc:imerg_provisional" in h["flags"] for h in out), "hotspots": out}
+    return {"start": f"{start}T08:30:00+05:30", "end": f"{end}T08:30:00+05:30", "counts": view.counts(out),
+            "provisional": any("weather_qc:imerg_provisional" in h["details"]["flags"] for h in out),
+            "rain_max_mm": max((h["rain"]["max_mm"] for h in out if h["rain"] and h["rain"]["max_mm"] is not None), default=None),
+            "hotspots": out}
 
 
 @lru_cache(maxsize=32)
 def at(date: str) -> dict:
-    """Simulator mode: the two windows the site shows for that day."""
+    """Simulator mode: a historical storm replay of the two windows the site shows for that day."""
     d = _date.fromisoformat(date)
     nxt = (d + timedelta(days=1)).isoformat()
-    unscored = _engine().unscored_hotspots()
-    links = mcg_links()
+    e = _engine()
+    actions = e.risk_cfg["operational_actions"]
+    floor = float(e.risk_cfg["vuln_floor"])
     return {
-        "date": date, "source": "imerg", "windows": {"next_24h": window(date), "day_2": window(nxt)},
-        "not_assessable": [{"hotspot_id": int(r.hotspot_id), "name": r.hotspot_name_clean,
-                            "mcg_ids": links.get(int(r.hotspot_id), []), "reason": r.vulnerability_status}
-                           for r in unscored.itertuples()],
-        "method": "IMERG V07 satellite rain + ERA5-Land soil moisture, Isolation Forest anomaly, x static vulnerability",
-        "actions": _engine().risk_cfg["operational_actions"],      # what MCG should do at each level
-        "vuln_floor": float(_engine().risk_cfg["vuln_floor"]),     # risk = hazard x (floor + (1 - floor) x V/100)
+        "mode": "replay", "date": date, "issued_at": None, "available": True, "stale": False,
+        "source": "IMERG V07 satellite rain (NASA), recorded, with ERA5-Land soil moisture",
+        "engine_model": "IMERG model: satellite rain + soil moisture, Isolation Forest anomaly, x static vulnerability",
+        "windows": {"next_24h": window(date), "day_2": window(nxt)},
+        "hotspots_total": len(bases()), "assessable": sum(1 for b in bases().values() if b["static"]["V"] is not None),
+        "levels": view.level_meta(actions), "actions": actions, "vuln_floor": floor,
+        "formula": f"risk = hazard x ({floor:g} + {1 - floor:g} x V/100)",
+        "caveats": ["A replay of rain recorded afterwards by satellite, not a forecast anyone had at the time, and not today's forecast.",
+                    "Risk levels are relative severity from rain and each spot's vulnerability, not probabilities of waterlogging."],
         "disclaimer": DISCLAIMER,
     }
 

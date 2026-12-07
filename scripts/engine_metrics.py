@@ -1,6 +1,6 @@
 """The MCG risk engine's historical event-alignment figures, recomputed from its stored results.
 
-Shown on About > Sources. Read from the engine's own outputs, not from its write-up:
+Shown on About > How risk is worked out. Read from the engine's own outputs, not from its write-up:
   results/risk_imerg/event_day_risk.csv, results/risk_era5/event_day_risk.csv
       peak warning per hotspot on documented storm days, IMERG model and the earlier ERA5 model
   results/hazard_imerg/hazard_model_comparison_16_dates.csv

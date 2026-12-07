@@ -1,15 +1,15 @@
-// Citizen alerts for Red hotspots: review the English and Hindi text (and the
-// voice-call script), pick which to send, approve. The server re-creates the
-// text itself and sends only through its configured channel (console by default).
+// Citizen alerts for spots the MCG risk engine rates Severe (Red): review the English and Hindi text
+// (and the voice-call script), pick which to send, approve. The server re-creates the text itself
+// from the engine's levels and sends only through its configured channel (console by default).
 import { useEffect, useState } from "react";
 import { fetchAlertDrafts, sendAlerts } from "../../api";
-import type { AlertDraft, OpsSource, RiskWindowKey, SimRequest } from "../../types";
+import type { WindowKey } from "../../engine";
+import type { AlertDraft } from "../../types";
 
 type Props = {
-  source: OpsSource;
-  windowKey: RiskWindowKey;
-  simRequest: SimRequest;
-  refreshKey: unknown;             // changes when the underlying forecast/simulation changes
+  window: WindowKey;
+  simDate: string | null;          // a drill on the simulator's replay
+  refreshKey: unknown;             // changes when the engine's view changes
   canAct: boolean;
   officer: string;
   onSent: (summary: string) => void;
@@ -27,7 +27,7 @@ export default function AlertsPanel(p: Props) {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [showIvr, setShowIvr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const req = { source: p.source, window: p.windowKey, sim: p.source === "exercise" ? p.simRequest : undefined };
+  const req = { window: p.window, sim_date: p.simDate };
 
   useEffect(() => {
     let stale = false;
@@ -41,7 +41,7 @@ export default function AlertsPanel(p: Props) {
       })
       .catch((e) => !stale && p.onError(String(e.message ?? e)));
     return () => { stale = true; };
-  }, [p.source, p.windowKey, p.refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p.simDate, p.window, p.refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (id: string) =>
     setChosen((s) => {
@@ -66,12 +66,12 @@ export default function AlertsPanel(p: Props) {
 
   return (
     <section>
-      <h2 className="h-sub">Citizen alerts (Red spots)</h2>
+      <h2 className="h-sub">Citizen alerts (Severe spots)</h2>
       <p className="mt-1.5 text-[13px] text-muted">{CHANNEL_NOTE[channel] ?? `Channel: ${channel}`}</p>
       {drafts === null ? (
         <div className="mt-3 h-24 bg-paper-2" aria-label="Loading" />
       ) : drafts.length === 0 ? (
-        <p className="mt-3 border-y border-rule py-3 text-[15px] text-ink-2">No Red hotspots, so no citizen alerts to send.</p>
+        <p className="mt-3 border-y border-rule py-3 text-[15px] text-ink-2">No spot at Severe risk, so no citizen alerts to send.</p>
       ) : (
         <>
           <ul className="m-0 mt-3 list-none border-y border-rule p-0">

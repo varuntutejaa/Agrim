@@ -3,6 +3,15 @@
 How Agrim works out which hotspots feed water into which, and where to
 intervene first. Code: `pipeline/build_network.py`.
 
+**What this is used for today.** This network is geography, not a risk score,
+and the risk engine doesn't use it: flood risk comes only from the MCG risk
+engine (docs/MODEL.md). It was built on the 19 located spots of Agrim's first,
+shorter hotspot list (`data/hotspots.csv`), not on MCG's list of 155, and
+today it only sites the proposed sensor network (docs/SENSORS.md). The map
+views that showed it (drainage lines, critical points) were part of Agrim's
+earlier system and are in Git history; the layer endpoints
+(`GET /network/streams`, `GET /network/drains`) remain.
+
 ## Inputs
 
 | Layer | Source | Script |
@@ -35,18 +44,21 @@ so the Aravalli ridge (south/south-east) and the route to the Najafgarh drain
    Exact-cell matching found almost no links, because on a 30 m grid a drain
    often passes 50–100 m beside a junction.
 6. **Critical intervention points** (`pipeline/critical_nodes.py` →
-   `data/network/critical_nodes.geojson`, `GET /network/critical`). Each
+   `data/network/critical_nodes.geojson`). Each
    hotspot has one outfall: the point where its water leaves it. An outfall
    **serves** that hotspot plus every hotspot upstream of it in the links
    above, because their water passes through it. Outfalls are ranked by
    hotspots served (ties: drained area). A greedy pass then picks the
    outfall that adds the most not-yet-served hotspots each time, until
    80% are served; that is the **priority set**, and the steps give the
-   coverage curve under Map → Show drainage → Critical points. Hotspots count
+   coverage curve. Hotspots count
    equally; a per-rupee ranking needs MCG/GMDA cost estimates
    (DATA_REQUIREMENTS D4).
 
-## Features written for the risk model (`data/network/hotspot_terrain.csv`)
+## Terrain features per hotspot (`data/network/hotspot_terrain.csv`)
+
+Written for Agrim's earlier risk model (in Git history). The risk engine has
+its own static vulnerability and does not read this file.
 
 | Column | Meaning |
 |--------|---------|
@@ -56,7 +68,7 @@ so the Aravalli ridge (south/south-east) and the route to the Najafgarh drain
 | `builtup_share_500m` | Share of built-up land within ~500 m |
 | `builtup_share_catchment` | Share of built-up land in the upstream catchment |
 | `catchment_km2` | Area draining to the snapped cell |
-| `max_drained_km2_150m` | Largest drained area within 150 m. Usable even when a hotspot is off any flow line. **This is the "drains" figure shown everywhere** (Drainage list, reasons, risk score, critical points), because pins can be up to 150 m off. Example: Golf Course Extension Road, 145 km² (its snapped cell's `catchment_km2` is 138.8 km²) |
+| `max_drained_km2_150m` | Largest drained area within 150 m. Usable even when a hotspot is off any flow line, because pins can be up to 150 m off. Used for the critical points. Example: Golf Course Extension Road, 145 km² (its snapped cell's `catchment_km2` is 138.8 km²) |
 | `catchment_truncated` | Catchment reaches the edge of the terrain box (area is a lower bound) |
 | `on_flow_line`, `snap_dist_m` | Whether and how far the hotspot was moved onto a flow line |
 
@@ -96,7 +108,9 @@ so the Aravalli ridge (south/south-east) and the route to the Najafgarh drain
   link, so most ranks are ties. MCG's full list of 159 hotspots will give a
   deeper, more useful ranking.
 - **Not validated** against observed flooding yet. The incident log
-  (`data/incidents.csv`) is how we'll check it.
+  (`data/incidents.csv`) is how it could be checked.
+- **Re-site on MCG's list.** Before any tender, the network and the sensor
+  sites should be rebuilt on MCG's 155 spots (checked locations, D1).
 
 ## Re-running
 

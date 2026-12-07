@@ -32,18 +32,44 @@ def test_mapping_audit_checks_pass():
 
 def test_simulator_windows_are_the_sites_08_30_windows():
     a = engine.at("2026-08-23")
+    assert a["mode"] == "replay" and a["available"] is True and a["issued_at"] is None
     nxt, d2 = a["windows"]["next_24h"], a["windows"]["day_2"]
     assert (nxt["start"], nxt["end"]) == ("2026-08-23T08:30:00+05:30", "2026-08-24T08:30:00+05:30")
     assert d2["start"] == "2026-08-24T08:30:00+05:30"
     for w in (nxt, d2):
-        assert sum(w["counts"].values()) == len(w["hotspots"]) == 131
-        assert all(w["start"] <= h["peak_at"] < w["end"] for h in w["hotspots"])
+        assert sum(w["counts"].values()) == len(w["hotspots"]) == 155 and w["counts"]["UNAVAILABLE"] == 24
+        for h in w["hotspots"]:
+            if h["level"] in ("YELLOW", "ORANGE", "RED"):
+                assert w["start"] <= h["onset_at"] <= h["peak_at"] < w["end"]
+            else:
+                assert h["peak_at"] is None and h["onset_at"] is None
         assert w["provisional"] is True                                # 2026 IMERG is the early run
     # The 24-25 Aug storm (IMD gauges: 80.8 mm in Gurugram) shows on day 2, not before it.
     assert nxt["counts"]["GREEN"] == 131
-    assert d2["counts"]["ORANGE"] + d2["counts"]["RED"] > 0
-    assert len(a["not_assessable"]) == 24 and set(a["actions"]) == {"GREEN", "YELLOW", "ORANGE", "RED"}
-    assert "not a probability" in a["disclaimer"]
+    assert d2["counts"] == {"GREEN": 17, "YELLOW": 55, "ORANGE": 59, "RED": 0, "UNAVAILABLE": 24}
+    assert set(a["actions"]) == {"GREEN", "YELLOW", "ORANGE", "RED"} and a["assessable"] == 131
+    assert "not a probability" in a["disclaimer"] and any("not a forecast" in c for c in a["caveats"])
+
+
+def test_unscored_hotspots_are_grey_with_the_reason_never_green():
+    a = engine.at("2026-08-23")
+    for w in a["windows"].values():
+        grey = [h for h in w["hotspots"] if h["details"].get("V") is None]
+        assert len(grey) == 24 and all(h["level"] == "UNAVAILABLE" for h in grey)
+        assert {h["details"]["unavailable"] for h in grey} == {"not_scored_unverified_coordinates", "not_scored_missing_coordinates"}
+        assert all(h["reasons"] and h["rain"] is None for h in grey)
+
+
+def test_every_row_has_the_card_fields():
+    """Name, level, rain, peak time, reasons in English and Hindi; the numbers only under details."""
+    a = engine.at("2026-08-23")
+    row = next(h for h in a["windows"]["day_2"]["hotspots"] if h["level"] == "ORANGE")
+    assert set(row) == {"hotspot_id", "name", "mcg_ids", "ward", "zone", "level", "onset_at", "peak_at", "rain", "reasons", "details"}
+    assert row["rain"]["basis"] == "recorded" and row["rain"]["max_mm"] > 0
+    assert all(r["en"] and r["hi"] for r in row["reasons"])
+    assert {"hazard", "hazard_band", "risk", "V", "tier", "components", "inputs", "profile", "flags"} <= set(row["details"])
+    meta = a["levels"]["ORANGE"]
+    assert meta["label"]["en"] == "High risk" and meta["advice"]["en"] and meta["action"].startswith("Prepare")
 
 
 def test_static_vulnerability_for_every_listed_hotspot():
@@ -62,23 +88,27 @@ def test_outside_the_stored_record_is_a_422():
     assert e.value.status_code == 422
 
 
-def test_route_checks_weigh_mcg_points_by_the_engine_in_simulator_mode(monkeypatch):
-    fake = {"windows": {"next_24h": {"hotspots": [{"mcg_ids": ["MCG-001"], "level": "RED"},
-                                                  {"mcg_ids": ["MCG-002"], "level": "GREEN"}]}}}
-    monkeypatch.setattr(engine, "at", lambda d: fake)
-    pts = {p["name"]: p for p in routes.risk_points({"meta": {"simulated_date": "2026-08-23"}, "hotspots": []}, [])
-           if p["kind"] == "mcg"}
-    first = next(p for p in POINTS if p["id"] == "MCG-001")
-    assert pts[first["name"]]["weight"] == 5 and "MCG risk engine: Red" in pts[first["name"]]["detail"]
-    live = {p["name"]: p for p in routes.risk_points({"meta": {}, "hotspots": []}, []) if p["kind"] == "mcg"}
-    assert "weight" not in live[first["name"]]                       # live mode: plain list entries
+def test_route_checks_weigh_mcg_points_by_the_engine_level():
+    a = engine.at("2026-08-23")
+    pts = {p["id"]: p for p in routes.risk_points(a, "day_2")}
+    rows = {i: h for h in a["windows"]["day_2"]["hotspots"] for i in h["mcg_ids"]}
+    for pid, p in pts.items():
+        assert p["level"] == rows.get(pid, {"level": "UNAVAILABLE"})["level"]
+        assert p["weight"] == {"RED": 5, "ORANGE": 3, "YELLOW": 1, "UNAVAILABLE": 0}[p["level"]]
+    assert not any(p["level"] == "GREEN" for p in pts.values())              # low risk isn't flagged on a route
+    orange = next(p for p in pts.values() if p["level"] == "ORANGE")
+    assert orange["detail"].startswith("MCG risk engine: High risk")
+    assert all(p["level"] == "UNAVAILABLE" for p in routes.risk_points(a, "next_24h"))   # a dry day: nothing flagged
 
 
 def test_sathi_gets_the_engine_in_simulator_mode():
-    lines = sathi.engine_sheet("2026-08-23")
-    assert lines[0].startswith("MCG RISK ENGINE") and "not a probability" in lines[0]
-    assert lines[1].startswith("- next 24 h: RED 0") and lines[2].startswith("- day 2:")
-    assert sathi.engine_sheet("2026-12-01") == []                     # outside the record: nothing, no error
+    lines = sathi.risk_sheet(engine.at("2026-08-23"), "2026-08-23")
+    assert lines[0].startswith("RISK: MCG flood-risk engine, HISTORICAL REPLAY of 23 Aug 2026") and "not a forecast" in lines[0]
+    assert "Severe 0, High 0, Moderate 0, Low 131, no assessment 24" in lines[1]
+    assert any("Severe 0, High 59, Moderate 55, Low 17, no assessment 24" in x for x in lines)
+    from api import risk
+    gone = risk.view("2026-12-01")                                         # outside the record: grey, no error
+    assert gone["available"] is False and sathi.risk_sheet(gone, "2026-12-01")[0].startswith("RISK ASSESSMENT UNAVAILABLE")
 
 
 def test_risk_is_hazard_times_floored_vulnerability_not_hazard_times_v():
@@ -86,7 +116,7 @@ def test_risk_is_hazard_times_floored_vulnerability_not_hazard_times_v():
     a = engine.at("2026-08-23")
     f = a["vuln_floor"]
     assert f == 0.4
-    rows = [h for w in a["windows"].values() for h in w["hotspots"]]
+    rows = [h["details"] for w in a["windows"].values() for h in w["hotspots"] if h["level"] != "UNAVAILABLE"]
     assert any(h["hazard"] > 10 for h in rows)
     for h in rows:                                    # hazard, V, risk are each rounded to 0.1 for the site
         assert abs(h["risk"] - h["hazard"] * (f + (1 - f) * h["V"] / 100)) < 0.15
@@ -106,7 +136,7 @@ def test_simulator_reproduces_the_engines_own_stored_results():
     assert wn["ok"] and wn["windows"] >= 6, wn["examples"]
 
 
-def test_sources_page_engine_figures_match_the_engines_stored_results():
+def test_method_page_engine_figures_match_the_engines_stored_results():
     import importlib.util
     spec = importlib.util.spec_from_file_location("metrics", engine.ROOT / "scripts" / "engine_metrics.py")
     m = importlib.util.module_from_spec(spec)

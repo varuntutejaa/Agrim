@@ -1,12 +1,11 @@
 """Staff accounts and role-based access (RBAC) for the MCG dashboard.
 
-The public site (home, map, about, public alerts and public overrides) needs no
+The public site (home, map, about, public alerts) needs no
 login. Everything MCG staff do needs an account with a role:
 
   role      can
   admin     everything below
-  officer   the desk (live overrides, checklist, feedback, alerts), field reports:
-            send, read, approve or reject
+  officer   the desk (checklist, alerts), field reports: send, read, approve or reject
   crew      send field reports
   viewer    open the dashboard read-only, run drills (exercises never touch live
             data), read field reports
@@ -58,8 +57,8 @@ LOGIN_FAILS = 5             # failed sign-ins allowed per username and address .
 LOGIN_WINDOW_S = 15 * 60    # ... within this window
 
 PERMISSIONS = {
-    "dashboard:view": "Open the MCG dashboard (orders, overrides, alert log, scorecard) and run drills",
-    "ops:write": "Live desk actions: overrides, checklist, feedback, alerts",
+    "dashboard:view": "Open the MCG dashboard (orders, checklist, alert log) and run drills",
+    "ops:write": "Live desk actions: checklist ticks, sending alerts",
     "field:submit": "Send real field reports",
     "field:read": "Read field reports",
     "field:review": "Approve or reject field reports",

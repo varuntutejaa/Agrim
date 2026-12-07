@@ -44,8 +44,9 @@ CORRECTIONS = [
     "the engine also treats 79 as a repeat and leaves it unscored.",
     "- MCG-095 and MCG-096 are both at the printed GPS 28.4680992, 77.0882716 (`gps_status` \"as printed\").",
     "- The map still has 157 points. The engine join was right in both cases; only the map's data changed.",
-    "- `data/training_table.json` was built before this fix and still says MCG-X1 and the old MCG-095 position; "
-    "rebuild it (`python -m pipeline.training_table`, needs the Open-Meteo archive) before the next training run.",
+    "- `data/training_table.json` (an hourly dataset kept for future model work; nothing in Agrim or the risk engine "
+    "reads it) was built before this fix and still says MCG-X1 and the old MCG-095 position; rebuild it "
+    "(`python -m pipeline.training_table`, needs the Open-Meteo archive) before it is used.",
 ]
 
 

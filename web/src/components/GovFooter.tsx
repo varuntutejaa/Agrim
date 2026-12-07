@@ -7,8 +7,7 @@ type Go = (v: View, tab?: AboutTab) => void;
 export default function GovFooter({ go, updated }: { go: Go; updated?: string }) {
   const links: [string, () => void][] = [
     ["About Agrim", () => go("about", "about")],
-    ["Backtest", () => go("about", "backtest")],
-    ["Public overrides", () => go("about", "overrides")],
+    ["How risk is worked out", () => go("about", "method")],
     ["Data & assumptions", () => go("about", "data")],
     ["Sensors & infrastructure", () => go("about", "sensors")],
     ["Sources & credits", () => go("about", "sources")],
@@ -20,8 +19,8 @@ export default function GovFooter({ go, updated }: { go: Go; updated?: string })
         <section>
           <h2 className="text-[16px] font-bold text-light">Agrim</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-light/85">
-            Live waterlogging map for all of Gurugram: a 48-hour forecast, live weather for any place, residents' reports,
-            MCG's waterlogging points and safer routes, with a desk for MCG crews.
+            Live waterlogging map for all of Gurugram: a 48-hour risk outlook for MCG's waterlogging points from one
+            risk engine, live weather for any place, residents' reports and safer routes, with a desk for MCG crews.
           </p>
         </section>
         <section>
@@ -40,13 +39,14 @@ export default function GovFooter({ go, updated }: { go: Go; updated?: string })
           <h2 className="text-[16px] font-bold text-light">Disclaimer</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-light/85">
             Agrim is a pilot built by Varun Tuteja for SustainX 2026. It is not an official website of the Municipal
-            Corporation of Gurugram or the Government of India, and its forecasts are not official warnings.
+            Corporation of Gurugram or the Government of India, and its risk levels are not official warnings. The live
+            outlook is experimental: it has not yet been validated against enough real flooding.
           </p>
         </section>
       </div>
       <div className="border-t border-light/20">
         <div className="mx-auto flex max-w-[1360px] flex-wrap justify-between gap-2 px-4 py-4 text-[13px] text-light/80 md:px-10">
-          <span>{updated ? `Forecast last updated: ${updated}` : "Forecast loading"}</span>
+          <span>{updated ? `Risk engine: ${updated}` : "Risk engine: no current forecast"}</span>
           <span>Agrim pilot, Gurugram, 2026</span>
         </div>
       </div>

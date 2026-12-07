@@ -1,8 +1,8 @@
 // The top of every page, in the style of Indian government portals (GIGW):
 //   a tricolour band; a utility bar (skip link, pilot notice, text size, language);
 //   the header with the flag and the name; a navy navigation band with icons, a
-//   sliding saffron marker under the current page, dropdowns for the Map's modes
-//   and the About pages, and the forecast's status on the right.
+//   sliding saffron marker under the current page, a dropdown for the About pages, the
+//   simulator switch, and the risk engine's status on the right.
 // Public pages (Home, Map, About) are open to everyone. MCG staff sign in from the
 // button at the top right; their pages (desk, field check) appear only for the roles
 // that may use them (api/auth.py).
@@ -17,7 +17,7 @@ import PlaceSearch from "./PlaceSearch";
 import NavMenu, { type MenuItem } from "./NavMenu";
 import { useActiveInView } from "./ui";
 
-// "forecast" is the Map page; drainage and the simulator are modes of it, not pages of their own.
+// "forecast" is the Map page; the simulator is a switch for the whole site, not a page.
 const PUBLIC_KEYS: View[] = ["home", "forecast", "community", "about"];
 /** The staff pages a signed-in user's role may open. */
 export function staffViews(u: StaffUser | null): View[] {
@@ -27,19 +27,13 @@ export function staffViews(u: StaffUser | null): View[] {
   return v;
 }
 
-export type MapMode = "live" | "drainage" | "sim" | "xfactor";
-export type MapState = { sim: boolean; drainage: boolean; xFactor: boolean };
-
 type Props = {
   view: View;
   onView: (v: View) => void;
   updated?: string;
   lang: Lang;
   onLang: (l: Lang) => void;
-  stale?: boolean;         // forecast older than 12 h
-  stored?: boolean;        // showing the stored copy while the live server wakes
-  mapState?: MapState;     // which Map modes are on (ticks in the Map menu)
-  onMapMode?: (m: MapMode) => void;
+  unavailable?: boolean;   // live risk can't be shown (no forecast, too old, or the server can't be reached)
   aboutTab?: AboutTab;
   onAbout?: (tab: AboutTab) => void;
   staff?: StaffUser | null;
@@ -76,8 +70,7 @@ const ICON: Record<string, React.ReactNode> = {
 
 const ABOUT_ITEMS: [AboutTab, string, string][] = [
   ["about", "About Agrim", "What it does, who it is for, and how it works"],
-  ["backtest", "Backtest", "The rules re-run on past monsoon days"],
-  ["overrides", "Public overrides", "Every change an officer made, with the reason"],
+  ["method", "How risk is worked out", "The MCG risk engine: inputs, formula, warning levels, and past storms"],
   ["data", "Data & assumptions", "What runs on public data, and what MCG would add"],
   ["sensors", "Sensors & infrastructure", "Proposed gauges and their costs"],
   ["sources", "Sources & credits", "Every dataset, licence and tool"],
@@ -100,30 +93,21 @@ function useMarker(dep: unknown) {
   return [row, box] as const;
 }
 
-export default function Masthead({ view, onView, updated, lang, onLang, stale = false, stored = false,
-  mapState, onMapMode, aboutTab, onAbout, staff = null, onSignIn, onSignOut, onSearch, sim = false, onSim }: Props) {
+export default function Masthead({ view, onView, updated, lang, onLang, unavailable = false,
+  aboutTab, onAbout, staff = null, onSignIn, onSignOut, onSearch, sim = false, onSim }: Props) {
   const s = t(lang);
   const nav = useActiveInView<HTMLElement>(view);
   const [zoom, setZoom] = useTextZoom();
   const staffKeys = staffViews(staff);
   const [row, marker] = useMarker(`${view}-${lang}-${staffKeys.join()}`);
 
-  const mapItems: MenuItem[] | null = onMapMode ? [
-    { key: "live", label: s.nav.live, note: s.nav.liveNote, checked: view === "forecast" && !!mapState && !mapState.sim,
-      onSelect: () => onMapMode("live") },
-    { key: "drainage", label: s.nav.drainage, note: s.nav.drainageNote,
-      checked: view === "forecast" && !!mapState?.drainage && !mapState.sim, onSelect: () => onMapMode("drainage") },
-    { key: "sim", label: s.nav.sim, note: s.nav.simNote, checked: view === "forecast" && !!mapState?.sim,
-      onSelect: () => onMapMode("sim") },
-    { key: "xfactor", label: s.nav.xfactor, note: s.nav.xfactorNote, checked: view === "forecast" && !!mapState?.xFactor,
-      onSelect: () => onMapMode("xfactor") },
-  ] : null;
   const aboutItems: MenuItem[] | null = onAbout ? ABOUT_ITEMS.map(([k, label, note]) => ({
     key: k, label, note, checked: view === "about" && aboutTab === k, onSelect: () => onAbout(k),
   })) : null;
 
-  const statusTone = sim || stored || stale ? "warn" : "live";
-  const statusWord = sim ? s.staff.simPill : stored ? s.storedLabel : stale ? s.nav.old : s.nav.liveShort;
+  const statusTone = sim || unavailable ? "warn" : "live";
+  const statusWord = sim ? s.staff.simPill : unavailable ? s.nav.unavailable : s.nav.liveShort;
+  const showStatus = !!updated || unavailable;
   return (
     <header className="bg-paper text-ink">
       {/* Tricolour band */}
@@ -197,10 +181,10 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
           )}
         </div>
         {/* On phones the status sits here; on wider screens it is in the navigation band. */}
-        {updated && (
+        {showStatus && (
           <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] md:hidden ${statusTone === "warn" ? "border-accent-2 bg-saffron-soft font-semibold text-saffron-ink" : "border-rule text-ink-2"}`}>
             <span className={`inline-block h-1.5 w-1.5 rounded-full ${statusTone === "warn" ? "bg-accent-2" : "bg-dot-green"}`} aria-hidden />
-            {statusWord} · {sim ? updated : updated.split(",")[0]}
+            {statusWord}{updated ? ` · ${sim ? updated : updated.split(",")[0]}` : ""}
           </span>
         )}
       </div>
@@ -211,7 +195,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
           <div ref={row} className="relative flex items-stretch">
             {[...PUBLIC_KEYS, ...staffKeys].map((key) => {
               const current = view === key;
-              const menu = key === "forecast" ? mapItems : key === "about" ? aboutItems : null;
+              const menu = key === "about" ? aboutItems : null;
               return (
                 <Fragment key={key}>
                 {key === staffKeys[0] && (
@@ -225,7 +209,7 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
                       strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON[key]}</svg>
                     <span>{s.tabs[key]}</span>
                   </button>
-                  {menu && <NavMenu label={key === "forecast" ? s.nav.mapMenu : s.nav.aboutMenu} items={menu} />}
+                  {menu && <NavMenu label={s.nav.aboutMenu} items={menu} />}
                 </div>
                 {key === "about" && (
                   <>
@@ -250,11 +234,11 @@ export default function Masthead({ view, onView, updated, lang, onLang, stale = 
             })}
             {marker && <span className="nav-marker" style={{ transform: `translateX(${marker.left}px)`, width: marker.width }} aria-hidden />}
           </div>
-          {updated && (
+          {showStatus && (
             <span className={`nav-status hidden md:inline-flex ${statusTone === "warn" ? "is-warn" : ""}`} role="status">
               <span className={`inline-block h-2 w-2 rounded-full ${statusTone === "warn" ? "bg-accent-2" : "live-dot bg-dot-green"}`} aria-hidden />
               <span className="font-semibold">{statusWord}</span>
-              <span className="opacity-80">· {updated}</span>
+              {updated && <span className="opacity-80">· {updated}</span>}
             </span>
           )}
         </div>

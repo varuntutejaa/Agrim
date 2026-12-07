@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { type FieldForm, type Spot, buildPayload, emptyForm, haversineM, istIso, nearestSpot, riskyFirst, validate } from "./logic";
 import { SendError, enqueue, flush, memoryStore } from "./queue";
 
-const HHC: Spot = { location_id: "H002", name: "Hero Honda Chowk", lat: 28.436014, lon: 77.010327, alert_level: "amber" };
-const SC: Spot = { location_id: "H003", name: "Subhash Chowk", lat: 28.427716, lon: 77.037107, alert_level: "red" };
+const HHC: Spot = { location_id: "H002", name: "Hero Honda Chowk", lat: 28.436014, lon: 77.010327, alert_level: "ORANGE" };
+const SC: Spot = { location_id: "H003", name: "Subhash Chowk", lat: 28.427716, lon: 77.037107, alert_level: "RED" };
 const SPOTS = [HHC, SC];
 const now = new Date("2026-07-09T10:00:00+05:30");
 const ok = (f: Partial<FieldForm> = {}): FieldForm => ({
@@ -61,9 +61,9 @@ describe("GPS distance to the chosen spot", () => {
     expect(c.warnings).not.toContain("far");
     expect(c.distance).toBeLessThan(300);
   });
-  it("suggests the nearest spot and lists Red, then Amber, first", () => {
+  it("suggests the nearest spot and lists Severe, then High, first", () => {
     expect(nearestSpot(SPOTS, SC.lat + 0.0005, SC.lon)?.spot.location_id).toBe("H003");
-    expect(riskyFirst(SPOTS).map((s) => s.alert_level)).toEqual(["red", "amber"]);
+    expect(riskyFirst(SPOTS).map((s) => s.alert_level)).toEqual(["RED", "ORANGE"]);
   });
 });
 

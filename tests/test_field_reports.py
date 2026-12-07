@@ -173,29 +173,39 @@ def test_approving_a_new_place_can_add_it():
 
 
 def test_forecast_vs_reality_line():
-    assert field.forecast_vs_reality({"alert_level": "red", "water": True, "depth_class": "knee"}) == \
-        "Agrim said Red, crew says knee-deep"
-    assert field.forecast_vs_reality({"alert_level": None, "water": False, "depth_class": None}).startswith("Not a scored spot")
+    assert field.forecast_vs_reality({"alert_level": "RED", "water": True, "depth_class": "knee"}) == \
+        "Risk engine said Severe risk (Red), crew says knee-deep"
+    assert field.forecast_vs_reality({"alert_level": "UNAVAILABLE", "water": False, "depth_class": None}) == \
+        "No risk assessment at the time; crew says no water"
+    assert field.forecast_vs_reality({"alert_level": "red", "water": True, "depth_class": "ankle"}) == \
+        "Agrim's earlier rules said Red, crew says ankle-deep"                    # a report from before the engine
+    assert field.forecast_vs_reality({"alert_level": None, "water": False, "depth_class": None}).startswith("No MCG point within")
 
 
 # ---- rain trigger -------------------------------------------------------------------------------------
-def test_rain_trigger(tmp_path, monkeypatch):
-    now = datetime(2026, 7, 9, 12, 0, tzinfo=IST)
-    rows = ["point_id,lat,lon,time,model,precip_mm"]
-    for h in range(-6, 7):
-        t = (now + timedelta(hours=h)).replace(tzinfo=None).isoformat(timespec="minutes")
-        rows.append(f"G0101,28.45,77.03,{t},ecmwf_ifs,{3.5 if h == 2 else 0.4}")
-    p = tmp_path / "latest.csv"
-    p.write_text("\n".join(rows) + "\n")
-    monkeypatch.setattr(field, "FORECAST_CSV", p)
-    field._fc.clear()
-    st = field.rain_status(now)
-    assert st["rain_active"] and st["max_mm_per_h"] == 3.5
-    monkeypatch.setenv("FIELD_RAIN_MMH", "5")
-    assert not field.rain_status(now)["rain_active"]
-    r = field.rain_at(28.45, 77.03, now)
-    assert r["last_1h_mm"] == 0.4 and r["last_3h_mm"] == 1.2 and "model estimate" in r["label"]
-    field._fc.clear()
+def test_rain_trigger(monkeypatch):
+    """From the live engine's own forecast (Open-Meteo, three models): no other rain source."""
+    import pandas as pd
+    from api import engine_live as L
+    from tests.test_engine_live import raw_answer
+    now = datetime(2026, 8, 23, 12, 0, tzinfo=IST)                              # 06:30 UTC
+    rain = {"2026-08-23T04:00Z": 0.4, "2026-08-23T05:00Z": 0.4, "2026-08-23T06:00Z": 0.4, "2026-08-23T08:00Z": 3.5}
+    def offline():
+        raise RuntimeError("no network in tests")
+    monkeypatch.setattr(L, "fetch_raw", offline)
+    monkeypatch.setattr(L, "stored", lambda: None)
+    L._cache.clear()
+    L._cache["inputs"] = {"inputs": L.parse(raw_answer(rain)), "fetched": pd.Timestamp(now).tz_convert("UTC"), "source": "test"}
+    try:
+        st = field.rain_status(now)
+        assert st["rain_active"] and st["max_mm_per_h"] == 3.5
+        monkeypatch.setenv("FIELD_RAIN_MMH", "5")
+        assert not field.rain_status(now)["rain_active"]
+        r = field.rain_at(28.45, 77.03, now)
+        assert r["last_1h_mm"] == 0.4 and r["last_3h_mm"] == 1.2 and "model estimate" in r["label"]
+    finally:
+        L._cache.clear()
+    assert field.rain_status(now)["rain_active"] is False                      # no forecast loaded: no trigger
 
 
 # ---- export ------------------------------------------------------------------------------------------

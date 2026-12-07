@@ -94,7 +94,7 @@ export function Slider({
   );
 }
 
-/** "EXERCISE / अभ्यास" from the server, shown in sentence case on its amber plate. */
+/** "EXERCISE / अभ्यास" from the server, shown in sentence case on its exercise plate. */
 const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
 export function ExerciseBand({ label, note, compact = false, className = "" }: {

@@ -1,19 +1,21 @@
 """Route check: the ways between two places, and the waterlogging risks on each.
 
-GET /routes/check?from=<place>&to=<place>   (or from_lat/from_lon/to_lat/to_lon)
+GET /routes/check?from=<place>&to=<place>[&window=next_24h|day_2][&sim_date=YYYY-MM-DD]
+                  (or from_lat/from_lon/to_lat/to_lon)
 
   places   found with Photon (OpenStreetMap search), anywhere in Gurugram district
   routes   OSRM on OpenStreetMap roads, up to 3 alternatives; times are typical road
            speeds, NOT live traffic, and include no waterlogging delay
-  risks    within BUFFER_M of each route: Agrim's Red/Amber places (latest forecast),
-           MCG's known waterlogging points, and resident reports from the last 24 hours
-  advice   "recommended" = the lowest risk score + minutes x TIME_W (Red 5, Amber 3, resident report 3,
-           MCG known point 1; so a detour is worth 15 min to miss an Amber place, 5 min to miss
-           a known point); every route keeps its own time, so people see what each one costs
+  risks    within BUFFER_M of each route: MCG's waterlogging points that the MCG flood-risk engine
+           rates Moderate (Yellow), High (Orange) or Severe (Red) for the chosen window: the live forecast,
+           or the simulator's replay (api/risk.py). Points it can't assess are listed, not scored.
+  reports  resident reports from the last 24 hours near the route: shown as observations, never scored
+  advice   "recommended" = the lowest risk score + minutes x TIME_W (Severe 5, High 3, Moderate 1; so a
+           detour is worth 15 min to miss a High-risk spot); every route keeps its own time, so people
+           see what each one costs
 
 Used by the map ("Show routes") and by Agrim Sathi. Limit: ROUTES_PER_IP per 10 minutes.
 """
-import json
 import os
 import re
 import time
@@ -25,17 +27,18 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pyproj import Transformer
 from shapely.geometry import LineString, Point
 
-from pipeline.config import GURUGRAM_BBOX, ROOT, USER_AGENT
+from api import engine_view as view
+from api import risk as risk_src
+from pipeline.config import GURUGRAM_BBOX, USER_AGENT
 
 PHOTON = "https://photon.komoot.io/api/"
 OSRM = "https://router.project-osrm.org/route/v1/driving/"
-MCG_POINTS = ROOT / "web" / "public" / "layers" / "mcg_points.json"
 BUFFER_M = 150
-WEIGHT = {"red": 5, "amber": 3, "resident": 3, "mcg": 1}
-TIME_W = 1 / 5             # each 5 extra minutes count like one known MCG point (Amber = 15 min, Red = 25 min)
+WEIGHT = {"RED": 5, "ORANGE": 3, "YELLOW": 1}
+TIME_W = 1 / 5             # each 5 extra minutes count like one Moderate spot (High = 15 min, Severe = 25 min)
 SOURCE_NOTE = ("Routes and times: OSRM on OpenStreetMap roads (typical speeds, not live traffic); times include no "
-               "waterlogging delay. Risks: Agrim's latest forecast, MCG's list of waterlogging points and resident "
-               f"reports from the last 24 h, within {BUFFER_M} m of the route.")
+               "waterlogging delay. Risks: the MCG flood-risk engine's level at MCG's waterlogging points within "
+               f"{BUFFER_M} m of the route (relative severity, not a probability). Resident reports are shown, not scored.")
 
 _to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32643", always_xy=True).transform
 _to_wgs = Transformer.from_crs("EPSG:32643", "EPSG:4326", always_xy=True).transform
@@ -95,65 +98,45 @@ def osrm(a: dict, b: dict, via: tuple[float, float] | None = None, alternatives:
     return out
 
 
-ENGINE_WEIGHT = {"RED": 5, "ORANGE": 3, "YELLOW": 1.5, "GREEN": 1}
+def _when(row: dict) -> str:
+    t = row.get("peak_at")
+    return f", worst around {datetime.fromisoformat(t).strftime('%H:%M %a %d %b')}" if t else ""
 
 
-def engine_levels(sim_date: str | None) -> dict[str, str]:
-    """Simulator only: MCG point id -> the MCG risk engine's level for the next 24 h (api/engine.py).
-    Empty when the engine can't answer: the points then count as plain list entries."""
-    if not sim_date:
-        return {}
-    try:
-        from api import engine
-        rows = engine.at(sim_date)["windows"]["next_24h"]["hotspots"]
-        return {i: r["level"] for r in rows for i in r["mcg_ids"]}
-    except Exception:
-        return {}
-
-
-def risk_points(forecast: dict | None, posts: list[dict]) -> list[dict]:
-    """Every place that counts against a route: kind, name, lat, lon (and level/time)."""
+def risk_points(v: dict, window: str = "next_24h") -> list[dict]:
+    """MCG points the engine rates Moderate or worse in the window (scored), and those it can't assess (listed)."""
+    rows = risk_src.point_rows(v, window)
     pts = []
-    if forecast:
-        try:
-            from api import data
-            coords = {f["properties"]["id"]: f["geometry"]["coordinates"] for f in data.hotspots_geojson()["features"]}
-        except Exception:
-            coords = {}
-        for h in forecast.get("hotspots", []):
-            lvl = h.get("windows", {}).get("next_24h", {}).get("level") if h.get("scored") else None
-            if lvl in ("red", "amber") and h["id"] in coords:
-                lon, lat = coords[h["id"]]
-                pts.append({"kind": lvl, "name": h["name"], "lat": lat, "lon": lon,
-                            "detail": f"Agrim forecast: {'High' if lvl == 'red' else 'Medium'} chance of waterlogging (next 24 h)"})
-    engine = engine_levels((forecast or {}).get("meta", {}).get("simulated_date"))
-    try:
-        for p in json.loads(MCG_POINTS.read_text())["points"]:
-            lvl = engine.get(p["id"])
-            pts.append({"kind": "mcg", "name": p["name"], "lat": p["lat"], "lon": p["lon"],
-                        **({"weight": ENGINE_WEIGHT[lvl]} if lvl in ENGINE_WEIGHT else {}),
-                        "detail": f"On MCG's list of waterlogging points" + (f" ({p['cause']})" if p.get("cause") else "")
-                                  + (f"; MCG risk engine: {lvl.title()} (next 24 h)" if lvl in ENGINE_WEIGHT else "")})
-    except (OSError, ValueError, KeyError):
-        pass
-    for p in posts:
-        pts.append({"kind": "resident", "name": p.get("place_name") or "Resident report", "lat": p["lat"], "lon": p["lon"],
-                    "detail": f"Resident report, {p['created_at'][:16].replace('T', ' ')} UTC: {p['note'][:80]}"})
+    for p in risk_src.points():
+        r = rows.get(p["id"])
+        lvl = r["level"] if r else "UNAVAILABLE"
+        if lvl in WEIGHT:
+            pts.append({"kind": "engine", "level": lvl, "weight": WEIGHT[lvl], "name": p["name"], "lat": p["lat"], "lon": p["lon"],
+                        "id": p["id"], "detail": f"MCG risk engine: {view.label(lvl)}{_when(r)}"})
+        elif lvl == "UNAVAILABLE":
+            pts.append({"kind": "unassessed", "level": lvl, "weight": 0, "name": p["name"], "lat": p["lat"], "lon": p["lon"],
+                        "id": p["id"], "detail": "On MCG's list of waterlogging points; no risk assessment available"})
     return pts
 
 
-def assess(routes: list[dict], pts: list[dict], buffer_m: int = BUFFER_M) -> list[dict]:
+def report_points(posts: list[dict]) -> list[dict]:
+    return [{"kind": "resident", "name": p.get("place_name") or "Resident report", "lat": p["lat"], "lon": p["lon"],
+             "detail": f"Resident report (unverified), {p['created_at'][:16].replace('T', ' ')} UTC: {p['note'][:80]}"}
+            for p in posts]
+
+
+def assess(routes: list[dict], pts: list[dict], reports: list[dict] | None = None, buffer_m: int = BUFFER_M) -> list[dict]:
     projected = [(p, Point(_to_utm(p["lon"], p["lat"]))) for p in pts]
+    near_reports = [(p, Point(_to_utm(p["lon"], p["lat"]))) for p in reports or []]
     for k, r in enumerate(routes):
         line = LineString([_to_utm(x, y) for x, y in r["geometry"]])
-        near = []
-        for p, pt in projected:
-            d = line.distance(pt)
-            if d <= buffer_m:
-                near.append({**p, "distance_m": round(d)})
-        near.sort(key=lambda p: (-p.get("weight", WEIGHT[p["kind"]]), p["distance_m"]))
-        r.update(id=k + 1, flagged=near, score=sum(p.get("weight", WEIGHT[p["kind"]]) for p in near),
-                 counts={kind: sum(1 for p in near if p["kind"] == kind) for kind in WEIGHT})
+        near = [{**p, "distance_m": round(line.distance(pt))} for p, pt in projected if line.distance(pt) <= buffer_m]
+        near.sort(key=lambda p: (-p["weight"], p["distance_m"]))
+        r.update(id=k + 1, flagged=[p for p in near if p["weight"] > 0],
+                 unassessed=[p for p in near if p["weight"] == 0],
+                 reports=[{**p, "distance_m": round(line.distance(pt))} for p, pt in near_reports if line.distance(pt) <= buffer_m],
+                 score=sum(p["weight"] for p in near),
+                 counts={lvl: sum(1 for p in near if p["level"] == lvl) for lvl in ("RED", "ORANGE", "YELLOW", "UNAVAILABLE")})
     best = min(routes, key=lambda r: (r["score"] + r["eta_min"] * TIME_W, r["eta_min"]))
     for r in routes:
         r["recommended"] = r is best
@@ -207,41 +190,31 @@ def recent_posts(hours: int = 24, sim_date: str | None = None) -> list[dict]:
         return []
 
 
-def forecast_for(sim_date: str | None) -> dict | None:
-    """The live forecast, or in simulator mode the one for that day (model/simulate.py as_of)."""
-    try:
-        if sim_date:
-            from model import simulate as sim
-            return sim.as_of(sim_date)
-        from api import scheduler
-        return scheduler.ensure_forecast()
-    except Exception:
-        return None
-
-
 SIM_DATE = re.compile(r"^20\d\d-\d\d-\d\d$")
 
 
-def check(origin: dict, dest: dict, forecast: dict | None, posts: list[dict]) -> dict:
-    pts = risk_points(forecast, posts)
-    routes = assess(osrm(origin, dest), pts)
+def check(origin: dict, dest: dict, v: dict, posts: list[dict], window: str = "next_24h") -> dict:
+    pts, reps = risk_points(v, window), report_points(posts)
+    routes = assess(osrm(origin, dest), pts, reps)
     # One way only, and it passes flagged places: look for real detours around the worst one.
     if len(routes) < 3 and routes[0]["flagged"]:
         more = detours(origin, dest, min(routes, key=lambda r: r["eta_min"]))
         if more:
-            routes = assess(_distinct([{k: v for k, v in r.items() if k in ("geometry", "distance_km", "eta_min", "summary", "detour")}
-                                       for r in routes + more])[:3], pts)
-    gen = (forecast or {}).get("meta", {}).get("generated_at")
-    return {"from": origin, "to": dest, "routes": routes, "forecast_time": gen, "note": SOURCE_NOTE}
+            routes = assess(_distinct([{k: x for k, x in r.items() if k in ("geometry", "distance_km", "eta_min", "summary", "detour")}
+                                       for r in routes + more])[:3], pts, reps)
+    w = v["windows"][window]
+    return {"from": origin, "to": dest, "routes": routes, "window": window, "window_start": w.get("start"),
+            "window_end": w.get("end"), "mode": v.get("mode"), "available": v.get("available", False),
+            "forecast_time": v.get("issued_at") or v.get("date"), "note": SOURCE_NOTE}
 
 
-def check_places(from_q: str, to_q: str, sim_date: str | None = None) -> dict:
+def check_places(from_q: str, to_q: str, sim_date: str | None = None, window: str = "next_24h") -> dict:
     """Find both places, then check the routes. Raises RouteError with a plain message."""
     a, b = geocode(from_q), geocode(to_q)
     if not a or not b:
         missing = " and ".join(f'"{q}"' for q, x in ((from_q, a), (to_q, b)) if not x)
         raise RouteError(f"Couldn't find {missing} in Gurugram on the map.")
-    return check(a, b, forecast_for(sim_date), recent_posts(sim_date=sim_date))
+    return check(a, b, risk_src.view(sim_date), recent_posts(sim_date=sim_date), window)
 
 
 # ---- limits and route -----------------------------------------------------------------------------
@@ -265,19 +238,22 @@ router = APIRouter(prefix="/routes")
 @router.get("/check")
 def route_check(request: Request, from_: str | None = Query(default=None, alias="from"), to: str | None = None,
                 from_lat: float | None = None, from_lon: float | None = None,
-                to_lat: float | None = None, to_lon: float | None = None, sim_date: str | None = None):
+                to_lat: float | None = None, to_lon: float | None = None, sim_date: str | None = None,
+                window: str = "next_24h"):
     if not allowed(request.client.host if request.client else "-"):
         raise HTTPException(429, "Too many route checks just now. Please wait a few minutes.")
     if sim_date and not SIM_DATE.match(sim_date):
         raise HTTPException(422, "sim_date must look like 2026-08-23.")
+    if window not in risk_src.WINDOWS:
+        raise HTTPException(422, "window must be next_24h or day_2.")
     try:
         if None not in (from_lat, from_lon, to_lat, to_lon):
             a = {"name": "Start", "label": "Start", "lat": from_lat, "lon": from_lon}
             b = {"name": "Destination", "label": "Destination", "lat": to_lat, "lon": to_lon}
-            return check(a, b, forecast_for(sim_date), recent_posts(sim_date=sim_date))
+            return check(a, b, risk_src.view(sim_date), recent_posts(sim_date=sim_date), window)
         if not (from_ and to):
             raise HTTPException(422, "Give two places: from and to.")
-        return check_places(from_, to, sim_date)
+        return check_places(from_, to, sim_date, window)
     except RouteError as e:
         raise HTTPException(404, str(e))
     except requests.RequestException:

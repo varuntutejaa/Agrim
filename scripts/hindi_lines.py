@@ -33,7 +33,7 @@ for k, lines in hi.items():
     e = " / ".join(lits(" ".join(l for _, l in en.get(k, [])))) or "(server text)"
     rows.append((f"web/src/i18n.ts:{lines[0][0]}", k, e, h))
 # Everything else with Hindi
-out = subprocess.run(["git", "-C", ROOT, "grep", "-n", "-P", r"[\x{0900}-\x{097F}]", "--", "web/src", "model", "api", ":!*.json"],
+out = subprocess.run(["git", "-C", ROOT, "grep", "-n", "-P", r"[\x{0900}-\x{097F}]", "--", "web/src", "api", ":!*.json", ":!*.test.ts"],
                      capture_output=True, text=True).stdout.splitlines()
 hi_lines = {l[0] for _, ls in hi.items() for l in ls}
 for o in out:

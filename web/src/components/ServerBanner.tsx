@@ -1,9 +1,9 @@
-// Shown on every page while the live server is waking up or can't be reached,
-// with a note on what is shown meanwhile (the stored copy, and how old it is).
+// Shown on every page while the live server is waking up or can't be reached. Live flood risk is
+// never shown from an old copy meanwhile: the map's points stay grey (information unavailable).
 import { type Lang, t } from "../i18n";
 import type { ServerState } from "../server";
 
-export default function ServerBanner({ state, lang, note }: { state: ServerState; lang: Lang; note: string | null }) {
+export default function ServerBanner({ state, lang, note = null }: { state: ServerState; lang: Lang; note?: string | null }) {
   if (state !== "waking" && state !== "down") return null;
   const s = t(lang);
   return (

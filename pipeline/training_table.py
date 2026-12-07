@@ -1,4 +1,5 @@
-"""Build the hotspot training table (a dataset for the model; the map no longer shows it).
+"""Build the hotspot training table: an hourly dataset kept for future model work. Nothing in
+Agrim reads it: risk comes only from the MCG risk engine (flood_ml_engine), which is not retrained.
 
 One row per hotspot and hour, with the 20 columns of the training-table spec
 (hotspot_id ... flood_reported). Every value comes from a public source or is

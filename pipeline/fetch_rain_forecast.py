@@ -1,11 +1,15 @@
-"""Fetch the hourly rainfall forecast on a ~2 km grid over Gurugram.
+"""Fetch the hourly rainfall forecast on a ~2 km grid over Gurugram (offline data only).
+
+Nothing in Agrim serves or scores these files: flood risk comes only from the MCG risk engine,
+which fetches its own forecasts (api/engine_live.py). build_grid() here is also used by the
+drainage network and the sensor proposal.
 
 Run from the repo root:
     python -m pipeline.fetch_rain_forecast
 
 Writes
-  data/rain/forecast/forecast_<run_id>.csv   one file per run (kept for replay/evaluation)
-  data/rain/forecast/latest.csv              copy of the newest run (what the API serves)
+  data/rain/forecast/forecast_<run_id>.csv   one file per run
+  data/rain/forecast/latest.csv              copy of the newest run
   data/rain/forecast/latest_meta.json        when it was fetched, which models, grid info
 
 Each file covers the last 3 days (for "antecedent rain") plus the next 3 days.

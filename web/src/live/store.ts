@@ -1,20 +1,29 @@
 // Shared live-map state: the place someone searched or clicked, and the trip Agrim Sathi
 // (or the map's route form) checked. Any page can set them; the Map shows them.
 import { useSyncExternalStore } from "react";
+import type { Level, WindowKey } from "../engine";
 
 export type Place = {
   name: string; label: string; lat: number; lon: number;
-  kind: "search" | "gps" | "mcg" | "agrim" | "community" | "map";
-  ref?: string;                      // the MCG point, Agrim hotspot or community post id
+  kind: "search" | "gps" | "mcg" | "community" | "map";
+  ref?: string;                      // the MCG point or community post id
 };
-export type Flagged = { kind: "red" | "amber" | "mcg" | "resident"; name: string; lat: number; lon: number; detail: string; distance_m: number };
+/** A place near a route: an MCG point the engine rates Moderate or worse ("engine"), one it can't assess
+ *  ("unassessed", listed only), or a resident report (shown, not scored). */
+export type NearPoint = {
+  kind: "engine" | "unassessed" | "resident"; level?: Level; weight?: number; id?: string;
+  name: string; lat: number; lon: number; detail: string; distance_m: number;
+};
 export type TripRoute = {
   id: number; summary: string; distance_km: number; eta_min: number; geometry: [number, number][];
-  flagged: Flagged[]; score: number; recommended: boolean; detour?: boolean;
-  counts: Record<"red" | "amber" | "resident" | "mcg", number>;
+  flagged: NearPoint[]; unassessed: NearPoint[]; reports: NearPoint[]; score: number; recommended: boolean; detour?: boolean;
+  counts: Record<"RED" | "ORANGE" | "YELLOW" | "UNAVAILABLE", number>;
 };
-export type Trip = { from: { label: string; lat: number; lon: number }; to: { label: string; lat: number; lon: number };
-  routes: TripRoute[]; forecast_time: string | null; note: string };
+export type Trip = {
+  from: { label: string; lat: number; lon: number }; to: { label: string; lat: number; lon: number };
+  routes: TripRoute[]; window: WindowKey; window_start: string | null; window_end: string | null;
+  mode: "forecast" | "replay" | null; available: boolean; forecast_time: string | null; note: string;
+};
 
 type State = { place: Place | null; trip: Trip | null };
 let state: State = { place: null, trip: null };

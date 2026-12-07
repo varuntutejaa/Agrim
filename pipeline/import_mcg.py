@@ -12,8 +12,9 @@ storm-reports  (D2) Adds one row per point per storm to data/incidents.csv, both
                waterlogged and clear. Source is recorded as "mcg-data:<reference>".
 
 Templates with the expected columns: data/templates/.
-After importing hotspots, re-run: fetch_rain_history, model.climatology,
-build_network, model.replay, model.run_forecast. After storm reports: model.train.
+Neither import changes the risk engine: flood_ml_engine/ has its own MCG hotspot
+table and trained models, and Agrim does not retrain them. Storm reports are kept
+as ground truth for checking the engine later.
 """
 import argparse
 import csv
@@ -108,13 +109,13 @@ def main():
     args = p.parse_args()
     if args.cmd == "hotspots":
         print(import_hotspots(args.file))
-        print("Next: fetch_rain_history, model.climatology, build_network, model.replay, model.run_forecast")
+        print("Next (optional): build_network, to redraw the drainage layers")
     else:
         out = import_storm_reports(args.file, args.reference)
         print(f"Added {out['added']} records ({out['floods']} waterlogged, {out['clear']} clear).")
         for prob in out["problems"]:
             print("  skipped " + prob)
-        print("Next: python -m model.train")
+        print("Kept as ground truth for checking the risk engine; the engine itself is not retrained.")
 
 
 if __name__ == "__main__":

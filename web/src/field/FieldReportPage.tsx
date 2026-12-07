@@ -4,7 +4,7 @@
 import { type ReactNode, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { ExerciseBand } from "../components/ui";
-import { LEVEL_BG } from "../risk";
+import { levelDot } from "./strings";
 import { type FieldContext, type FieldSpot, type RainStatus, fetchFieldContext, fetchFieldLocations, sendFieldReport } from "./api";
 import {
   type Depth, type Duration, type FieldForm, type Gps, type Trigger, DEPTH_CM, buildPayload, emptyForm,
@@ -143,7 +143,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
 
   const check = validate(form, { gps, spots, crewId, now: observedAt });
   const risky = useMemo(() => riskyFirst(spots), [spots]);
-  const redAmber = risky.filter((x) => x.alert_level === "red" || x.alert_level === "amber");
+  const serious = risky.filter((x) => x.alert_level === "RED" || x.alert_level === "ORANGE");
 
   const submit = async () => {
     setShownErrors(true);
@@ -179,7 +179,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
 
   const level = (lv?: string | null) => lv ? (
     <span className="inline-flex items-center gap-1.5 font-semibold">
-      <span className={`inline-block h-2.5 w-2.5 rounded-full ${LEVEL_BG[lv as "red" | "amber" | "green"]}`} aria-hidden />{s.level[lv]}
+      <span className="inline-block h-2.5 w-2.5 rounded-full border border-[#083344]" style={{ background: levelDot(lv) }} aria-hidden />{s.level[lv] ?? lv}
     </span>
   ) : <span className="text-muted">{s.notScored}</span>;
   const Auto = () => <span className="ml-2 lg:hidden"><span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">{s.auto}</span></span>;
@@ -289,7 +289,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
             <option value="">–</option>
             {risky.map((x) => (
               <option key={x.location_id} value={x.location_id}>
-                {x.alert_level === "red" ? "● " : x.alert_level === "amber" ? "◐ " : ""}{x.name}
+                {x.alert_level === "RED" ? "● " : x.alert_level === "ORANGE" ? "◐ " : x.alert_level === "YELLOW" ? "○ " : ""}{x.name}
               </option>
             ))}
           </select>
@@ -457,7 +457,7 @@ export default function FieldReportPage({ lang, rain, trigger: startTrigger }: {
       {rain?.rain_active && (
         <div role="status" className="mt-3 rounded-card border-2 border-accent bg-accent-soft px-4 py-2.5 lg:mt-2 lg:py-2">
           <p className="text-[15px] font-bold text-accent">🌧 {s.rainBanner}
-            {redAmber.length > 0 && <span className="ml-2 font-normal text-ink-2">{s.riskyFirst} {redAmber.slice(0, 6).map((x) => x.name).join(", ")}</span>}
+            {serious.length > 0 && <span className="ml-2 font-normal text-ink-2">{s.riskyFirst} {serious.slice(0, 6).map((x) => x.name).join(", ")}</span>}
           </p>
         </div>
       )}

@@ -2,37 +2,41 @@
 import type { ReactNode } from "react";
 
 import { COSTS } from "../../costs";
-import M from "./engineMetrics.json";
 
 const A = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noreferrer" className="link">{children}</a>
 );
 
 const DATA: [string, ReactNode, string][] = [
-  ["Rain forecast", <><A href="https://open-meteo.com/">Open-Meteo</A>: ECMWF IFS, NOAA GFS, DWD ICON</>, "CC BY 4.0"],
-  ["Rain record 2018 to 2026", <><A href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo archive</A>: ECMWF IFS analysis, ECMWF ERA5</>, "CC BY 4.0; ERA5 © Copernicus Climate Change Service"],
-  ["Elevation", <><A href="https://registry.opendata.aws/copernicus-dem/">Copernicus DEM GLO-30</A></>, "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the EU and ESA"],
-  ["Built-up land", <><A href="https://esa-worldcover.org/">ESA WorldCover 2021</A></>, "© ESA WorldCover project / Copernicus Sentinel data, CC BY 4.0"],
+  ["Flood risk (every level, colour and count on the site)",
+    <>Agrim's MCG flood-risk engine (flood_ml_engine): <A href="https://gpm.nasa.gov/data/imerg">NASA GPM IMERG V07</A> satellite rain (storm replay),
+      <A href="https://cds.climate.copernicus.eu/">ERA5-Land</A> rain and soil moisture (the live model's training data), SRTM terrain and ESA WorldCover
+      via Google Earth Engine, MCG's 2025 hotspot list; Isolation Forest and K-Means from scikit-learn. Method and past-storm figures:{" "}
+      <a className="link" href="#/about/method">How risk is worked out</a></>,
+    "IMERG: NASA, free; ERA5-Land © Copernicus Climate Change Service; SRTM: NASA/USGS; WorldCover CC BY 4.0. 2026 IMERG is the provisional early run"],
+  ["Live risk: rain forecasts, the 7 days before, soil moisture", <><A href="https://open-meteo.com/">Open-Meteo</A> forecast API: ECMWF IFS, NOAA GFS, DWD ICON</>, "CC BY 4.0"],
+  ["Matching the forecasts to the engine's training data",
+    <><A href="https://open-meteo.com/en/docs/historical-forecast-api">Open-Meteo Historical Forecast API</A>: archived ECMWF IFS, GFS and ICON forecasts, June to September 2023–25</>,
+    "CC BY 4.0"],
+  ["Waterlogging points on the map", <>MCG, Monsoon Preparedness: Waterlogging Hotspot Identification and Point of Contacts (place, ward, zone, landmark, cause, GPS as printed; contact names and numbers left out)</>,
+    "Municipal Corporation of Gurugram, public notice. A few GPS typos fixed only with evidence (another row of the list, OpenStreetMap, or Wikidata), each shown on the point"],
+  ["Past storms the engine is compared with",
+    <>The engine's flood-event file (flood_ml_engine/data/events): 219 rows from 28 public sources, including news quoting MCG, GMDA, the
+      Deputy Commissioner and Traffic Police, The Tribune, ThePrint, Business Today, Hindustan Times, and IANS and PTI wire copy; every row links its source</>,
+    "Quoted for checking only. Matched to MCG's spots by the team; unverified unless marked"],
+  ["Weather panels in the storm replay (IMD rain gauges)", <><A href="https://www.imdpune.gov.in/">IMD Pune</A> 0.25° gridded daily rainfall from rain gauges, read with imdlib; Pai et al. (2014), Mausam 65(1)</>,
+    "India Meteorological Department. 2026 values are IMD's provisional realtime data. Weather information only: not used for risk"],
+  ["Live weather on the map (now, 12 hours, 3 days)", <><A href="https://open-meteo.com/">Open-Meteo</A> forecast API, fetched in your browser when you open a place</>, "CC BY 4.0"],
   ["Drains and culverts, water bodies, roads, underpasses, flyovers, service lanes, place search",
     <><A href="https://www.openstreetmap.org/copyright">OpenStreetMap</A> via Nominatim and Overpass (fetched 4 Dec 2026)</>, "© OpenStreetMap contributors, ODbL"],
   ["Lost water bodies (water in 1984, gone and built over by 2021)",
     <><A href="https://global-surface-water.appspot.com/">JRC Global Surface Water</A> v1.4, 1984-2021 (fetched 4 Dec 2026), with ESA WorldCover</>,
     "Source: EC JRC/Google; Pekel et al. (2016), Nature 540, 418-422. Free with attribution"],
-  ["Checking our flow paths and the X-factor (not shown on the map)",
-    <><A href="https://onemapdepts.gmda.gov.in/server/rest/services/flood_survey_2/MapServer">GMDA OneMap</A>, flood_survey_2: natural flow direction, watersheds, waterlogging survey points (fetched 4 Dec 2026)</>,
-    "© Gurugram Metropolitan Development Authority. Licence not stated, so the data is used for checks only and not redistributed"],
+  ["Elevation (drainage network behind the proposed sensor sites)", <><A href="https://registry.opendata.aws/copernicus-dem/">Copernicus DEM GLO-30</A></>, "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the EU and ESA"],
+  ["Built-up land", <><A href="https://esa-worldcover.org/">ESA WorldCover 2021</A></>, "© ESA WorldCover project / Copernicus Sentinel data, CC BY 4.0"],
   ["Base map: place and road names", <><A href="https://openfreemap.org/">OpenFreeMap</A>, <A href="https://openmaptiles.org/">OpenMapTiles</A></>, "© OpenMapTiles © OpenStreetMap contributors"],
   ["Base map: satellite imagery", <A href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri World Imagery</A>,
     "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community. Used here for a non-commercial pilot; a production deployment would need an Esri (ArcGIS) licence"],
-  ["Flood event dates (district)", <><A href="https://zenodo.org/records/11275211">India Flood Inventory</A>, Saharia et al., IIT Delhi</>, "CC BY 4.0"],
-  ["Waterlogging points on the map", <>MCG, Monsoon Preparedness: Waterlogging Hotspot Identification and Point of Contacts (place, ward, zone, landmark, cause, GPS as printed; contact names and numbers left out)</>,
-    "Municipal Corporation of Gurugram, public notice. A few GPS typos fixed only with evidence (another row of the list, OpenStreetMap, or Wikidata), each shown on the point"],
-  ["Simulator rain (IMD rain gauges)", <><A href="https://www.imdpune.gov.in/">IMD Pune</A> 0.25° gridded daily rainfall from rain gauges, read with imdlib; Pai et al. (2014), Mausam 65(1)</>,
-    "India Meteorological Department. 2026 values are IMD's provisional realtime data"],
-  ["MCG risk engine (colours of MCG's points, vulnerability on each point)",
-    <>Agrim's flood_ml_engine: <A href="https://gpm.nasa.gov/data/imerg">NASA GPM IMERG V07</A> satellite rain, <A href="https://cds.climate.copernicus.eu/">ERA5-Land</A> soil moisture, SRTM terrain and ESA WorldCover via Google Earth Engine, MCG's 2025 hotspot list. Simulator: a replay on the IMERG rain recorded then. Live: the engine's ERA5 model on <A href="https://open-meteo.com/">Open-Meteo</A> forecasts (ECMWF IFS, GFS, ICON), inputs calibrated to its ERA5 training data</>,
-    "IMERG: NASA, free; ERA5-Land © Copernicus Climate Change Service; SRTM: NASA/USGS; WorldCover CC BY 4.0; Open-Meteo CC BY 4.0. 2026 IMERG is the provisional early run"],
-  ["Live weather on the map (now, 12 hours, 3 days)", <><A href="https://open-meteo.com/">Open-Meteo</A> forecast API, fetched in your browser when you open a place</>, "CC BY 4.0"],
   ["Place search", <><A href="https://photon.komoot.io/">Photon</A> (komoot), OpenStreetMap search</>, "© OpenStreetMap contributors, ODbL"],
   ["Routes and travel times", <><A href="https://project-osrm.org/">OSRM</A> on OpenStreetMap roads (public demo server)</>, "© OpenStreetMap contributors, ODbL. Typical road speeds, not live traffic"],
   ["Bandhwari village location", <><A href="https://www.wikidata.org/wiki/Q4854574">Wikidata Q4854574</A></>, "CC0"],
@@ -50,7 +54,7 @@ const NEWS: [string, string][] = [
   ["District rain-gauge totals, 1 Sep 2025", "https://www.republicworld.com/amp/india/gurugram-rain-video-shows-submerged-roads-of-patel-nagar"],
 ];
 
-const SOFTWARE = "FastAPI, Uvicorn, APScheduler, psycopg, pandas, NumPy, rasterio, pysheds, GeoPandas, Shapely, NetworkX, scikit-learn, XGBoost, React, Vite, TypeScript, Tailwind CSS, MapLibre GL";
+const SOFTWARE = "FastAPI, Uvicorn, APScheduler, psycopg, pandas, NumPy, SciPy, scikit-learn, joblib, rasterio, pysheds, GeoPandas, Shapely, NetworkX, React, Vite, TypeScript, Tailwind CSS, MapLibre GL";
 
 export default function SourcesPage() {
   return (
@@ -71,44 +75,6 @@ export default function SourcesPage() {
         </ul>
       </section>
 
-      <section className="mt-16" aria-labelledby="engine-eval">
-        <h2 id="engine-eval" className="h-sub">MCG risk engine: alignment with past storms</h2>
-        <p className="mt-3 max-w-[75ch] text-[15px] leading-relaxed text-ink-2">
-          <b>These are historical event-alignment figures, not prediction accuracy.</b> The engine was replayed on the satellite rain
-          that was actually recorded, not on forecasts, and its warnings were compared with a small set of documented storms and
-          news-matched waterlogging reports. Days with warnings but no report are not labelled, so there is no false-alarm rate.
-        </p>
-        <ul className="m-0 mt-5 grid list-none gap-0 border-t border-rule p-0 md:grid-cols-3 md:gap-6 md:border-t-0">
-          {([
-            [`${M.probable.imerg_pct}%`,
-              <>of probable waterlogging cases ({M.probable.imerg} of {M.probable.n} hotspot-days) had an Orange or Red warning on the
-                documented day, against <b>{M.probable.era5_pct}%</b> ({M.probable.era5} of {M.probable.n}) for the baseline, the engine's
-                earlier ERA5 model.</>,
-              <>"Probable, needs verification": news-matched, not checked on the ground. {M.probable.n} hotspot-days on {M.probable.dates} storm
-                dates ({M.probable.largest_date_n} on {new Date(M.probable.largest_date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}).
-                The engine's write-up gives 58.3% for the baseline; its stored results give {M.probable.era5} of {M.probable.n} at Orange or
-                Red ({M.probable.era5_yellow_or_above} only if Yellow is counted), so {M.probable.era5_pct}% is shown.</>],
-            [`${M.top10_2026.imerg} of ${M.top10_2026.n}`,
-              <>held-out 2026 storm dates ranked in the top 10% of that monsoon's days by hazard (baseline: {M.top10_2026.era5} of {M.top10_2026.n}).</>,
-              <>2026 was not used to set any threshold. Its satellite rain is still NASA's provisional early run.</>],
-            [`${M.high_severe.imerg} of ${M.high_severe.n}`,
-              <>documented storm dates (2023–2026) reached high or severe hazard (baseline: {M.high_severe.era5} of {M.high_severe.n}).</>,
-              <>{M.high_severe.in_sample} of the {M.high_severe.n} dates are from 2023–25, the years the thresholds were fitted on.</>],
-          ] as const).map(([big, what, basis]) => (
-            <li key={big} className="border-b border-rule py-4 md:border-b-0 md:border-t md:pt-4">
-              <span className="block text-[32px] font-bold leading-none tabular-nums text-accent">{big}</span>
-              <p className="mt-2 text-[15px] text-ink">{what}</p>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">{basis}</p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 max-w-[75ch] text-[13px] leading-relaxed text-muted">
-          Recomputed from the engine's stored results ({M.sources.join(", ")}); method in flood_ml_engine/docs/IMERG_PIPELINE_AND_RESULTS.md.
-          Small samples and unverified labels: read these as a sign the engine responds to real storms, not as a hit rate.
-          The live forecast colours on the map have not been evaluated.
-        </p>
-      </section>
-
       <section className="mt-16 grid grid-cols-[minmax(0,1fr)] gap-14 md:grid-cols-2">
         <div>
           <h2 className="h-sub">News and official statements used</h2>
@@ -126,17 +92,12 @@ export default function SourcesPage() {
             ))}
             <li className="text-muted">Everything else in the cost table is the team's assumption and is labelled so.</li>
           </ul>
-          <p className="mt-4 max-w-[65ch] text-[14px] leading-relaxed text-muted">
-            The 48 candidate flood reports each carry their own article link (The Tribune, ThePrint / PTI, The Week / PTI,
-            Careers360 / PTI, Republic World) and are reviewed by a person before use.
-          </p>
         </div>
         <div className="space-y-10">
           <div>
             <h2 className="h-sub">Illustrative content (clearly marked)</h2>
             <ul className="m-0 mt-4 list-none space-y-2 border-t border-rule p-0 pt-4 text-[15px] text-ink-2">
               <li>Proposed sensor sites: labelled “Proposed, illustrative”.</li>
-              <li>The Narsinghpur route tip in alerts: from the project brief's example.</li>
             </ul>
           </div>
           <dl className="m-0 grid gap-x-6 gap-y-4 border-t border-rule pt-4 text-[15px] md:grid-cols-[180px_minmax(0,1fr)]">

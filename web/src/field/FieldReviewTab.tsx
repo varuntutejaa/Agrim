@@ -2,7 +2,7 @@
 // Only approved, non-demo reports ever reach the training data (pipeline/export_field_reports.py).
 import { useCallback, useEffect, useState } from "react";
 import { ROLE_LABEL, can, useStaff } from "../auth";
-import { LEVEL_BG } from "../risk";
+import { levelDot, levelWord } from "./strings";
 import { TextTabs } from "../components/ui";
 import { type FieldReport, fetchFieldLocations, fetchFieldReports, photoSrc, reviewFieldReport } from "./api";
 
@@ -47,7 +47,7 @@ function Card({ r, names, allowed, onDone }: { r: FieldReport; names: Record<str
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[17px] font-bold text-ink">{place}</span>
           {r.is_demo && <span className="tag">Demo</span>}
-          <span className={`status status--${r.status === "approved" ? "green" : r.status === "rejected" ? "red" : "amber"}`}>{r.status}</span>
+          <span className={`status status--${r.status}`}>{r.status}</span>
           <span className="text-muted">{fmt(r.observed_at)} · crew {r.reporter_id}{r.zone ? ` · zone ${r.zone}` : ""}</span>
         </div>
         <p className="text-[15px] font-semibold text-accent">{r.forecast_vs_reality}</p>
@@ -59,7 +59,7 @@ function Card({ r, names, allowed, onDone }: { r: FieldReport; names: Record<str
           {r.distance_to_spot_m !== null ? `GPS ${Math.round(r.distance_to_spot_m)} m from the spot` : r.lat !== null ? "GPS position given" : "no GPS"}
           {r.distance_reason ? ` (reason: ${r.distance_reason})` : ""}
           {" · "}model rain {r.model_rain_1h_mm ?? "–"} mm in 1 h, {r.model_rain_3h_mm ?? "–"} mm in 3 h
-          {r.alert_level && <> · Agrim level then: <span className={`ml-1 inline-block h-2 w-2 rounded-full ${LEVEL_BG[r.alert_level as "red" | "amber" | "green"]}`} /> {r.alert_level}</>}
+          {r.alert_level && <> · Risk engine then: <span className="ml-1 inline-block h-2 w-2 rounded-full border border-[#083344]" style={{ background: levelDot(r.alert_level) }} /> {levelWord(r.alert_level, "en")}</>}
         </p>
         {r.pin_lat !== null && r.pin_lon !== null && (
           <p className="text-ink-2">

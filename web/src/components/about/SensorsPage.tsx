@@ -36,7 +36,7 @@ const SPECS: { title: string; points: string[] }[] = [
 
 const PLACEMENT: [string, string][] = [
   ["Rain gauges (25)", "Clustered over the hotspots and the land that drains into them, so every hotspot's catchment has a gauge nearby."],
-  ["Drain sensors (43)", "At each hotspot's outfall (19), midway along each flow path between hotspots (8), then on the onward flow below the last hotspots: about 2 to 4.5 km downstream on each of the 11 paths (11), and 6 to 9 km downstream on five of them (5)."],
+  ["Drain sensors (43)", "At the outfall of each of the first list's 19 spots (19), midway along each flow path between hotspots (8), then on the onward flow below the last hotspots: about 2 to 4.5 km downstream on each of the 11 paths (11), and 6 to 9 km downstream on five of them (5)."],
   ["Underpass monitors (8)", "At the mapped underpasses (OpenStreetMap) nearest the hotspots, at least 500 m apart."],
 ];
 
@@ -87,8 +87,9 @@ export default function SensorsPage() {
     <div className="mx-auto max-w-[1360px] px-4 pb-20 pt-10 md:px-10 md:pt-14">
       <h1 className="h-page">A minimum sensor network, so MCG sees the rain and the rising water directly.</h1>
       <p className="mt-5 max-w-[68ch] text-[16px] leading-[1.7] text-ink-2">
-        This is a proposal: no sensor is installed, and Agrim works without them. The counts are the team's proposal; the
-        sites on the Drainage map are computed from the drainage network and labelled illustrative. Specifications are
+        This is a proposal: no sensor is installed, and Agrim works without them. The counts are the team's proposal. The
+        illustrative sites were computed from the drainage network around the 19 spots of Agrim's first, shorter hotspot
+        list; they would be sited again on MCG's full list before any tender. Specifications are
         requirements, not products, so any supplier who meets them can bid. Costs are from Indian city projects where we
         have a source, and labelled assumptions otherwise.
       </p>

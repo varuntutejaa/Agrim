@@ -1,14 +1,17 @@
-"""Postgres storage (Neon) for what MCG officers record: overrides, feedback, checklist ticks.
+"""Postgres storage (Neon): the MCG desk's checklist ticks, the alert log, and the saved live forecast.
 
 Connection string: DATABASE_URL in .env (never committed). Tables are created
 on first use (CREATE TABLE IF NOT EXISTS), so there is no separate migration
 step. Plain SQL via psycopg 3; no ORM, so either team member can read it.
 
-Queries name tables as {overrides}, {feedback}, {checklist}; q() fills in the
+Queries name tables as {checklist}, {alerts_log}, {snapshots}; q() fills in the
 schema-qualified name. (Nothing relies on search_path: Neon's pooler shares
 server connections, so a session setting could leak between clients.)
 AGRIM_DB_SCHEMA (optional) uses another schema; the tests use a throwaway one
 so they never touch the real tables.
+
+Tables from features that have been removed (officer overrides and the post-storm feedback of the
+earlier rule system) are no longer created or read; rows already in the database are left as they are.
 """
 import os
 import re
@@ -21,33 +24,6 @@ from psycopg_pool import ConnectionPool
 from pipeline.config import ROOT
 
 SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS {overrides} (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    officer      TEXT NOT NULL,
-    hotspot_id   TEXT NOT NULL,
-    model_level  TEXT,                       -- what the model said when overridden
-    new_level    TEXT NOT NULL CHECK (new_level IN ('red', 'amber', 'green')),
-    reason       TEXT NOT NULL,
-    valid_until  TIMESTAMPTZ NOT NULL,       -- stops applying after this
-    is_exercise  BOOLEAN NOT NULL DEFAULT false,
-    run_id       TEXT,                       -- forecast run, or 'exercise'
-    revoked_at   TIMESTAMPTZ,
-    revoked_by   TEXT
-);
-CREATE TABLE IF NOT EXISTS {feedback} (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    officer         TEXT NOT NULL,
-    hotspot_id      TEXT NOT NULL,
-    event_date      DATE NOT NULL,
-    flooded         BOOLEAN NOT NULL,
-    depth           TEXT CHECK (depth IN ('ankle', 'knee', 'waist', 'unknown')),
-    duration_hours  REAL CHECK (duration_hours >= 0),
-    notes           TEXT,
-    predicted_level TEXT,                    -- level shown for that hotspot and day, if any run covered it
-    run_id          TEXT
-);
 CREATE TABLE IF NOT EXISTS {checklist} (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     run_key     TEXT NOT NULL,               -- forecast run id, or 'exercise'
@@ -73,17 +49,10 @@ CREATE TABLE IF NOT EXISTS {alerts_log} (
     sms_en       TEXT NOT NULL,
     sms_hi       TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS overrides_active ON {overrides} (hotspot_id, is_exercise, valid_until);
--- Added Nov 2026: who asked for an override, and a second officer's sign-off
--- before a Red spot can be set to Green (older rows count as signed off).
-ALTER TABLE {overrides} ADD COLUMN IF NOT EXISTS requested_by TEXT;
-ALTER TABLE {overrides} ADD COLUMN IF NOT EXISTS needs_approval BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE {overrides} ADD COLUMN IF NOT EXISTS approved_by TEXT;
-ALTER TABLE {overrides} ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS {snapshots} (
-    key          TEXT PRIMARY KEY,           -- 'latest_forecast' (see api/snapshot.py)
-    generated_at TIMESTAMPTZ NOT NULL,       -- when that forecast run was made
-    body         BYTEA NOT NULL,             -- gzip of the forecast files
+    key          TEXT PRIMARY KEY,           -- 'engine_live_inputs' (see api/engine_live.py)
+    generated_at TIMESTAMPTZ NOT NULL,       -- when that forecast was fetched
+    body         BYTEA NOT NULL,             -- gzip of the raw forecast
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 """
@@ -126,11 +95,11 @@ def pool() -> ConnectionPool:
     return _pool
 
 
-TABLES = ("overrides", "feedback", "checklist", "alerts_log", "snapshots")
+TABLES = ("checklist", "alerts_log", "snapshots")
 
 
 def q(sql: str) -> str:
-    """Fill {overrides} / {feedback} / {checklist} with schema-qualified table names."""
+    """Fill {checklist} / {alerts_log} / {snapshots} with schema-qualified table names."""
     schema = _schema() or "public"
     return sql.format(**{t: f"{schema}.{t}" for t in TABLES})
 

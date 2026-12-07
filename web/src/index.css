@@ -1,7 +1,8 @@
 /* Agrim, white government-portal theme (GIGW style): white pages, a tricolour band,
  * a navy navigation band, Noto Sans for English and Hindi, plain bordered cards.
- * Risk keeps red, amber and green (the product's safety meaning), always beside a
- * word. Tokens are in tokens.css; map copies of the colours are in mapColors.ts. */
+ * Risk has five levels from the MCG risk engine (Severe, High, Moderate, Low, and grey for
+ * information unavailable), always beside a word: the .status--* pills below, and the map
+ * colours in engine.ts (COLOR). Tokens are in tokens.css. */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css" layer(base);
@@ -11,16 +12,13 @@
    still fits without scrolling. */
 @custom-variant short (@media (min-width: 64rem) and (max-height: 820px));
 
-/* Agrim's own data colours, tuned for white. Map copies live in mapColors.ts. */
+/* Agrim's own colours, tuned for white. The five risk levels' colours are in engine.ts (COLOR, for the
+   map) and the .status--severe/high/moderate/low/na pills below; these are only for messages and the live dot. */
 @theme static {
-  --color-risk-red: #c62828;
-  --color-risk-amber: #b45309;
-  --color-risk-green: #2e7d32;
+  --color-risk-red: #c62828;    /* error messages */
+  --color-risk-green: #2e7d32;  /* success messages */
   --color-risk-none: #9aa3af;
-  /* Dot and fill versions (same as the map in mapColors.ts); the text versions above are darker for contrast. */
-  --color-dot-red: #d32f2f;
-  --color-dot-amber: #f59e0b;
-  --color-dot-green: #2e9e4f;
+  --color-dot-green: #2e9e4f;   /* the pulsing "live" dot */
   --color-water: #1d6fb8;
   --color-water-soft: #cfe3f5;
   --color-drain: #0e8c8c;
@@ -132,10 +130,18 @@ body { font-variant-numeric: tabular-nums; }
     display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 24px; padding: 0 var(--space-xs);
     border: 1px solid currentColor; border-radius: var(--radius-pill); background: var(--color-paper); font: 600 var(--text-xs)/1 var(--font-body); white-space: nowrap;
   }
-  .status::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-pill); background: currentColor; }
-  .status--red { color: var(--color-risk-red); background: #fdecea; }
-  .status--amber { color: var(--color-risk-amber); background: #fff4e5; }
-  .status--green { color: var(--color-risk-green); background: #edf7ee; }
+  .status::before { content: ""; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--dot, currentColor);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); }
+  /* The MCG risk engine's one warning scale (web/src/engine.ts): the dot is the map colour, the word is darker for contrast. */
+  .status--severe { color: #b71c1c; background: #fdecea; --dot: #b91c1c; }
+  .status--high { color: #c2410c; background: #fff1e6; --dot: #f97316; }
+  .status--moderate { color: #854d0e; background: #fef9c3; --dot: #facc15; }
+  .status--low { color: #2e7d32; background: #edf7ee; --dot: #16a34a; }
+  .status--na { color: #4b5563; background: #f1f3f5; --dot: #9ca3af; }
+  /* Review states of field reports (not risk levels). */
+  .status--approved { color: #2e7d32; background: #edf7ee; --dot: #2e7d32; }
+  .status--rejected { color: #b71c1c; background: #fdecea; --dot: #b71c1c; }
+  .status--pending { color: #1e3a8a; background: #eef2ff; --dot: #1e40af; }
 
   /* A saffron tag: Exercise, Proposed, Assumption. */
   .tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-xs); border: 1px solid var(--color-accent-2); border-radius: var(--radius-inner); background: var(--color-saffron-soft); color: var(--color-saffron-ink); font: 600 var(--text-xs)/1 var(--font-body); white-space: nowrap; }

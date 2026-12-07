@@ -58,3 +58,39 @@ def test_hotspot_counts_match_the_list():
     rows = list(csv.DictReader(open(ROOT / "data/hotspots.csv")))
     on_map = sum(r["geocode_status"] == "found" for r in rows)
     assert (len(rows), on_map) == (21, 19), "update the '21 listed, 19 on the map' wording"
+
+
+def test_method_page_shows_the_engines_own_settings():
+    """web/src/components/about/engineMethod.json is copied from flood_ml_engine/config and api/engine_view.py."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("method", ROOT / "scripts" / "engine_method_json.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    shown = json.loads(m.OUT.read_text())
+    assert shown == m.build(), "run: python scripts/engine_method_json.py"
+    assert shown["vuln_floor"] == 0.4 and shown["tier_thresholds"] == [50.345, 59.3, 70.15]
+    assert shown["matrix"]["moderate"] == {"Q1": "YELLOW", "Q2": "YELLOW", "Q3": "ORANGE", "Q4": "ORANGE"}
+
+
+def test_one_source_of_risk():
+    """The MCG risk engine is the only risk on the site: the earlier rules, ML model, backtest and
+    overrides are gone (kept in Git history), and nothing serves a stored live forecast."""
+    from api import main
+    paths = set(main.app.openapi()["paths"])
+    assert {"/engine/live", "/engine/at", "/routes/check", "/orders/{zone}", "/alerts/draft", "/sathi/chat"} <= paths
+    for gone in ("/forecast/latest", "/forecast/at", "/backtest", "/model/status", "/hotspots", "/rain/latest",
+                 "/network/critical", "/overrides", "/feedback", "/scorecard"):
+        assert gone not in paths, gone
+    assert not (ROOT / "model").exists() and not (ROOT / "api" / "snapshot.py").exists()
+    stored = {p.name for p in (ROOT / "web" / "public" / "snapshot").glob("*.json")}
+    assert stored <= {"engine_sim.json", "imd_sim.json", "meta.json"}               # no stored live forecast
+    sim = json.loads((ROOT / "web" / "public" / "snapshot" / "engine_sim.json").read_text())
+    assert sim["mode"] == "replay" and sim["date"] == "2026-08-23"
+
+
+def test_pages_never_call_a_level_a_probability():
+    words = ("probability of flooding", "chance of flooding", "% chance", "confidence:")
+    for f in list((ROOT / "web" / "src").rglob("*.tsx")) + list((ROOT / "web" / "src").rglob("*.ts")):
+        text = f.read_text().lower()
+        for w in words:
+            assert w not in text, f"{f.relative_to(ROOT)} says {w!r}"

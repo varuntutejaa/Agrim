@@ -9,4 +9,6 @@ Rules (the competition disqualifies fabricated data presented as real):
 - Nothing in this folder is ever copied into `hotspots.csv`, `incidents.csv`
   or any training set.
 
-Empty for now.
+- `proposed_sensors.geojson`: illustrative sites for the proposed sensor network
+  (`pipeline/propose_sensors.py`), served by GET /sensors/proposed and counted on
+  About > Sensors & infrastructure.

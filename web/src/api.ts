@@ -1,11 +1,8 @@
-// Thin wrappers around the Agrim API.
+// Thin wrappers around the Agrim API. Flood risk comes only from the MCG risk engine (engine.ts).
 import { authHeaders, sessionEnded } from "./auth";
 import { tracked } from "./server";
-import type {
-  CheckItem, CheckTick, DrainageLayers, FeedbackRecord, HotspotCollection, Orders, OverrideRecord, RainCollection,
-  AlertDraft, AlertRecord, Backtest, CitizenItem, CriticalNodes, ModelStatus, ProposedSensors, PublicOverride, NearUnderpass, ReplayEvent, Requester, RiskLevel, RiskResult, Scorecard, SimRequest,
-  SimResult,
-} from "./types";
+import type { WindowKey } from "./engine";
+import type { AlertDraft, AlertRecord, CheckItem, CheckTick, Orders } from "./types";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -17,40 +14,16 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 // --- Stored copy -------------------------------------------------------------
-// web/public/snapshot holds a copy of the public API answers, taken before each
-// deploy by scripts/web_snapshot.py. It is shown only while the live server is
-// slow to answer (asleep) or unreachable, always labelled with its age, and
-// replaced as soon as live data arrives.
-
-const STORED_AFTER_MS = 1500;   // a warm server answers well within this
+// web/public/snapshot holds copies of API answers that never go out of date, taken before
+// each deploy by scripts/web_snapshot.py: the simulator's storm replay and its IMD rain.
+// The live forecast is never stored: when it can't be loaded the map shows
+// "Information unavailable" (grey), not an old copy.
 
 export async function fetchStored<T>(name: string): Promise<T> {
   const res = await fetch(`${import.meta.env.BASE_URL}snapshot/${name}.json`);
   if (!res.ok) throw new Error(`stored ${name} missing`);
   return res.json() as Promise<T>;
 }
-
-/** Live data; if it is slow or fails, the stored copy meanwhile. `on` gets (data, isStored). */
-export function liveOrStored<T>(live: () => Promise<T>, name: string, on: (data: T, stored: boolean) => void): Promise<void> {
-  let liveArrived = false;
-  let storedAsked = false;
-  const useStored = () => {
-    if (storedAsked) return;
-    storedAsked = true;
-    fetchStored<T>(name).then((d) => { if (!liveArrived) on(d, true); }).catch(() => {});
-  };
-  const timer = setTimeout(useStored, STORED_AFTER_MS);
-  return live().then(
-    (d) => { liveArrived = true; clearTimeout(timer); on(d, false); },
-    (e) => { clearTimeout(timer); useStored(); throw e; },
-  );
-}
-
-export const fetchHotspots = () => getJson<HotspotCollection>("/hotspots");
-export const fetchRain = () => getJson<RainCollection>("/rain/latest");
-export const fetchRisk = () => getJson<RiskResult>("/forecast/latest");
-/** Simulator mode: the forecast as the site shows it on a past day (IMD rain-gauge rain). */
-export const fetchRiskAt = (date: string) => getJson<RiskResult>(`/forecast/at?date=${date}`);
 
 /** IMD rain-gauge rain around Gurugram: per 0.25° cell, for the 24 h windows from 08:30 IST
  *  on date - 1, date, date + 1 and date + 2 (GET /rain/imd). */
@@ -84,34 +57,6 @@ export function imdCategory(mm: number | null): { en: string; hi: string } {
   return { en: "Extremely heavy rain", hi: "अत्यंत भारी बारिश" };
 }
 
-// The drainage layers are ~0.6 MB, so they are fetched only when the drainage view is opened.
-export async function fetchDrainage(): Promise<DrainageLayers> {
-  const [network, catchments, streams, drains] = await Promise.all([
-    getJson<DrainageLayers["network"]>("/network"),
-    getJson<GeoJSON.FeatureCollection>("/network/catchments"),
-    getJson<GeoJSON.FeatureCollection>("/network/streams"),
-    getJson<GeoJSON.FeatureCollection>("/network/drains"),
-  ]);
-  return { network, catchments, streams, drains };
-}
-
-// --- Simulator ---
-
-export const fetchReplayEvents = () =>
-  getJson<{ version: string; events: ReplayEvent[] }>("/simulate/events");
-export const fetchReplayDates = () => getJson<{ dates: string[] }>("/simulate/dates");
-
-export async function simulate(req: SimRequest, signal?: AbortSignal): Promise<SimResult> {
-  const res = await tracked(fetch(`${API_URL}/simulate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
-    signal,
-  }));
-  if (!res.ok) throw new Error(`simulate failed: ${res.status}`);
-  return res.json() as Promise<SimResult>;
-}
-
 // --- MCG operations desk ---
 
 export class ApiError extends Error {
@@ -133,46 +78,20 @@ async function send<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export const fetchOrders = (zone: string, window: string) =>
-  getJson<Orders>(`/orders/${encodeURIComponent(zone)}?window=${window}`);
-export const fetchExerciseOrders = (req: SimRequest, zone: string) => send<Orders>("/orders/exercise", { ...req, zone });
-
-export const fetchOverrides = () => getJson<{ available: boolean; overrides: OverrideRecord[] }>("/overrides");
-export const fetchFeedback = () => getJson<{ available: boolean; feedback: FeedbackRecord[] }>("/feedback");
+/** Orders from the engine's levels: the live forecast, or with simDate a drill on the simulator's replay. */
+export const fetchOrders = (zone: string, window: WindowKey, simDate: string | null) =>
+  getJson<Orders>(`/orders/${encodeURIComponent(zone)}?window=${window}${simDate ? `&sim_date=${simDate}` : ""}`);
 export const fetchChecklist = (runKey: string) =>
   getJson<{ available: boolean; ticks: CheckTick[] }>(`/checklist?run_key=${encodeURIComponent(runKey)}`);
-
-export const postOverride = (body: {
-  officer: string; hotspot_id: string; new_level: RiskLevel; reason: string; valid_hours: number;
-  is_exercise: boolean; model_level: RiskLevel | null; run_id: string | null; requested_by: Requester;
-}) => send<OverrideRecord>("/override", body);
-export const approveOverride = (id: number, officer: string) => send<OverrideRecord>(`/override/${id}/approve`, { officer });
-export const revokeOverride = (id: number, officer: string) => send<OverrideRecord>(`/override/${id}/revoke`, { officer });
-export const postFeedback = (body: {
-  officer: string; hotspot_id: string; event_date: string; flooded: boolean;
-  depth: string | null; duration_hours: number | null; notes: string | null;
-}) => send<FeedbackRecord>("/feedback", body);
 export const postCheck = (body: { run_key: string; zone: string; hotspot_id: string; item: CheckItem; done: boolean; officer: string }) =>
   send<CheckTick>("/checklist", body);
 export const resetExercise = () => send<{ ok: boolean }>("/exercise/reset", {});
 
-export const fetchModelStatus = () => getJson<ModelStatus>("/model/status");
+// --- Citizen alerts (Severe spots) ---
 
-// --- Alerts and scorecard ---
-
-type AlertSource = { source: "live" | "exercise"; window: string; sim?: SimRequest };
-
-export const fetchPublicAlerts = (window: string) =>
-  getJson<{ items: CitizenItem[]; underpasses?: NearUnderpass[] }>(`/alerts/public?window=${window}`);
+type AlertSource = { window: WindowKey; sim_date?: string | null };
 export const fetchAlertDrafts = (req: AlertSource) =>
   send<{ exercise: boolean; channel: string; alerts: AlertDraft[] }>("/alerts/draft", req);
 export const sendAlerts = (req: AlertSource & { officer: string; hotspot_ids: string[] }) =>
   send<{ sent: number; results: { channel: string; to: string; status: string; hotspot_id: string }[] }>("/alerts/send", req);
 export const fetchAlertLog = () => getJson<{ available: boolean; alerts: AlertRecord[] }>("/alerts/log");
-export const fetchScorecard = () => getJson<Scorecard>("/scorecard");
-
-// --- Review items ---
-export const fetchCritical = () => getJson<CriticalNodes>("/network/critical");
-export const fetchBacktest = () => getJson<Backtest>("/backtest");
-export const fetchPublicOverrides = () => getJson<{ available: boolean; overrides: PublicOverride[] }>("/overrides/public");
-export const fetchProposedSensors = () => getJson<ProposedSensors>("/sensors/proposed");

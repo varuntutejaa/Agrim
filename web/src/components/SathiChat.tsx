@@ -1,11 +1,12 @@
 // Agrim Sathi: the chat helper at the bottom right of the public pages.
-// Questions go to the Agrim API (api/sathi.py), which asks a Groq model to answer from
-// Agrim's forecast and MCG's hotspot list only. The Groq key stays on the server.
+// Questions go to the Agrim API (api/sathi.py), which asks a Groq model to answer from the
+// MCG risk engine's levels and MCG's hotspot list only. The Groq key stays on the server.
+// In simulator mode the answers come from the historical storm replay, and say so.
 import { useEffect, useRef, useState } from "react";
 import { API_URL } from "../api";
 import type { Lang } from "../i18n";
 import { type Trip, setTrip } from "../live/store";
-import { simDate } from "../sim";
+import { SIM_LABEL, simDate } from "../sim";
 
 type Msg = { role: "user" | "assistant"; content: string; trip?: Trip };
 const KEY = "agrim.sathi";
@@ -14,24 +15,24 @@ const TEXT = {
   en: {
     open: "Agrim Sathi", openLabel: "Open Agrim Sathi, the waterlogging helper", close: "Close", title: "Agrim Sathi",
     sub: "Ask about waterlogging and roads to avoid",
-    hello: "Namaste! I'm Agrim Sathi. Ask me which roads to avoid, or whether a place usually waterlogs. I answer from Agrim's forecast and MCG's list of waterlogging points.",
+    hello: "Namaste! I'm Agrim Sathi. Ask me which roads to avoid, or about a place and a time (\"Subhash Chowk tomorrow evening\"). I answer from the MCG risk engine's levels and MCG's list of waterlogging points.",
     try: ["Which roads should I avoid today?", "From Rajiv Chowk to Sohna Road: any problems?", "Is Sector 15 a waterlogging spot?", "Is it raining in Gurugram now?"],
     placeholder: "Type your question…", send: "Send", typing: "Sathi is typing…", clear: "New chat",
-    note: "AI answers from Agrim's forecast and MCG's hotspot list; they can be wrong. Not an official MCG service. Emergency: 112.",
+    note: "AI answers from the MCG risk engine's levels and MCG's hotspot list; they can be wrong. Not an official MCG service. Emergency: 112.",
     privacy: "Your question is sent to an AI service (Groq) to write the answer. Don't type names or phone numbers.",
     off: "Agrim Sathi isn't switched on yet: the server needs its AI key.",
-    failed: "Couldn't get an answer. Please try again.", forecast: "Forecast of", showRoutes: "Show routes on map",
+    failed: "Couldn't get an answer. Please try again.", forecast: "Risk engine run on the forecast of", replay: "Historical storm replay of", showRoutes: "Show routes on map",
   },
   hi: {
     open: "अग्रिम साथी", openLabel: "अग्रिम साथी खोलें, जलभराव सहायक", close: "बंद करें", title: "अग्रिम साथी",
     sub: "जलभराव और किन सड़कों से बचें, पूछें",
-    hello: "नमस्ते! मैं अग्रिम साथी हूँ। पूछिए किन सड़कों से बचना है, या कोई जगह आमतौर पर जलभराव वाली है या नहीं। मैं अग्रिम के पूर्वानुमान और MCG की जलभराव सूची से जवाब देता हूँ।",
+    hello: "नमस्ते! मैं अग्रिम साथी हूँ। पूछिए किन सड़कों से बचना है, या किसी जगह और समय के बारे में (\"सुभाष चौक कल शाम\")। मैं MCG रिस्क इंजन के जोखिम स्तरों और MCG की जलभराव सूची से जवाब देता हूँ।",
     try: ["आज किन सड़कों से बचूँ?", "राजीव चौक से सोहना रोड तक जाना है, कोई दिक्कत?", "क्या सेक्टर 15 जलभराव वाली जगह है?", "क्या अभी गुरुग्राम में बारिश हो रही है?"],
     placeholder: "अपना सवाल लिखें…", send: "भेजें", typing: "साथी लिख रहा है…", clear: "नई बातचीत",
-    note: "जवाब AI से, अग्रिम के पूर्वानुमान और MCG की सूची के आधार पर; गलत भी हो सकते हैं। यह MCG की आधिकारिक सेवा नहीं है। आपातकाल: 112।",
+    note: "जवाब AI से, MCG रिस्क इंजन के जोखिम स्तरों और MCG की सूची के आधार पर; गलत भी हो सकते हैं। यह MCG की आधिकारिक सेवा नहीं है। आपातकाल: 112।",
     privacy: "जवाब लिखने के लिए आपका सवाल एक AI सेवा (Groq) को भेजा जाता है। नाम या फ़ोन नंबर न लिखें।",
     off: "अग्रिम साथी अभी चालू नहीं है: सर्वर को AI कुंजी चाहिए।",
-    failed: "जवाब नहीं मिला। फिर से कोशिश करें।", forecast: "पूर्वानुमान:", showRoutes: "नक्शे पर रास्ते देखें",
+    failed: "जवाब नहीं मिला। फिर से कोशिश करें।", forecast: "रिस्क इंजन, इस पूर्वानुमान पर:", replay: "तूफ़ान का ऐतिहासिक रीप्ले:", showRoutes: "नक्शे पर रास्ते देखें",
   },
 };
 
@@ -49,7 +50,8 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [available, setAvailable] = useState<boolean | null>(null);
-  const [forecastAt, setForecastAt] = useState<string | null>(null);
+  // When the last answer's risk data is from, and whether it was the storm replay.
+  const [forecastAt, setForecastAt] = useState<{ at: string; replay: boolean } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -88,7 +90,7 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : s.failed);
       setMsgs((m) => [...m, { role: "assistant", content: body.reply, ...(body.trip ? { trip: body.trip as Trip } : {}) }]);
-      if (body.forecast_time) setForecastAt(body.forecast_time);
+      if (body.forecast_time) setForecastAt({ at: body.forecast_time, replay: simDate() !== null });
     } catch (e) {
       setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : s.failed);
     } finally {
@@ -141,7 +143,8 @@ export default function SathiChat({ lang, onShowRoutes }: { lang: Lang; onShowRo
             {busy && <p className="pl-2 text-[12.5px] italic text-muted">{s.typing}</p>}
             {available === false && <p role="status" className="rounded-inner border border-accent-2 bg-saffron-soft px-3 py-2 text-[13px] text-saffron-ink">{s.off}</p>}
             {error && <p role="alert" className="rounded-inner border border-risk-red bg-paper px-3 py-2 text-[13px] font-semibold text-risk-red">{error}</p>}
-            {forecastAt && msgs.length > 0 && <p className="pl-2 text-[11.5px] text-muted">{s.forecast} {fmt(forecastAt)} IST</p>}
+            {forecastAt && msgs.length > 0 && <p className="pl-2 text-[11.5px] text-muted">
+              {forecastAt.replay ? `${s.replay} ${SIM_LABEL[lang]}` : `${s.forecast} ${fmt(forecastAt.at)} IST`}</p>}
           </div>
 
           <form className="border-t border-rule bg-paper p-2.5" onSubmit={(e) => { e.preventDefault(); ask(input); }}>

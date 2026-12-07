@@ -1,67 +1,68 @@
 # MCG pre-event checklist
 
-How the **MCG desk** tab maps to the monsoon SOP. Timings come from the
-project brief; check them against MCG's own monsoon SOP and edit
-`model/orders.py` if they differ.
+How the **MCG desk** maps to the monsoon SOP. The levels come from the MCG risk engine, the same levels as the map
+and every other page (docs/MODEL.md); the desk adds the deadlines and the ticks. Timings come from the project brief;
+check them against MCG's own monsoon SOP and edit `api/orders.py` if they differ.
+
+## What each level asks for
+
+The engine's own operational action for each level (`flood_ml_engine/config/risk_engine_config.json`), printed on the
+order sheet and in each crew SMS:
+
+| Level | Action |
+|---|---|
+| Severe (Red) | Respond: pumps running at the hotspot; field team on site; coordinate traffic diversion and GMDA trunk-drain status; public advisory for the ward |
+| High (Orange) | Prepare: pre-position dewatering pump and crew at the hotspot; clear inlets; alert Traffic Police for diversions; ward JE/AE on call |
+| Moderate (Yellow) | Watch: confirm pump and crew availability; check drain inlets/grates at the hotspot; monitor rain updates |
+| Low (Green) | Routine operations; no rainfall-driven action |
+| Information unavailable (grey) | No assessment. **Not an all-clear**: check the listed spots as usual |
+
+## The timeline
 
 | When | Step | Who | In Agrim |
 |------|------|-----|----------|
-| T-24 h | Ranked Red/Amber list issued per zone | Zone control room | Order sheet and crew SMS (copy); "Mark orders as issued" |
-| T-12 h | Clear gullies at Red and Amber spots; move a pump to each Red spot, put one on standby for Amber | Zone JE + crews | "Gullies cleared", "Pump placed / on standby" ticks |
-| T-3 h | Test each pump on site; confirm diesel and operator | Pump operators | "Pump tested" tick (Red spots) |
-| T 0 | Rain expected | – | Start of the hotspot's wettest forecast hours |
-| T+24 h | Report each spot: flooded? depth? hours? | Zone JE | "Report" form, stored as feedback |
+| T-24 h | Orders issued per zone: every spot at Moderate or worse, Severe first | Zone control room | Order sheet and crew SMS (copy); "Mark orders as issued" |
+| T-12 h | High and Severe: inlets cleared, pump and crew in place. Moderate: pump and crew availability confirmed | Zone JE and crews | "Inlets cleared", "Pump and crew in place" / "Pump and crew confirmed" ticks |
+| T-3 h | Pumps running at Severe spots | Pump operators | "Pumps running" tick |
+| T 0 | The spot reaches Moderate or worse | – | The first such hour in the engine's hourly levels ("onset") |
+| T+24 h | Report each spot: flooded? how deep? how long? | Zone JE | Field check form |
 
-**When is T 0?** For the live forecast, it's the start of each hotspot's
-wettest hours (hours with at least half the peak rate). For an exercise,
-the storm is treated as arriving 24 h after the orders are issued, a
-standard T-24 drill. If a deadline has already passed, the orders say **NOW**.
+**When is T 0?** For the live outlook, it's the first hour the engine rates the spot Moderate or worse, in the window
+on screen (the next 24 h, or the 24 h after). For an exercise on the simulator's storm replay, the times are history,
+so the drill treats the rain as starting 24 h after the orders are issued: a standard T-24 drill. If a deadline has
+already passed, the orders say **NOW**.
 
-**Overrides.** An officer who knows something the model doesn't (drain just
-desilted, pump already on site, a blockage seen) can set a hotspot to
-Red/Amber/Green. This needs their name and a reason of at least 10 characters,
-and lasts 6–72 h. The change shows everywhere, including the public map,
-with the model's original call alongside. Every override is logged and can be
-cancelled. Exercise overrides never affect the live forecast.
+**Ticks** belong to one cycle: the live outlook's date, or the exercise. Live ticks need an officer (`ops:write`);
+exercises need any desk role, so trainees can practise. Every tick records who made it.
 
-**Who asks for an override, and Red to Green.** The form records who asked
-for the change: own field check, field crew, resident or RWA, councillor or
-MLA, or other. Setting a spot the model rates Red to Green needs a second,
-different officer's sign-off in the override log before it applies (for live
-overrides the server checks the model's level itself).
+**No manual levels.** Officers don't change a spot's level: every page shows the engine's level, and the desk adds
+deadlines and ticks only. What the crew sees on the ground goes into the T+24 field report, which records the
+engine's level at the time next to the crew's answer, so the two can be compared later.
 
-**When someone pushes for a change (RWA pressure).** Requests from residents,
-RWAs, councillors or MLAs are welcome as information, not as instructions.
-An officer changes a hotspot's level only for something seen or confirmed on
-the ground (a cleared drain, a pump already on site, a blockage) and records
-who asked. Every change, with who asked and why, is public on the Overrides
-page (officer names stay internal), and after the rain the scorecard shows
-whether each override was right. Pumps and crews follow the ranked list, not
-who asks loudest.
+## Citizen alerts
 
-**Citizen alerts.** For each Red hotspot the desk drafts a short SMS in
-Hindi and English ("Waterlogging likely at …, 6–10 pm today. …") and a mock
-voice-call (IVR) script. An officer reviews, chooses and approves; only then is
-anything sent. The server re-creates the text itself and sends only through its
-configured channel: `console` by default (server log), or the Twilio sandbox to
-the test numbers set on the server. Every send is logged with the approving
-officer; numbers are masked. Messages say "Agrim pilot" and never claim to be
-from MCG. Exercise alerts are marked EXERCISE / अभ्यास.
+For each **Severe** spot the desk drafts a short SMS in Hindi and English ("Agrim pilot: Severe risk of waterlogging
+at …, from 1 pm today, worst around 7 pm today. …") and a mock voice-call (IVR) script. An officer reviews, chooses and
+approves; only then is anything sent. The server re-creates the text itself and sends only through its configured
+channel: `console` by default (the server log), or the Twilio sandbox to the test numbers set on the server. Every send
+is logged with the approving officer; numbers are masked. Messages say "Agrim pilot" and never claim to be from MCG.
+Exercise alerts are marked EXERCISE / अभ्यास. High spots don't get citizen SMS: they get crew orders, and appear on the
+public "roads to avoid" list with Severe spots.
 
-**All-clear.** Each alert comes with its all-clear text, Hindi then English
-("All clear at …. The waterlogging risk has passed and the spot has been
-checked."). An officer sends it after the rain, once the spot has been
-checked; it is never sent automatically. (Sending it from the desk is a next
-step; today the officer copies it.)
+When no spot is Severe, the panel says so and there is nothing to send. When the engine has no assessment (grey), no
+alert is drafted and the desk says the view is not an all-clear.
 
-**Scorecard.** Built from officers' after-rain reports: floods caught, floods
-missed, false alarms (Red/Amber that stayed clear), correct all-clears, and
-whether each override was right. Exercises are excluded.
+**All-clear.** Each alert comes with its all-clear text, Hindi then English ("All clear at …. The waterlogging risk has
+passed and the spot has been checked."). An officer sends it after the rain, once the spot has been checked; it is
+never sent automatically. (Sending it from the desk is a next step; today the officer copies it.)
 
-**Feedback.** Reports are stored with the level Agrim showed for that
-hotspot and day. They're the ground truth for the scorecard (milestone 7)
-and for training the model (milestone 6).
+## Field reports (T+24)
 
-**Storage.** Neon Postgres (`DATABASE_URL` in `.env`); tables are created
-automatically on first use (`api/db.py`). Optional `OPS_TOKEN` adds a desk
-code for officer actions.
+Crews report each spot after the rain with the field check form: flooded or not, depth, duration and an optional photo
+(EXIF stripped; no names or phone numbers). Each report stores the engine's level for the nearest MCG point at the
+time. Approved reports are the start of the ground truth the engine still lacks (docs/DATA_REQUIREMENTS.md, D2).
+
+## Storage
+
+Neon Postgres (`DATABASE_URL` in `.env`); tables are created automatically on first use (`api/db.py`): the checklist,
+the alert log and the saved live forecast. Field reports have their own store (`FIELD_REPORTS_DB`).

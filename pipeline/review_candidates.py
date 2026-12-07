@@ -1,7 +1,8 @@
 """Review candidate flood reports and move the good ones into data/incidents.csv.
 
 Candidates (data/incidents_candidates.csv) are rows found in news coverage,
-each with its source link. They are NOT training data until a team member
+each with its source link, for the spots on Agrim's first, shorter hotspot list
+(data/hotspots.csv). They are NOT records of flooding until a team member
 opens the link, checks the date and place, and accepts them here.
 
 Run from the repo root:
@@ -115,7 +116,8 @@ def import_sheet(rows: list[dict], path: str, reviewer: str, dry_run: bool):
         save(rows)
     print(("Dry run, nothing saved: " if dry_run else "Saved: ") + ", ".join(f"{v} {k}" for k, v in counts.items()))
     if not dry_run and counts["accepted"]:
-        print("Next: python -m model.backtest   and   python -m model.train")
+        print("Accepted reports are in data/incidents.csv. The risk engine's published figures don't use them yet:"
+              " they come from the engine's own flood-event file (flood_ml_engine).")
 
 
 def main():
@@ -170,7 +172,7 @@ def main():
                 continue
             print("Added to incidents.csv")
         save(rows)
-    print("\nDone. Retrain with: python -m model.train")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

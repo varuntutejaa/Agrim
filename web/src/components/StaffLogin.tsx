@@ -14,7 +14,7 @@ const TEXT = {
     shared: "Don't sign in on a shared computer without signing out after.",
     roles: "What each role can do",
     roleText: {
-      officer: "The MCG desk: overrides, SOP checklist, feedback, alerts; approve field reports.",
+      officer: "The MCG desk: SOP checklist and alerts; approve field reports.",
       crew: "Send field reports from the spot.",
       viewer: "See the desk and field reports, and run drills. No live actions.",
       admin: "Everything an officer can do.",
@@ -29,7 +29,7 @@ const TEXT = {
     shared: "साझा कंप्यूटर पर काम के बाद साइन आउट ज़रूर करें।",
     roles: "हर भूमिका क्या कर सकती है",
     roleText: {
-      officer: "MCG डेस्क: ओवरराइड, SOP चेकलिस्ट, फ़ीडबैक, अलर्ट; फ़ील्ड रिपोर्ट मंज़ूर करना।",
+      officer: "MCG डेस्क: SOP चेकलिस्ट और अलर्ट; फ़ील्ड रिपोर्ट मंज़ूर करना।",
       crew: "मौके से फ़ील्ड रिपोर्ट भेजना।",
       viewer: "डेस्क और फ़ील्ड रिपोर्ट देखना, अभ्यास चलाना। कोई लाइव काम नहीं।",
       admin: "अधिकारी जितना सब कुछ।",

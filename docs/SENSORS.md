@@ -2,11 +2,10 @@
 
 Agrim runs today without any sensors. This is the minimum network we propose
 so that MCG can see rain and rising water directly, instead of relying only
-on global weather models that under-read Gurugram's short cloudbursts (see
-docs/MODEL.md, backtest).
+on global weather models that under-read Gurugram's short cloudbursts.
 
-Everything here is a **proposal**. No sensor is installed. The sites on the
-Drainage map are illustrative and labelled "Proposed, illustrative".
+Everything here is a **proposal**. No sensor is installed. The sites in
+`data/synthetic/proposed_sensors.geojson` are illustrative and labelled "Proposed, illustrative".
 
 **Status of the numbers.** The counts (25 / 43 / 8) are the team's proposal.
 The sites are computed from the drainage network by
@@ -68,9 +67,11 @@ Written as requirements, not products, so any supplier who meets them can bid.
 - **Privacy (camera):** pointed at the road surface at the low point;
   retention as per MCG's CCTV policy (TODO).
 
-## 3. Where they go (matches the Drainage map)
+## 3. Where they go
 
-Computed by `pipeline/propose_sensors.py` from the drainage network:
+Computed by `pipeline/propose_sensors.py` from the drainage network around the 19 spots of
+Agrim's first, shorter hotspot list. They would be sited again on MCG's full list (the 131
+spots the risk engine rates) before any tender:
 
 - **Rain gauges (25):** clustered over the hotspots and the land that drains
   into them (hotspots weighted three times), so every hotspot's catchment has

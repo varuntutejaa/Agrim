@@ -1,7 +1,16 @@
 # Reviewing the 48 news reports (about 1 to 2 hours)
 
-The backtest only publishes flood reports a person has checked. The 48
+`data/incidents.csv` is Agrim's own record of documented flooding: dated, with a source link, on the spots of
+Agrim's first, shorter hotspot list (`data/hotspots.csv`). Only reports a person has checked go into it. The 48
 candidates come from **10 articles**, so you read 10 articles, not 48.
+
+What this record is for, and what it isn't:
+
+- It is ground truth waiting to be used: once the first list's spots are matched to MCG's list, it can check the
+  risk engine's levels on those dates.
+- It is **not** used by the risk engine or by the figures on About > How risk is worked out. Those come from the
+  engine's own flood-event file and stored results (`flood_ml_engine/`, `scripts/engine_metrics.py`).
+- Nothing here retrains or changes the engine.
 
 ## 1. Open the sheet
 
@@ -43,12 +52,10 @@ rejected, with your name.
 ## 4. Then
 
 ```bash
-python -m model.backtest        # the reviewed result (what the Backtest page will show)
 python -m pytest -q
 ```
 
-Commit `data/incidents.csv` and `data/incidents_candidates.csv`, and
-redeploy the API so the Backtest page shows the reviewed result. The
-machine-learning model still needs dry cases ("rain fell, the spot stayed
-clear"), which mostly come from officers' after-rain reports, so it will
-stay untrained after this review.
+Commit `data/incidents.csv` and `data/incidents_candidates.csv`. Nothing on the
+website changes: the record is kept for checking the engine later. The most
+useful ground truth is still MCG's own post-storm records ("this spot flooded,
+this one stayed clear"), which would also give a false-alarm rate.

@@ -5,7 +5,8 @@ demo reports (is_demo) never do (pipeline/export_field_reports.py).
 
 Endpoints
   GET  /field/rain-status            is it raining in Gurugram (last 3 h / next 3 h > 2 mm/h)?
-  GET  /field/context?lat=&lon=      nearest known spot, distance, model rain, Agrim's level there
+  GET  /field/context?lat=&lon=      nearest known spot, distance, model rain, and the MCG risk engine's
+                                     level (next 24 h) at the nearest MCG point within NEAR_M
   GET  /field/locations              the places a crew can choose (plus approved new places)
   POST /field-reports                a crew's check (demo checks are always accepted)
   GET  /field-reports?status=pending the desk's review list
@@ -24,7 +25,6 @@ import base64
 import binascii
 import csv
 import io
-import json
 import math
 import os
 import re
@@ -38,12 +38,10 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from api import auth, field_store
-from pipeline.config import DATA_DIR, RAIN_DIR, TIMEZONE
+from pipeline.config import DATA_DIR, TIMEZONE
 
 IST = ZoneInfo(TIMEZONE)
 LOCATIONS_CSV = DATA_DIR / "field" / "locations.csv"
-FORECAST_CSV = RAIN_DIR / "forecast" / "latest.csv"
-RISK_JSON = DATA_DIR / "forecast" / "latest_risk.json"
 
 DEPTH_CM = {"ankle": 15, "knee": 45, "waist": 90, "vehicles_stuck": 60}    # by convention
 NEAR_M = 300
@@ -51,7 +49,10 @@ PHOTO_MAX_PX = 1600
 PHOTO_MAX_BYTES = 8 * 1024 * 1024
 PHOTO_OLD_H = 2
 REGION = (28.15, 76.6, 28.75, 77.45)       # south, west, north, east: all of Gurugram district and surroundings
-LEVEL_WORD = {"red": "Red", "amber": "Amber", "green": "Green"}
+# The MCG risk engine's levels, and (lower case) the levels stored on reports made before Agrim used the engine.
+LEVEL_WORD = {"RED": "Severe risk (Red)", "ORANGE": "High risk (Orange)", "YELLOW": "Moderate risk (Yellow)",
+              "GREEN": "Low risk (Green)"}
+EARLIER_WORD = {"red": "Red", "amber": "Amber", "green": "Green"}
 DEPTH_WORD = {"ankle": "ankle-deep", "knee": "knee-deep", "waist": "waist-deep", "vehicles_stuck": "vehicles stuck"}
 
 
@@ -97,74 +98,50 @@ def nearest(lat: float, lon: float) -> tuple[dict | None, float | None]:
     return best, best_d
 
 
-# ---- forecast: rain and Agrim's level ---------------------------------------------------------
-_fc: dict = {}
-
-
-def _forecast():
-    """Hourly rain per grid point and model, from the latest forecast fetch (cached by file time)."""
-    import pandas as pd
-    if not FORECAST_CSV.exists():
-        return None
-    mt = FORECAST_CSV.stat().st_mtime
-    if _fc.get("mtime") != mt:
-        df = pd.read_csv(FORECAST_CSV, parse_dates=["time"])
-        _fc.update(mtime=mt, df=df)
-    return _fc["df"]
-
-
-def _now_ist(now: datetime | None = None) -> datetime:
-    return (now or datetime.now(IST)).astimezone(IST).replace(tzinfo=None)
-
+# ---- weather and the engine's level (api/engine_live.py, api/risk.py) -------------------------
 
 def rain_status(now: datetime | None = None) -> dict:
-    """rain_active if any point, any model, shows more than the threshold in the last or next few hours."""
-    df = _forecast()
+    """rain_active if any of the engine's forecast models shows more than the threshold at any of its
+    5 cells in the last or next few hours (the live engine's own Open-Meteo forecast)."""
     thr, win = rain_threshold(), rain_window_h()
     base = {"rain_active": False, "threshold_mm_per_h": thr, "window_h": win, "max_mm_per_h": None,
-            "source": "Open-Meteo forecast (ECMWF, GFS, ICON), hourly, latest fetch"}
-    if df is None:
+            "source": "Open-Meteo forecast (ECMWF, GFS, ICON), hourly, as used by the MCG risk engine"}
+    try:
+        from api import engine_live
+        r = engine_live.rain_now(now.astimezone(IST) if now else None, hours=win)
+    except Exception:
+        r = None
+    if not r or r["max_mm_per_h"] is None:
         return {**base, "note": "no forecast on this server yet"}
-    t = _now_ist(now)
-    w = df[(df["time"] >= t - timedelta(hours=win)) & (df["time"] <= t + timedelta(hours=win))]
-    if w.empty or w["precip_mm"].isna().all():
-        return {**base, "note": "the latest forecast doesn't cover these hours"}
-    top = w.loc[w["precip_mm"].idxmax()]
-    mx = float(top["precip_mm"])
-    return {**base, "rain_active": mx > thr, "max_mm_per_h": round(mx, 1), "at_point": top["point_id"],
-            "at_time": top["time"].isoformat(), "model": top["model"]}
+    return {**base, "rain_active": r["max_mm_per_h"] > thr, "max_mm_per_h": r["max_mm_per_h"], "at_time": r["at_time"],
+            "model": r["model"], "fetched_at": r["fetched_at"]}
 
 
 def rain_at(lat: float, lon: float, now: datetime | None = None) -> dict:
-    """Model rain at the nearest grid point: last 1 h and last 3 h (ECMWF; a model estimate, not a gauge)."""
-    df = _forecast()
-    if df is None:
-        return {"last_1h_mm": None, "last_3h_mm": None, "label": "model estimate (no forecast loaded)"}
-    e = df[df["model"] == "ecmwf_ifs"]
-    pts = e.drop_duplicates("point_id")[["point_id", "lat", "lon"]]
-    i = ((pts["lat"] - lat) ** 2 + ((pts["lon"] - lon) * math.cos(math.radians(lat))) ** 2).idxmin()
-    pid = pts.loc[i, "point_id"]
-    s = e[e["point_id"] == pid].set_index("time")["precip_mm"]
-    t = _now_ist(now).replace(minute=0, second=0, microsecond=0)
-    last = lambda h: s[(s.index > t - timedelta(hours=h)) & (s.index <= t)]  # noqa: E731
-    one, three = last(1), last(3)
-    return {"last_1h_mm": round(float(one.sum()), 1) if len(one) else None,
-            "last_3h_mm": round(float(three.sum()), 1) if len(three) else None,
-            "grid_point": pid, "label": "model estimate (ECMWF, about 9 km cells), not a rain gauge"}
-
-
-def alert_level(location_id: str | None) -> str | None:
-    """Agrim's level for the next 24 h at this spot, if it is a scored hotspot."""
-    if not location_id or not RISK_JSON.exists():
-        return None
+    """Model rain at the nearest forecast cell: last 1 h and last 3 h (a model estimate, not a gauge)."""
     try:
-        risk = json.loads(RISK_JSON.read_text())
-    except (OSError, ValueError):
+        from api import engine_live
+        return engine_live.rain_at(lat, lon, now.astimezone(IST) if now else None)
+    except Exception:
+        return {"last_1h_mm": None, "last_3h_mm": None, "label": "model estimate (no forecast loaded)"}
+
+
+def _engine_rows() -> dict:
+    from api import risk
+    return risk.point_rows(risk.view(None), "next_24h")
+
+
+def engine_level(lat: float | None, lon: float | None, rows: dict | None = None) -> str | None:
+    """The MCG risk engine's level for the next 24 h at the nearest MCG point within NEAR_M (live forecast);
+    None when no MCG point is that close."""
+    if lat is None or lon is None:
         return None
-    for h in risk.get("hotspots", []):
-        if h["id"] == location_id and h.get("scored"):
-            return h["windows"]["next_24h"]["level"]
-    return None
+    from api import risk
+    try:
+        hit = risk.near(lat, lon, _engine_rows() if rows is None else rows, radius_km=NEAR_M / 1000, k=1)
+    except Exception:
+        return None
+    return (hit[0]["row"] or {}).get("level", "UNAVAILABLE") if hit else None
 
 
 # ---- the report -----------------------------------------------------------------------------
@@ -283,9 +260,15 @@ def _rate_ok(reporter_id: str) -> bool:
 
 
 def forecast_vs_reality(rep: dict) -> str:
-    said = LEVEL_WORD.get(rep.get("alert_level") or "", None)
+    lv = rep.get("alert_level") or ""
     crew = DEPTH_WORD.get(rep.get("depth_class") or "", "water on the road") if rep.get("water") else "no water"
-    return f"Agrim said {said}, crew says {crew}" if said else f"Not a scored spot; crew says {crew}"
+    if lv in LEVEL_WORD:
+        return f"Risk engine said {LEVEL_WORD[lv]}, crew says {crew}"
+    if lv == "UNAVAILABLE":
+        return f"No risk assessment at the time; crew says {crew}"
+    if lv in EARLIER_WORD:
+        return f"Agrim's earlier rules said {EARLIER_WORD[lv]}, crew says {crew}"
+    return f"No MCG point within {NEAR_M} m; crew says {crew}"
 
 
 def submit(body: FieldReportIn, user: dict | None) -> dict:
@@ -336,7 +319,7 @@ def submit(body: FieldReportIn, user: dict | None) -> dict:
         "photo_taken_at": body.photo_taken_at.isoformat() if body.photo_taken_at else None,
         "photo_lat": body.photo_lat, "photo_lon": body.photo_lon,
         "model_rain_1h_mm": rain["last_1h_mm"], "model_rain_3h_mm": rain["last_3h_mm"],
-        "alert_level": alert_level(body.location_id), "reporter_id": body.reporter_id, "zone": body.zone,
+        "alert_level": engine_level(plat, plon), "reporter_id": body.reporter_id, "zone": body.zone,
         "is_demo": body.is_demo, "lang": body.lang,
     }
     try:
@@ -396,13 +379,17 @@ def get_rain_status():
 
 @router.get("/field/locations")
 def get_locations():
-    return {"locations": [{**x, "alert_level": alert_level(x["location_id"])} for x in locations()]}
+    try:
+        rows = _engine_rows()
+    except Exception:
+        rows = {}
+    return {"locations": [{**x, "alert_level": engine_level(x["lat"], x["lon"], rows)} for x in locations()]}
 
 
 @router.get("/field/context")
 def get_context(lat: float, lon: float):
     loc, d = nearest(lat, lon)
-    return {"nearest": ({**loc, "distance_m": round(d), "alert_level": alert_level(loc["location_id"])} if loc else None),
+    return {"nearest": ({**loc, "distance_m": round(d), "alert_level": engine_level(loc["lat"], loc["lon"])} if loc else None),
             "rain": rain_at(lat, lon), "rain_status": rain_status(), "near_m": NEAR_M}
 
 

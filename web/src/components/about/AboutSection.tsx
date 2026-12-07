@@ -1,11 +1,10 @@
-// The "About" area: who built it, how it did on past floods, public overrides,
-// data and assumptions, the proposed sensor network, and every source.
+// The "About" area: who built it, how risk is worked out (the MCG risk engine and how it did on past
+// storms), data and assumptions, the proposed sensor network, and every source.
 import type { AboutTab } from "../../types";
 import DataPage from "../DataPage";
 import { TextTabs } from "../ui";
 import AboutPage from "./AboutPage";
-import BacktestPage from "./BacktestPage";
-import PublicOverridesPage from "./PublicOverridesPage";
+import MethodPage from "./MethodPage";
 import SensorsPage from "./SensorsPage";
 import SourcesPage from "./SourcesPage";
 
@@ -15,8 +14,7 @@ const both = (short: string, long: string) => (
 );
 const TABS: { key: AboutTab; label: React.ReactNode }[] = [
   { key: "about", label: "About" },
-  { key: "backtest", label: "Backtest" },
-  { key: "overrides", label: both("Overrides", "Public overrides") },
+  { key: "method", label: both("Method", "How risk is worked out") },
   { key: "data", label: both("Data", "Data & assumptions") },
   { key: "sensors", label: both("Sensors", "Sensors & infrastructure") },
   { key: "sources", label: both("Sources", "Sources & credits") },
@@ -31,8 +29,7 @@ export default function AboutSection({ tab, onTab }: { tab: AboutTab; onTab: (t:
         </div>
       </div>
       {tab === "about" && <AboutPage />}
-      {tab === "backtest" && <BacktestPage />}
-      {tab === "overrides" && <PublicOverridesPage />}
+      {tab === "method" && <MethodPage />}
       {tab === "data" && <DataPage />}
       {tab === "sensors" && <SensorsPage />}
       {tab === "sources" && <SourcesPage />}

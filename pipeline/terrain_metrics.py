@@ -1,4 +1,4 @@
-"""Terrain metrics for every 30 m cell and every hotspot (inputs to the X-factor).
+"""Terrain metrics for every 30 m cell and every hotspot (geography only, not a risk score).
 
 Run from the repo root (after fetch_fabdem, fetch_landcover, fetch_gsw, fetch_osm_extended):
     python -m pipeline.terrain_metrics

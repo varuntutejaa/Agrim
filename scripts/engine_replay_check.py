@@ -8,7 +8,7 @@ This recomputes them with the engine as the API loads it (api/engine.py) and com
   A. hazard for every stored hour and weather unit;
   B. every simulator window the site can show (the 24 h from 08:30 IST, each day of the record):
      the peak level, risk and hour per hotspot from api.engine.window() against the same peak rule
-     applied to the stored hourly results.
+     applied to the stored hourly results; hotspots the engine doesn't score must be grey (UNAVAILABLE).
 
   PYTHONPATH=. .venv/bin/python scripts/engine_replay_check.py [--days N]
 writes docs/ENGINE_REPLAY_CHECK.md; exits 1 on any mismatch.
@@ -20,6 +20,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from api import engine
+from api import engine_view as view
 from pipeline.config import ROOT
 
 OUT = ROOT / "docs" / "ENGINE_REPLAY_CHECK.md"
@@ -58,14 +59,14 @@ def ref_hourly():
 
 def check_windows(days: int | None):
     ref = ref_hourly()
-    order = {k: i for i, k in enumerate(engine.LEVELS + ["UNAVAILABLE"])}
+    order = {k: i for i, k in enumerate(view.ALL_LEVELS)}
     ref["_lvl"] = ref.warning_level.map(order)
     starts = [a + timedelta(days=i) for a, b in SEASONS for i in range((b - a).days + 1)]
     if days:
         step = max(1, len(starts) // days)
         starts = starts[::step][:days] + [date(2026, 8, 23), date(2026, 8, 24)]
-    n_rows = n_windows = 0
-    level_bad, risk_bad, hour_bad, ex = 0, 0, 0, []
+    n_rows = n_windows = n_unscored = 0
+    level_bad, risk_bad, hour_bad, grey_bad, ex = 0, 0, 0, 0, []
     for d in sorted(set(starts)):
         try:
             w = engine.window(d.isoformat())
@@ -76,24 +77,36 @@ def check_windows(days: int | None):
         peak = r.sort_values(["hotspot_id", "_lvl", "risk_score"]).groupby("hotspot_id").tail(1).set_index("hotspot_id")
         n_windows += 1
         for h in w["hotspots"]:
+            hid = h["hotspot_id"]
+            if hid not in peak.index:              # the engine doesn't score it: the site must show grey
+                n_unscored += 1
+                if h["level"] != "UNAVAILABLE":
+                    grey_bad += 1
+                    ex.append((d, hid, "unscored but not grey", h["level"], None))
+                continue
             n_rows += 1
-            p = peak.loc[h["hotspot_id"]]
+            p = peak.loc[hid]
             if h["level"] != p.warning_level:
                 level_bad += 1
-                ex.append((d, h["hotspot_id"], "level", h["level"], p.warning_level))
-            if abs(h["risk"] - p.risk_score) > RISK_TOL:
+                ex.append((d, hid, "level", h["level"], p.warning_level))
+                continue
+            if h["level"] == "UNAVAILABLE":
+                continue
+            risk = h["details"]["risk"]
+            if abs(risk - p.risk_score) > RISK_TOL:
                 risk_bad += 1
-                ex.append((d, h["hotspot_id"], "risk", h["risk"], p.risk_score))
+                ex.append((d, hid, "risk", risk, p.risk_score))
             # The peak hour: the engine's own hourly row at our hour must have the same level and risk
             # (several hours can tie, e.g. all GREEN at risk 0).
-            at = pd.Timestamp(h["peak_at"]).tz_convert("UTC")
-            row = r[(r.hotspot_id == h["hotspot_id"]) & (r.prediction_time_utc == at)]
-            if row.empty or row.warning_level.iloc[0] != h["level"] or abs(row.risk_score.iloc[0] - h["risk"]) > RISK_TOL:
+            at = pd.Timestamp(h["details"]["peak_hour"]).tz_convert("UTC")
+            row = r[(r.hotspot_id == hid) & (r.prediction_time_utc == at)]
+            if row.empty or row.warning_level.iloc[0] != h["level"] or abs(row.risk_score.iloc[0] - risk) > RISK_TOL:
                 hour_bad += 1
-                ex.append((d, h["hotspot_id"], "peak hour", h["peak_at"], None))
+                ex.append((d, hid, "peak hour", h["details"]["peak_hour"], None))
     return {"windows": n_windows, "rows": n_rows, "level_bad": level_bad, "risk_bad": risk_bad, "hour_bad": hour_bad,
+            "unscored": n_unscored, "grey_bad": grey_bad,
             "examples": ex[:10], "unavailable_hours": int((ref.warning_level == "UNAVAILABLE").sum()),
-            "ok": n_rows > 0 and level_bad == risk_bad == hour_bad == 0}
+            "ok": n_rows > 0 and level_bad == risk_bad == hour_bad == grey_bad == 0}
 
 
 def demo_table():
@@ -126,16 +139,20 @@ def main():
          f"hotspot-windows: {wn['rows']:,}.",
          f"- Peak warning level differs: {wn['level_bad']}. Peak risk differs by more than {RISK_TOL:.2f}: {wn['risk_bad']}. "
          f"Peak hour not an equal-worst hour in the engine's file: {wn['hour_bad']}.",
+         f"- Listed hotspots the engine doesn't score (no checked location, so no vulnerability): "
+         f"{wn['unscored']:,} hotspot-windows, all shown grey (Information unavailable): "
+         f"{'yes' if wn['grey_bad'] == 0 else 'no, ' + str(wn['grey_bad']) + ' not grey'}.",
          f"- Hours rated UNAVAILABLE in the engine's file: {wn['unavailable_hours']} (the engine's peak rule ranks "
          "UNAVAILABLE above RED, so a window with a missing hour would show as unavailable; none do).", ""]
     if wn["examples"]:
         L += ["Examples:", ""] + [f"- {x}" for x in wn["examples"]] + [""]
     L += ["## The demo day", "",
           "`/engine/at?date=2026-08-23` (what the simulator shows on 23 Aug 2026):", "",
-          "| Window | RED | ORANGE | YELLOW | GREEN |", "|---|---|---|---|---|"]
+          "| Window | Severe (RED) | High (ORANGE) | Moderate (YELLOW) | Low (GREEN) | Information unavailable (grey) |",
+          "|---|---|---|---|---|---|"]
     for k, c in demo.items():
         L.append(f"| {'next 24 h (23 Aug 08:30 to 24 Aug 08:30)' if k == 'next_24h' else 'day 2 (24 Aug 08:30 to 25 Aug 08:30)'} "
-                 f"| {c['RED']} | {c['ORANGE']} | {c['YELLOW']} | {c['GREEN']} |")
+                 f"| {c['RED']} | {c['ORANGE']} | {c['YELLOW']} | {c['GREEN']} | {c['UNAVAILABLE']} |")
     L += ["", "## What this does and does not show", "",
           "- It shows the website serves the engine's results unchanged: same model files, same features, same "
           "formula (risk = hazard × (0.4 + 0.6 × V/100)), same warning matrix, same peak rule.",

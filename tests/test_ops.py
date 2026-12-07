@@ -1,65 +1,73 @@
-"""MCG desk checks.
+"""MCG desk checks: orders from the MCG risk engine, and the checklist.
 
-Orders need no database. The override/feedback/checklist tests run against
-the Neon database in DATABASE_URL, inside a throwaway schema that is dropped
-afterwards, so the real tables are never touched. They are skipped if
+Orders need no database. The checklist tests run against the Neon database in DATABASE_URL, inside a
+throwaway schema that is dropped afterwards, so the real tables are never touched. They are skipped if
 DATABASE_URL is not set.
 """
+from datetime import datetime
+
 import pytest
 
-from model.orders import build_orders
-from model.simulate import run_storm
-
-KNOWN = {"H002", "H003"}
+from api import engine, risk
+from api.orders import build_orders
 
 
-def test_orders_dry_day_says_no_action():
-    o = build_orders(run_storm(0, 0, 0), exercise=True)
-    assert o["items"] == [] and "No pump moves needed" in o["text"]
+def replay():
+    return engine.at("2026-08-23")
 
 
-def test_orders_storm_lists_red_first_with_deadlines():
-    o = build_orders(run_storm(120, 30, 40), exercise=True)
-    assert o["text"].startswith("[EXERCISE]")
-    assert o["items"] and all(i["t12"] < i["t3"] < i["onset"] < i["t24"] for i in o["items"])
-    assert all(len(s["text"]) <= 160 for s in o["sms"])
+def test_orders_on_a_dry_window_say_no_action_and_name_the_unassessed():
+    o = build_orders(replay(), window="next_24h", exercise=True)
+    assert o["items"] == [] and o["sms"] == [] and o["available"] is True
+    assert o["text"].startswith("[EXERCISE: simulator replay] AGRIM ORDERS (MCG flood-risk engine)")
+    assert "No rain-driven action needed. All 131 assessed spots here are low risk." in o["text"]
+    assert "24 listed spots here can't be assessed" in o["text"]
+
+
+def test_orders_follow_the_engines_levels_and_actions():
+    v = replay()
+    o = build_orders(v, window="day_2", exercise=True)
+    counts = v["windows"]["day_2"]["counts"]
+    assert o["counts"] == counts
+    assert sum(1 for i in o["items"] if i["level"] == "ORANGE") == counts["ORANGE"] == 59
+    assert sum(1 for i in o["items"] if i["level"] == "YELLOW") == counts["YELLOW"] == 55
+    assert all(i["action"] == v["actions"][i["level"]] for i in o["items"])        # the engine's own MCG action
+    assert all(i["t12"] < i["t3"] < i["onset"] < i["t24"] for i in o["items"])
+    assert all(len(s["text"]) <= 160 and s["text"].startswith("EXERCISE AGRIM") for s in o["sms"])
+    text = o["text"]
+    assert text.index("HIGH (Orange), 59 spots") < text.index("MODERATE (Yellow), 55 spots")
+    assert "GREEN" not in {i["level"] for i in o["items"]}
 
 
 def test_orders_filter_by_zone():
-    o = build_orders(run_storm(120, 30, 40), zone="Nowhere", exercise=True)
-    assert o["items"] == []
+    v = replay()
+    o = build_orders(v, zone="Nowhere", window="day_2", exercise=True)
+    assert o["items"] == [] and "No spots in this zone." in o["text"]
+    z = o["zones"][0]
+    one = build_orders(v, zone=z, window="day_2", exercise=True)
+    assert one["items"] and all(i["zone"] == z for i in one["items"])
 
 
-def test_override_applies_and_revokes(ops_db):
-    ops = ops_db
-    result = run_storm(0, 0, 0)          # all green
-    o = ops.create_override("Asha", "H002", "red", "Drain blocked, seen on site", 24, True, "green", "exercise", KNOWN)
-    applied = ops.apply_overrides(run_storm(0, 0, 0), is_exercise=True)
-    h = next(x for x in applied["hotspots"] if x["id"] == "H002")
-    assert h["windows"]["next_24h"]["level"] == "red" and h["windows"]["next_24h"]["model_level"] == "green"
-    assert applied["meta"]["counts"]["next_24h"]["red"] == result["meta"]["counts"]["next_24h"]["red"] + 1
-    # Exercise overrides never touch live results.
-    live = ops.apply_overrides(run_storm(0, 0, 0), is_exercise=False)
-    assert next(x for x in live["hotspots"] if x["id"] == "H002")["windows"]["next_24h"]["level"] == "green"
-    ops.revoke_override(o["id"], "Asha")
-    again = ops.apply_overrides(run_storm(0, 0, 0), is_exercise=True)
-    assert next(x for x in again["hotspots"] if x["id"] == "H002")["windows"]["next_24h"]["level"] == "green"
+def test_orders_without_an_assessment_are_not_an_all_clear():
+    grey = risk._empty(None, "No forecast newer than 14 h could be loaded")
+    o = build_orders(grey, window="next_24h")
+    assert o["available"] is False and o["items"] == []
+    assert "NO RISK ASSESSMENT right now" in o["text"] and "not an all-clear" in o["text"]
+    assert "low risk" not in o["text"].lower()
 
 
-def test_override_needs_name_and_reason(ops_db):
-    with pytest.raises(ops_db.OpsError):
-        ops_db.create_override("A", "H002", "red", "short", 24, True, None, None, KNOWN)
-
-
-def test_feedback_and_checklist(ops_db):
-    f = ops_db.create_feedback("Asha", "H003", "2025-07-31", True, "knee", 3, "Pump arrived late", KNOWN)
-    assert f["flooded"] is True and f["depth"] == "knee"
-    with pytest.raises(ops_db.OpsError):
-        ops_db.create_feedback("Asha", "H003", "2999-01-01", False, None, None, None, KNOWN)
-    ops_db.set_check("exercise", "Unassigned", "H003", "pump_moved", True, "Asha")
-    ops_db.set_check("exercise", "Unassigned", "H003", "pump_moved", False, "Ravi")   # upsert, not duplicate
+def test_checklist_ticks_upsert(ops_db):
+    ops_db.set_check("exercise", "3", "17", "pump_moved", True, "Asha")
+    ops_db.set_check("exercise", "3", "17", "pump_moved", False, "Ravi")      # upsert, not duplicate
     ticks = ops_db.checklist("exercise")
     assert len(ticks) == 1 and ticks[0]["done"] is False and ticks[0]["officer"] == "Ravi"
+    with pytest.raises(ops_db.OpsError):
+        ops_db.set_check("exercise", "3", "17", "made_up_item", True, "Asha")
+    key = f"live:{datetime.now().date().isoformat()}"
+    ops_db.set_check(key, "3", "", "list_issued", True, "Asha")
+    assert ops_db.checklist(key)[0]["item"] == "list_issued"
+    ops_db.reset_exercise()
+    assert ops_db.checklist("exercise") == [] and ops_db.checklist(key)                # drills reset, live kept
 
 
 def test_live_writes_need_an_officer_drills_need_a_dashboard_role(monkeypatch):
@@ -77,20 +85,3 @@ def test_live_writes_need_an_officer_drills_need_a_dashboard_role(monkeypatch):
         with pytest.raises(HTTPException) as e:
             main._desk_guard(who, live=live)
         assert e.value.status_code == code
-
-
-def test_red_to_green_needs_a_second_officer(ops_db):
-    ops = ops_db
-    o = ops.create_override("Asha", "H002", "green", "Drain cleared and checked on site", 24, True, "red", "exercise",
-                            KNOWN, requested_by="resident or RWA")
-    assert o["needs_approval"] is True and o["requested_by"] == "resident or RWA"
-    assert "H002" not in ops.active_overrides(True)            # not applied until signed off
-    with pytest.raises(ops.OpsError):
-        ops.approve_override(o["id"], " asha ")                # the same officer can't sign it off
-    ops.approve_override(o["id"], "Ravi")
-    assert ops.active_overrides(True)["H002"]["approved_by"] == "Ravi"
-    amber = ops.create_override("Asha", "H003", "amber", "Pump already on site, checked", 24, True, "red", "exercise", KNOWN)
-    assert amber["needs_approval"] is False                    # only Red to Green needs a second officer
-    with pytest.raises(ops.OpsError):
-        ops.create_override("Asha", "H003", "green", "Some long enough reason", 24, True, "amber", "exercise", KNOWN,
-                            requested_by="the mayor")          # unknown requester

@@ -49,19 +49,3 @@ def test_export_then_import(tmp_path, monkeypatch):
     assert sum(r["status"] == "pending" for r in after.values()) == len(pending) - 2
     added = list(csv.DictReader(open(incidents)))
     assert len(added) == 1 and added[0]["notes"] == f"candidate #{out[0]['id']}"
-
-
-def test_backtest_keeps_unreviewed_reports_apart(monkeypatch):
-    """The published result uses reviewed reports only; pending news reports come
-    separately, labelled unreviewed, and stop being previewed once reviewed."""
-    monkeypatch.setenv("DATABASE_URL", "")
-    from api import main
-    out = main.backtest()
-    p = out["unreviewed_preview"]
-    assert out["reviewed_only"] is True
-    if out["candidates_pending"]:
-        assert p["reviewed"] is False and p["label"].startswith("Unreviewed")
-        assert p["caught"] + p["missed"] == p["n"]
-        assert all(d["caught"] + d["missed"] > 0 for d in p["days"])
-    else:
-        assert p is None

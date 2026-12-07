@@ -14,19 +14,19 @@ const A = ({ href, children }: { href: string; children: ReactNode }) => (
 const TODAY_VS_AGRIM: { topic: string; today: ReactNode; agrim: string }[] = [
   { topic: "Where it floods",
     today: <>A graded list of 159 hotspots, made before the monsoon (<A href={TRIB_159}>Tribune, Apr 2026</A>)</>,
-    agrim: "The same list, ranked again before every storm from forecast rain, terrain and drainage" },
+    agrim: "MCG's own list of 155 spots, each rated again before every storm by one risk engine: rain ahead times each spot's vulnerability" },
   { topic: "When to act",
     today: <>155 points watched round the clock, an officer for each; the control room learns of flooding from field reports and complaints (<A href={TRIB_WATCH}>Tribune, Jul 2026</A>)</>,
-    agrim: "A ranked Red and Amber list 24 hours before the rain, with a T-24 to T+24 checklist per zone" },
+    agrim: "Spots at Moderate, High or Severe risk 24 to 48 hours ahead, with a T-24 to T+24 checklist per zone" },
   { topic: "Pumps",
     today: <>141 heavy-duty pumps and 77 suction tankers (<A href={LOK_SABHA}>Lok Sabha reply</A>)</>,
-    agrim: "Orders say which spots get a pump first (Red) and which keep one on standby (Amber)" },
+    agrim: "Orders follow the engine's level: pumps running at Severe spots, pre-positioned at High, confirmed at Moderate" },
   { topic: "Drains",
     today: <>544 km of drains desilted (<A href={LOK_SABHA}>Lok Sabha reply, Aug 2025</A>)</>,
-    agrim: "Critical points: the outfalls that relieve the most hotspots, to clear first" },
+    agrim: "MCG's recorded cause at each spot (silted or blocked drain, no drainage, low-lying) is part of its vulnerability" },
   { topic: "After the storm",
     today: <>Lists of waterlogged locations, such as 154 after one storm (<A href={TRIB_154}>Tribune, May 2025</A>)</>,
-    agrim: "A report per hotspot, flooded or clear, which builds a public scorecard and the data to train the model" },
+    agrim: "A field report per spot, flooded or clear: the ground truth the engine still needs to be validated against" },
 ];
 
 export default function AboutPage() {
@@ -36,14 +36,17 @@ export default function AboutPage() {
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-12 md:grid-cols-[minmax(0,1fr)_360px]">
         <section className="max-w-[65ch] space-y-5 text-[16px] leading-[1.7] text-ink-2">
           <p>
-            India's weather services forecast rain. Agrim takes the next step: it forecasts which of Gurugram's waterlogging
-            hotspots will flood in the next 24 to 48 hours, says how sure it is, and turns that into orders for the
-            Municipal Corporation of Gurugram's crews, following their monsoon SOP.
+            India's weather services forecast rain. Agrim takes the next step: for each waterlogging spot on the Municipal
+            Corporation of Gurugram's monsoon list, it rates the risk of waterlogging in the next 24 hours and the 24 hours
+            after, says why in plain words, and turns that into orders for MCG's crews, following their monsoon SOP.
           </p>
           <p>
-            It runs on public data today: three global weather models, each hotspot's rain record since 2018, elevation,
-            mapped drains and land cover. It's built to take MCG's own data (the full hotspot list, post-storm records and
-            rain gauges) the day it's shared. What it needs and why is on the Data & assumptions page.
+            One risk engine does this everywhere on the site, the MCG flood-risk engine: forecast rain from three global
+            weather models (ECMWF, GFS, ICON) with the recent rain and soil moisture, an Isolation Forest that spots unusual
+            rain, and each spot's vulnerability from its terrain, built-up land and MCG's recorded cause. Its levels are
+            relative severity, not chances of flooding, and the live outlook is experimental: it has not yet been validated
+            against enough real flooding. How it works is on the "How risk is worked out" page; what MCG data would add is on
+            the Data & assumptions page.
           </p>
           <p>
             Two rules shaped it: never present anything made up as real, and say plainly what the system can't do yet.
@@ -53,7 +56,7 @@ export default function AboutPage() {
           <h2 className="h-sub">Team</h2>
           <p className="mt-4 text-[22px] font-display font-medium leading-tight tracking-[-0.02em]">Varun Tuteja</p>
           <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
-            Solo builder: product and design, data pipeline and drainage model, risk model, API, web app and deployment.
+            Solo builder: product and design, data pipeline, the MCG flood-risk engine, API, web app and deployment.
           </p>
           <p className="mt-3 text-[14px] leading-relaxed text-ink-2">AI tools used for research, drafting and code: Claude (Anthropic).</p>
           <div className="mt-5 space-y-2 border-t border-rule pt-4 text-[14px]">

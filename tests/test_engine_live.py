@@ -1,5 +1,5 @@
 """The MCG risk engine on live forecasts (api/engine_live.py). No network: Open-Meteo is replaced."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
@@ -25,16 +25,42 @@ def om_rows(rain_at: dict | None = None, soil=0.4, drop: set | None = None) -> p
     return pd.concat(out, ignore_index=True)
 
 
-def fake(rain_at=None, drop=None):
-    hours = L.to_engine_hours(om_rows(rain_at, drop=drop))
-    return lambda: ({m: hours for m in L.MODELS}, "test")
+def raw_answer(rain_at=None, drop=None) -> list:
+    """Open-Meteo's JSON for the 5 cells, as fetch_raw() returns it."""
+    rows = om_rows(rain_at, drop=drop)
+    out = []
+    for c in L.cells():
+        g = rows[rows.weather_grid_id == c["id"]]
+        h = {"time": g.time.dt.strftime("%Y-%m-%dT%H:%M").tolist(), f"{L.SOIL_VAR}_{L.SOIL_MODEL}": g.soil.tolist()}
+        for m in L.MODELS:
+            h[f"precipitation_{m}"] = [None if v != v else v for v in g.precip.tolist()]
+        out.append({"hourly": h})
+    return out
+
+
+def serve(monkeypatch, rain_at=None, drop=None, at=NOW):
+    """Open-Meteo answers with this forecast, fetched at `at`."""
+    data = raw_answer(rain_at, drop)
+    monkeypatch.setattr(L, "fetch_raw", lambda: (data, "test-host"))
+    monkeypatch.setattr(L, "_utcnow", lambda: at)
+
+
+def refuse(monkeypatch):
+    def down():
+        raise RuntimeError("Open-Meteo didn't answer (HTTPError)")
+    monkeypatch.setattr(L, "fetch_raw", down)
 
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     L._cache.clear()
+    monkeypatch.setattr(L, "stored", lambda: None)          # never the real database
     yield
     L._cache.clear()
+
+
+def rows(r, k="next_24h"):
+    return r["windows"][k]["hotspots"]
 
 
 def test_open_meteo_rain_is_moved_to_the_engines_hour():
@@ -64,83 +90,75 @@ def test_calibration_keeps_dry_hours_dry_and_missing_hours_missing():
 
 
 def test_dry_forecast_is_all_green_with_history_and_flags(monkeypatch):
-    monkeypatch.setattr(L, "fetch_forecast", fake())
+    serve(monkeypatch)
     r = L.live(NOW)
-    assert r["kind"] == "forecast" and r["issued_at"] == "2026-08-23T09:30:00+05:30"
+    assert r["mode"] == "forecast" and r["available"] is True and r["issued_at"] == "2026-08-23T09:30:00+05:30"
     nxt, d2 = r["windows"]["next_24h"], r["windows"]["day_2"]
     assert (nxt["start"], nxt["end"], d2["end"]) == ("2026-08-23T10:30:00+05:30", "2026-08-24T10:30:00+05:30", "2026-08-25T10:30:00+05:30")
-    assert nxt["counts"]["GREEN"] == d2["counts"]["GREEN"] == 131
+    for w in (nxt, d2):
+        assert w["counts"]["GREEN"] == 131 and w["counts"]["UNAVAILABLE"] == 24 and len(w["hotspots"]) == 155
     assert all(m["history_hours"] >= 168 for m in r["inputs"].values())
-    h = nxt["hotspots"][0]
-    assert set(h["models"]) == set(L.MODELS) and "weather_qc:forecast" in h["flags"]
+    h = next(x for x in rows(r) if x["level"] == "GREEN")
+    assert set(h["details"]["models"]) == set(L.MODELS) and "weather_qc:forecast" in h["details"]["flags"]
+    assert h["peak_at"] is None and h["onset_at"] is None                  # times only for Moderate or worse
+    grey = [x for x in rows(r) if x["level"] == "UNAVAILABLE"]
+    assert {x["details"]["unavailable"] for x in grey} == {"not_scored_unverified_coordinates", "not_scored_missing_coordinates"}
     assert any("not been validated" in c for c in r["caveats"]) and "not a probability" in r["disclaimer"]
-    assert len(r["not_assessable"]) == 24
+    assert r["assessable"] == 131 and r["hotspots_total"] == 155
 
 
 def test_a_forecast_storm_raises_levels_in_its_window_only(monkeypatch):
     storm = {f"2026-08-24T{h:02d}:00Z": 25.0 for h in range(12, 17)}         # 125 mm on day 2 (prediction times)
-    monkeypatch.setattr(L, "fetch_forecast", fake(storm))
+    serve(monkeypatch, storm)
     r = L.live(NOW)
     assert r["windows"]["next_24h"]["counts"]["GREEN"] == 131
     d2 = r["windows"]["day_2"]["counts"]
     assert d2["RED"] + d2["ORANGE"] > 0
-    worst = max(r["windows"]["day_2"]["hotspots"], key=lambda h: L.ORDER.index(h["level"]))
-    assert worst["level"] == worst["level_max"]                             # three identical models agree
-    assert all(v["peak_at"].startswith("2026-08-24") for v in worst["models"].values())
+    worst = rows(r, "day_2")[0]                                             # most serious first
+    assert worst["level"] in ("RED", "ORANGE") and worst["level"] == worst["details"]["level_max"]   # identical models agree
+    assert all(v["peak_at"].startswith("2026-08-24") for v in worst["details"]["models"].values())
+    assert worst["peak_at"].startswith("2026-08-24") and worst["onset_at"] <= worst["peak_at"]
+    assert worst["rain"]["basis"] == "forecast" and worst["rain"]["max_mm"] >= 100
+    assert [x["code"] for x in worst["reasons"]][:1] in (["burst"], ["long_rain"], ["unusual"])
 
 
 def test_missing_hours_are_not_filled(monkeypatch):
-    """A missing hour leaves every 7-day total that spans it unknown: those hours aren't scored."""
-    monkeypatch.setattr(L, "fetch_forecast", fake(drop={f"2026-08-20T{h:02d}:00Z" for h in range(0, 6)}))
+    """A missing hour leaves every 7-day total that spans it unknown: those hours aren't scored, and a
+    window that is only partly known is never called low risk."""
+    serve(monkeypatch, drop={f"2026-08-20T{h:02d}:00Z" for h in range(0, 6)})
     r = L.live(NOW)
-    assert r["windows"]["next_24h"]["counts"]["UNAVAILABLE"] == r["windows"]["day_2"]["counts"]["UNAVAILABLE"] == 131
+    assert r["windows"]["next_24h"]["counts"]["UNAVAILABLE"] == r["windows"]["day_2"]["counts"]["UNAVAILABLE"] == 155
     L._cache.clear()
-    monkeypatch.setattr(L, "fetch_forecast", fake(drop={"2026-08-23T12:00Z"}))     # one hour inside the window
-    h = L.live(NOW)["windows"]["next_24h"]["hotspots"][0]
-    assert h["models"]["ecmwf_ifs"]["hours"] == 7 and "hours_missing" in h["flags"]
+    serve(monkeypatch, drop={"2026-08-23T12:00Z"})                         # one hour inside the window
+    h = next(x for x in rows(L.live(NOW)) if x["details"].get("models"))
+    assert h["level"] == "UNAVAILABLE"                                    # dry where known, but not "low risk"
+    assert all(0 < v["hours"] < 24 for v in h["details"]["models"].values())
 
 
-def test_a_failed_refresh_serves_the_last_result_marked_stale(monkeypatch):
-    monkeypatch.setattr(L, "fetch_forecast", fake())
+def test_a_failed_refresh_keeps_scoring_the_last_forecast_until_it_is_too_old(monkeypatch):
+    serve(monkeypatch)
     L.live(NOW)
+    refuse(monkeypatch)
+    later = L.live(NOW + timedelta(hours=2))
+    assert later["available"] is True and later["data_age_hours"] == 2.0
+    assert later["issued_at"] == "2026-08-23T11:30:00+05:30"               # windows move on with the clock
+    L._cache.pop("fail_at", None)
+    old = L.live(NOW + timedelta(hours=15))                                # past FRESH_MAX: grey, never green
+    assert old["available"] is False and old["stale"] is True
+    assert {w["counts"]["UNAVAILABLE"] for w in old["windows"].values()} == {155}
 
-    def down():
-        raise RuntimeError("Open-Meteo didn't answer")
-    monkeypatch.setattr(L, "fetch_forecast", down)
-    r = L.live(NOW.replace(hour=6))
-    assert r["stale"] is True and r["issued_at"] == "2026-08-23T09:30:00+05:30"
-    L._cache.clear()
-    with pytest.raises(RuntimeError):
-        L.live(NOW)
 
-
-def test_sathi_gets_the_live_engine_only_once_it_has_run(monkeypatch):
+def test_sathi_reads_the_live_engine(monkeypatch):
     from api import sathi
-    assert sathi.live_engine_sheet() == []                                  # never waits for a forecast fetch
-    monkeypatch.setattr(L, "fetch_forecast", fake())
-    L.live(NOW)
-    lines = sathi.live_engine_sheet()
-    assert lines[0].startswith("MCG RISK ENGINE, FORECAST") and "unvalidated" in lines[0]
-    assert lines[1].startswith("- next 24 h: RED 0, ORANGE 0, YELLOW 0, GREEN 131")
-
-
-def raw_answer(rain_at=None) -> list:
-    """Open-Meteo's JSON for the 5 cells, as fetch_raw() returns it."""
-    rows = om_rows(rain_at)
-    out = []
-    for c in L.cells():
-        g = rows[rows.weather_grid_id == c["id"]]
-        h = {"time": g.time.dt.strftime("%Y-%m-%dT%H:%M").tolist(), f"{L.SOIL_VAR}_{L.SOIL_MODEL}": g.soil.tolist()}
-        for m in L.MODELS:
-            h[f"precipitation_{m}"] = g.precip.tolist()
-        out.append({"hourly": h})
-    return out
+    serve(monkeypatch)
+    lines = sathi.risk_sheet(L.live(NOW), None)
+    assert lines[0].startswith("RISK: MCG flood-risk engine, LIVE FORECAST") and "Experimental" in lines[0]
+    assert "not probabilities" in lines[0]
+    assert "Severe 0, High 0, Moderate 0, Low 131, no assessment 24 (of 155 MCG spots)" in lines[1]
 
 
 def test_when_open_meteo_refuses_the_server_scores_the_scheduled_jobs_copy(monkeypatch):
-    def refused():
-        raise RuntimeError("Open-Meteo didn't answer (HTTPError)")
-    monkeypatch.setattr(L, "fetch_forecast", refused)
+    refuse(monkeypatch)
     storm = {f"2026-08-24T{h:02d}:00Z": 25.0 for h in range(12, 17)}
     saved = {"fetched_at": "2026-08-22T23:40:00+00:00", "host": "api.open-meteo.com", "data": raw_answer(storm)}
     monkeypatch.setattr(L, "stored", lambda: saved)
@@ -148,11 +166,9 @@ def test_when_open_meteo_refuses_the_server_scores_the_scheduled_jobs_copy(monke
     assert "scheduled job" in r["source"] and "23 Aug 05:10" in r["source"]
     assert r["windows"]["next_24h"]["start"] == "2026-08-23T10:30:00+05:30"   # windows from now, not from the fetch
     assert r["windows"]["day_2"]["counts"]["ORANGE"] + r["windows"]["day_2"]["counts"]["RED"] > 0
-    L._cache.clear()
-    monkeypatch.setattr(L, "stored", lambda: {**saved, "fetched_at": "2026-08-22T04:00:00+00:00"})   # 24 h old: too old
-    with pytest.raises(RuntimeError):
-        L.live(NOW)
-    L._cache.clear()
-    monkeypatch.setattr(L, "stored", lambda: None)
-    with pytest.raises(RuntimeError):
-        L.live(NOW)
+    for old in ({**saved, "fetched_at": "2026-08-22T04:00:00+00:00"}, None):  # 24 h old, or no copy: grey everywhere
+        L._cache.clear()
+        monkeypatch.setattr(L, "stored", lambda old=old: old)
+        r = L.live(NOW)
+        assert r["available"] is False and r["unavailable_reason"]
+        assert all(h["level"] == "UNAVAILABLE" for w in r["windows"].values() for h in w["hotspots"])

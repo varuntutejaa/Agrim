@@ -1,122 +1,145 @@
 // One screen that tells a first-time visitor (or a judge) what Agrim is and where to go.
-// The hero carries the product itself: today's live forecast as a board, over a decorative
-// drawing of rain on the city. Below: the numbers (all live), a tour of the app with real
-// screenshots, and the ways in. Nothing simulated. Motion stops for "reduce motion" visitors.
+// The hero carries the product itself: the MCG risk engine's outlook as a board (live, or in
+// simulator mode a historical storm replay), over a decorative drawing of rain on the city.
+// Below: live cards, the numbers, a tour of the app with real screenshots, and the ways in.
+// Motion stops for "reduce motion" visitors.
 import { useEffect, useState } from "react";
-import { fetchMcgPoints, fetchPosts } from "../live/api";
-import { SIM_LABEL, useSim } from "../sim";
-import type { HotspotRisk, RiskLevel, RiskResult, View } from "../types";
-import { LEVEL_BG, LEVEL_LABEL } from "../risk";
-import { t } from "../i18n";
+import { type EngineState, type Level, type Row, LEVELS, RANK, SHORT, STATUS, byMcgId, countPoints, fmtIst, label, rainText, windowName } from "../engine";
+import { type McgPoint, fetchMcgPoints, fetchPosts } from "../live/api";
+import { SIM_LABEL } from "../sim";
+import type { View } from "../types";
 import HeroScene from "./home/HeroScene";
 import LiveNow from "./home/LiveNow";
 import PlaceSearch from "./PlaceSearch";
 import Tour, { type TourStep } from "./home/Tour";
 import { CountUp, Reveal, useInView } from "./home/motion";
 
-export type MapOpen = { hotspot?: string };
+export type MapOpen = { point?: string };
 type Props = {
-  risk: RiskResult | null; ageHours: number | null; stored: boolean;
-  go: (v: View, tab?: "backtest" | "data" | "sources") => void;
+  engine: EngineState;
+  go: (v: View, tab?: "method" | "data" | "sources") => void;
   openMap: (o: MapOpen) => void;
 };
 
 const BOARD_ROWS = 4;
 const MORE = "row-btn whitespace-nowrap border-b border-rule py-4 text-[15px] font-medium underline decoration-1 underline-offset-[0.2em] md:pr-4";
 
-function Status({ level }: { level: RiskLevel }) {
-  return <span className={`status status--${level}`}>{LEVEL_LABEL[level]}</span>;
+function Status({ level }: { level: Level }) {
+  return <span className={`status ${STATUS[level]}`}>{label(level)}</span>;
 }
 
-/** Today's forecast as a board: counts that count up, then the hotspots most at risk (each opens on the map). */
-function Board({ risk, ageHours, stored, openMap }: { risk: RiskResult | null; ageHours: number | null; stored: boolean; openMap: Props["openMap"] }) {
+/** The MCG points, once (the board, the numbers and the live card all count them). */
+function useMcgPoints() {
+  const [pts, setPts] = useState<McgPoint[] | null>(null);
+  useEffect(() => { fetchMcgPoints().then((f) => setPts(f.points)).catch(() => {}); }, []);
+  return pts;
+}
+
+/** The engine's outlook as a board: points per level (counting up), then the most serious spots (each opens on the map). */
+function Board({ engine, points, openMap }: { engine: EngineState; points: McgPoint[] | null; openMap: Props["openMap"] }) {
   const [ref, seen] = useInView<HTMLElement>();
-  const sim = useSim();
-  const c = risk?.meta.counts.next_24h;
-  const rows = (risk?.hotspots ?? []).filter((h): h is Extract<HotspotRisk, { scored: true }> => h.scored).slice(0, BOARD_ROWS);
-  const updated = risk && new Date(risk.meta.generated_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-  const old = !sim && ageHours !== null && ageHours > 12;
-  const ago = ageHours !== null ? t("en").ago(ageHours) : "";
-  const live = risk && !old && !stored;
+  const { view, error, sim } = engine;
+  const ids = (points ?? []).map((p) => p.id);
+  const c = view && points ? countPoints(ids, view.windows.next_24h.hotspots) : null;
+  const c2 = view && points ? countPoints(ids, view.windows.day_2.hotspots) : null;
+  // The most serious spots over both windows, with the window each is worst in.
+  const worst = new Map<number, { r: Row; k: "next_24h" | "day_2" }>();
+  for (const k of ["next_24h", "day_2"] as const) {
+    for (const r of view?.windows[k].hotspots ?? []) {
+      const had = worst.get(r.hotspot_id);
+      if (RANK[r.level] >= RANK.YELLOW && (!had || RANK[r.level] > RANK[had.r.level])) worst.set(r.hotspot_id, { r, k });
+    }
+  }
+  const rows = [...worst.values()].sort((a, b) => RANK[b.r.level] - RANK[a.r.level] || (b.r.details.risk ?? 0) - (a.r.details.risk ?? 0)).slice(0, BOARD_ROWS);
+  const ok = view?.available;
   return (
-    <figure ref={ref} className="plate relative z-10 m-0 w-full" aria-label="Today's forecast board">
+    <figure ref={ref} className="plate relative z-10 m-0 w-full" aria-label="Flood risk board">
       <div className="flex items-baseline justify-between gap-4 border-b border-ink-rule px-5 py-4">
         <span className="flex items-center gap-2.5 text-[18px] font-display font-medium tracking-[-0.02em]">
           {sim ? <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent-2" aria-hidden />
-            : live && <span className="live-dot inline-block h-2.5 w-2.5 rounded-full bg-dot-green" aria-hidden />}
-          {sim ? `Replay · ${SIM_LABEL.en}` : risk && (old || stored) ? `Forecast of ${updated}` : "Today, next 24 h"}
+            : ok && <span className="live-dot inline-block h-2.5 w-2.5 rounded-full bg-dot-green" aria-hidden />}
+          {sim ? `Historical storm replay · ${SIM_LABEL.en}` : view && !ok ? "Risk information unavailable" : "Today, next 24 h"}
         </span>
         <span className="text-[13px] text-paper-dim">Gurugram</span>
       </div>
-      {c ? (
+      {c && c2 && view ? (
         <>
-          <dl className="m-0 grid grid-cols-3 border-b border-ink-rule">
-            {(["red", "amber", "green"] as const).map((l) => (
-              <div key={l} className="border-l border-ink-rule px-5 py-3 first:border-l-0">
-                <dt className="flex items-center gap-2 text-[13px] text-paper-dim">
-                  <span className={`inline-block h-2 w-2 rounded-full ${LEVEL_BG[l]}`} aria-hidden />
-                  {l === "red" ? "high" : l === "amber" ? "medium" : "low"}
+          {/* In the replay the header names the storm, so say which window the counts are for. */}
+          {sim && <p className="border-b border-ink-rule px-5 py-1.5 text-[12.5px] font-medium text-ink-2">{windowName("next_24h", sim)}</p>}
+          <dl className="m-0 grid grid-cols-5 border-b border-ink-rule">
+            {LEVELS.map((l) => (
+              <div key={l} className="border-l border-ink-rule px-3 py-3 first:border-l-0">
+                <dt className="flex items-center gap-1.5 text-[12.5px] text-paper-dim">
+                  <span className={`status ${STATUS[l]} !min-h-0 !border-0 !bg-transparent !p-0 !text-[12.5px] !font-medium`}>{SHORT[l].en}</span>
                 </dt>
-                <dd className="m-0 mt-1 text-[40px] font-display font-medium leading-none tracking-[-0.02em] text-ink">
+                <dd className="m-0 mt-1 text-[32px] font-display font-medium leading-none tracking-[-0.02em] text-ink">
                   <CountUp to={c[l]} run={seen} />
                 </dd>
               </div>
             ))}
           </dl>
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="text-[13px] text-paper-dim">
-                <th scope="col" className="px-5 pb-2 pt-3 font-medium">Hotspot</th>
-                <th scope="col" className="pb-2 pt-3 text-right font-medium">Rain</th>
-                <th scope="col" className="px-5 pb-2 pt-3 text-right font-medium">Risk</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((h) => {
-                const w = h.windows.next_24h;
-                const open = () => openMap({ hotspot: h.id });
-                return (
-                  <tr key={h.id} className="board-row border-t border-ink-rule" tabIndex={0} onClick={open}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}
-                    aria-label={`${h.name}: open on the map`}>
-                    <td className="px-5 py-2.5 text-[15px] font-medium">{h.name}</td>
-                    <td className="figure whitespace-nowrap py-2.5 text-right text-[18px]">
-                      {w.rain.rain_24h.toFixed(0)}{" "}<span className="text-[13px] font-medium text-paper-dim">mm</span>
-                    </td>
-                    <td className="px-5 py-2.5 text-right"><Status level={w.level} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <figcaption className={`border-t border-ink-rule px-5 py-3 text-[13px] ${old || stored ? "font-semibold text-accent-2" : "text-paper-dim"}`}>
-            {sim ? `Simulator replay: Agrim's rules on the rain IMD's gauges recorded from ${SIM_LABEL.en}. That rain was measured afterwards, so this is not a forecast available then, nor today's.`
-              : `${stored ? "Stored copy" : "Live forecast"}, updated ${updated} IST${old || stored ? ` (${ago})` : ""}.`} The {rows.length} hotspots most at risk; click one to see it on the map.
+          <p className="border-b border-ink-rule px-5 py-2 text-[13px] text-ink-2">
+            {windowName("day_2", sim)}: {LEVELS.filter((l) => l !== "GREEN" && l !== "UNAVAILABLE" && c2[l]).map((l) => `${c2[l]} ${SHORT[l].en}`).join(", ") || "no spot at Moderate or worse"}
+            {" "}· MCG points, {points!.length} in all
+          </p>
+          {rows.length > 0 ? (
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="text-[13px] text-paper-dim">
+                  <th scope="col" className="px-5 pb-2 pt-3 font-medium">Spot</th>
+                  <th scope="col" className="pb-2 pt-3 font-medium">When</th>
+                  <th scope="col" className="px-5 pb-2 pt-3 text-right font-medium">Risk</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ r, k }) => {
+                  const open = () => openMap({ point: r.mcg_ids[0] });
+                  return (
+                    <tr key={r.hotspot_id} className="board-row border-t border-ink-rule" tabIndex={0} onClick={open}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}
+                      aria-label={`${r.name}: open on the map`}>
+                      <td className="px-5 py-2.5 text-[15px] font-medium">{r.name}
+                        {rainText(r.rain) && <span className="block text-[12.5px] font-normal text-paper-dim">{rainText(r.rain)}</span>}</td>
+                      <td className="py-2.5 text-[13px] text-ink-2">{r.peak_at ? fmtIst(r.peak_at).replace(/,? \d{4}/, "") : windowName(k, sim)}</td>
+                      <td className="px-5 py-2.5 text-right"><Status level={r.level} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : ok && (
+            <p className="px-5 py-4 text-[14px] text-ink-2">No MCG spot at Moderate risk or worse in the next 48 hours.</p>
+          )}
+          <figcaption className={`border-t border-ink-rule px-5 py-3 text-[13px] ${sim || !ok ? "font-semibold text-accent-2" : "text-paper-dim"}`}>
+            {sim ? `A replay of a past storm: the MCG risk engine run on the satellite rain recorded from ${SIM_LABEL.en}, not an advance forecast.`
+              : !ok ? "No usable forecast right now, so every point is grey (information unavailable). That does not mean it is safe."
+              : `MCG risk engine on forecast rain (ECMWF, GFS, ICON), issued ${fmtIst(view.issued_at!)} IST. Experimental: not yet validated against enough real flooding.`}
+            {" "}Levels are relative severity, not chances of flooding.{rows.length ? " Click a spot to see it on the map." : ""}
           </figcaption>
         </>
       ) : (
         <p className="px-5 py-10 text-[14px] text-paper-dim">
-          Loading today's forecast… (the free server can take up to a minute to wake)
+          {error && !sim ? "The risk engine's results couldn't be loaded. No risk levels are shown, which does not mean it is safe."
+            : "Loading the risk engine's results… (the free server can take up to a minute to wake)"}
         </p>
       )}
     </figure>
   );
 }
 
-/** The numbers behind the forecast, counting up as they scroll into view. */
-function Numbers({ risk }: { risk: RiskResult | null }) {
+/** The numbers behind the map, counting up as they scroll into view. */
+function Numbers({ engine, points }: { engine: EngineState; points: McgPoint[] | null }) {
   const [ref, seen] = useInView<HTMLDListElement>();
-  const [mcg, setMcg] = useState<number | null>(null);
   const [reports, setReports] = useState<number | null>(null);
-  const sim = useSim();
-  useEffect(() => { fetchMcgPoints().then((f) => setMcg(f.points.length)).catch(() => {}); }, []);
+  const { view, sim } = engine;
   useEffect(() => { fetchPosts(168).then((p) => setReports(p.length)).catch(() => {}); }, [sim]);
-  const mapped = risk ? risk.hotspots.filter((h) => h.scored).length : 0;
-  const models = risk?.meta.forecast_models.length ?? 0;
+  const ids = (points ?? []).map((p) => p.id);
+  const by = view ? byMcgId(view.windows.next_24h.hotspots) : null;
+  const rated = by ? ids.filter((id) => by.get(id)?.details.V != null).length : 0;
   const items: [number, string, string][] = [
-    [mapped, "hotspots forecast", "Red, Amber or Green for the next 48 hours"],
-    [mcg ?? 0, "MCG waterlogging points", "on the map, from MCG's monsoon list"],
-    sim ? [1, "rain source", "IMD's rain gauges, recorded (a replay, not a forecast)"] : [models, "weather models", "ECMWF, GFS and ICON vote on every hotspot"],
+    [points?.length ?? 0, "MCG waterlogging points", "on the map, from MCG's monsoon list"],
+    [view?.available ? rated : 0, "rated by the risk engine", "the rest are grey: location not verified, so no assessment"],
+    sim ? [1, "rain source", "NASA's satellite rain, recorded (a replay, not a forecast)"] : [3, "weather models", "ECMWF, GFS and ICON, each run through the engine"],
     [reports ?? 0, "residents' reports", "posted in the last 7 days (unverified)"],
   ];
   return (
@@ -171,23 +194,24 @@ function Way({ icon, title, text, onClick }: { icon: keyof typeof ICONS; title: 
   );
 }
 
-export default function LandingPage({ risk, ageHours, stored, go, openMap }: Props) {
+export default function LandingPage({ engine, go, openMap }: Props) {
+  const points = useMcgPoints();
   const steps: TourStep[] = [
     { key: "live", title: "The live map", img: "map.jpg", cta: "Open the map",
-      text: "All of Gurugram district on satellite imagery: Agrim's forecast hotspots, MCG's waterlogging points, residents' reports and your own live location. Click any spot for its weather.",
-      alt: "Agrim's live map: forecast hotspots, MCG's waterlogging points and residents' reports over satellite imagery", open: () => openMap({}) },
+      text: "All of Gurugram district on satellite imagery: MCG's waterlogging points coloured by the MCG risk engine, residents' reports and your own live location. Click any spot for its risk and weather.",
+      alt: "Agrim's map in the storm replay of 23 Aug 2026: MCG's waterlogging points coloured by the risk engine's level for the second day, over satellite imagery", open: () => openMap({}) },
     { key: "place", title: "Any place, live", img: "place.jpg", cta: "Search on the map",
-      text: "Search a road or a sector: the weather now and for three days, Agrim's forecast nearby and the nearest waterlogging points.",
-      alt: "A searched place on Agrim's map, with live weather, Agrim's forecast nearby and the nearest waterlogging points", open: () => openMap({}) },
+      text: "Search a road or a sector: the risk at the nearest MCG waterlogging points, with the rain expected, when it peaks and what to do, plus the weather now and for three days.",
+      alt: "A waterlogging spot's card on Agrim's map: High risk in the storm replay, with the rain, the time of highest risk, the reasons and what to do", open: () => openMap({}) },
     { key: "routes", title: "A safer way", img: "routes.jpg", cta: "Check a trip",
-      text: "Real road routes between two places, the time each takes, the flagged places on each, and the one Agrim recommends.",
-      alt: "Routes on Agrim's map: the recommended one in green, with their times and flagged places", open: () => openMap({}) },
+      text: "Real road routes between two places, the time each takes, the risk levels of the MCG spots on each, and the one Agrim recommends.",
+      alt: "Routes on Agrim's map: the recommended one in green, with their times and the risky spots on each", open: () => openMap({}) },
     { key: "community", title: "Report what you see", img: "community.jpg", cta: "Report waterlogging",
       text: "Residents post a photo, the exact spot and what's happening. Everyone sees it in Community and on the map.",
       alt: "Agrim's Community page: the report form and the latest residents' reports", open: () => go("community") },
     { key: "sathi", title: "Ask Agrim Sathi", img: "sathi.jpg", cta: "Ask on the map",
-      text: "Ask which roads to avoid or what is on your route, in English or Hindi. Answers come from Agrim's live data only.",
-      alt: "Agrim Sathi, the chat helper, answering a question about a trip", open: () => openMap({}) },
+      text: "Ask which roads to avoid, or about a place and a time (\"Subhash Chowk tomorrow evening\"), in English or Hindi. Answers come from the risk engine and Agrim's data only.",
+      alt: "Agrim Sathi, the chat helper, open on the map with suggested questions", open: () => openMap({}) },
   ];
   return (
     <div>
@@ -200,11 +224,11 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
               <span className="live-dot inline-block h-2 w-2 rounded-full bg-dot-green" aria-hidden /> Live waterlogging map for all of Gurugram
             </p>
             <h1 className="max-w-[24ch] text-[clamp(2rem,2.4vw+0.75rem,3.1rem)] leading-[1.08] text-accent">
-              Know where Gurugram's roads will flood, before you go.
+              Know where Gurugram's roads are at risk of flooding, before you go.
             </h1>
             <p className="lead mt-4 max-w-[50ch] text-ink-2">
-              A 48-hour waterlogging forecast, live weather for any place, residents' reports, MCG's waterlogging points
-              and a safer way around, on one map.
+              A 48-hour risk outlook for MCG's waterlogging points from one risk engine, live weather for any place,
+              residents' reports and a safer way around, on one map.
             </p>
             <div className="mt-5">
               <PlaceSearch lang="en" size="lg" onPicked={() => openMap({})} />
@@ -216,26 +240,26 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
               <button type="button" className="btn btn--lg bg-paper" onClick={() => window.dispatchEvent(new Event("agrim:open-sathi"))}>Ask Agrim Sathi</button>
             </div>
           </div>
-          <Board risk={risk} ageHours={ageHours} stored={stored} openMap={openMap} />
+          <Board engine={engine} points={points} openMap={openMap} />
         </section>
       </div>
 
       <div className="mx-auto w-full max-w-[1360px] px-4 md:px-10">
         <Reveal className="pt-10 md:pt-14">
-          <LiveNow risk={risk} ageHours={ageHours} openMap={() => openMap({})} openCommunity={() => go("community")} />
+          <LiveNow engine={engine} points={points} openMap={() => openMap({})} openCommunity={() => go("community")} />
         </Reveal>
-        <Reveal className="pt-10 md:pt-12"><Numbers risk={risk} /></Reveal>
+        <Reveal className="pt-10 md:pt-12"><Numbers engine={engine} points={points} /></Reveal>
 
         <Reveal as="section" className="mt-16 md:mt-24">
           <h2 className="mb-2 text-accent">See how it works</h2>
-          <p className="mb-8 max-w-[60ch] text-[16px] text-ink-2">Five screens of the live app. Pick one, or let it play.</p>
+          <p className="mb-8 max-w-[60ch] text-[16px] text-ink-2">Five screens of the app, pictured in the simulator's storm replay of {SIM_LABEL.en}. Pick one, or let it play.</p>
           <Tour steps={steps} />
         </Reveal>
 
         <section className="mt-16 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-24 md:grid-cols-2 xl:grid-cols-4" aria-label="Ways in">
           <Reveal delay={0}>
             <Way icon="map" title="Open the live map" onClick={() => openMap({})}
-              text="Forecast, MCG's waterlogging points and residents' reports for all of Gurugram. Search any place or check a trip." />
+              text="Risk at MCG's waterlogging points, residents' reports and live weather for all of Gurugram. Search any place or check a trip." />
           </Reveal>
           <Reveal delay={100}>
             <Way icon="people" title="Report waterlogging" onClick={() => go("community")}
@@ -243,28 +267,29 @@ export default function LandingPage({ risk, ageHours, stored, go, openMap }: Pro
           </Reveal>
           <Reveal delay={200}>
             <Way icon="chat" title="Ask Agrim Sathi" onClick={() => window.dispatchEvent(new Event("agrim:open-sathi"))}
-              text="Which roads to avoid, or what is on your route, in English or हिन्दी. Answers from Agrim's live data." />
+              text="Which roads to avoid, or what is on your route, in English or हिन्दी. Answers from the risk engine and Agrim's data." />
           </Reveal>
           <Reveal delay={300}>
             <Way icon="desk" title="MCG staff" onClick={() => go("ops")}
-              text="Sign in for the desk: orders per zone, the SOP checklist, overrides, alerts and field reports." />
+              text="Sign in for the desk: orders per zone from the risk engine, the SOP checklist, citizen alerts and field reports." />
           </Reveal>
         </section>
 
         <nav aria-label="More about Agrim" className="mt-16 grid grid-cols-[minmax(0,1fr)] border-t border-rule md:mt-24 md:grid-cols-2 xl:grid-cols-4">
           <button type="button" className={MORE} onClick={() => go("community")}>Residents' reports</button>
-          <button type="button" className={MORE} onClick={() => go("about", "backtest")}>Backtest on past floods</button>
+          <button type="button" className={MORE} onClick={() => go("about", "method")}>How risk is worked out</button>
           <button type="button" className={MORE} onClick={() => go("about", "data")}>Data & assumptions</button>
           <button type="button" className={MORE} onClick={() => go("about", "sources")}>Sources & credits</button>
         </nav>
 
         <section aria-label="About the data" className="mt-12 border-t border-rule pt-8 md:mt-16">
           <p className="max-w-[72ch] text-[14px] leading-relaxed text-muted">
-            Everything on Agrim is real data, each with its source and time. The forecast scores Agrim's hotspots from three global
-            weather models plus terrain and drains; MCG's waterlogging points come from MCG's monsoon list (GPS as printed, a few
-            typos fixed with evidence); weather is live from Open-Meteo; routes and times come from OpenStreetMap roads (OSRM).
-            Residents' reports are unverified. The simulator is switched off. The pictures are screenshots of Agrim; the drawing at
-            the top is decoration. Gurugram, a SustainX 2026 prototype.
+            Everything on Agrim is real data, each with its source and time. Flood risk comes from one place, the MCG risk engine:
+            rain (live: ECMWF, GFS and ICON forecasts; simulator: NASA's recorded satellite rain) times each spot's vulnerability,
+            for the 155 spots on MCG's monsoon list (131 can be rated; the rest are grey). Levels are relative severity, not chances
+            of flooding, and the live outlook is experimental: it has not yet been validated against enough real flooding. Weather is
+            live from Open-Meteo; routes and times come from OpenStreetMap roads (OSRM). Residents' reports are unverified. The
+            pictures are screenshots of Agrim; the drawing at the top is decoration. Gurugram, a SustainX 2026 prototype.
           </p>
         </section>
       </div>

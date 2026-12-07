@@ -1,101 +1,102 @@
 # 3-minute demo script (and backup video)
 
-A click path you can record once as a backup video and follow live on 8 Dec.
-Every number said aloud is on screen at that moment, or cited on the Data
-and Sources pages. Times are cumulative.
+A click path to record once as a backup video and follow live on 8 Dec 2026. Every number said aloud is on screen at
+that moment, or on the "How risk is worked out" page. Times are cumulative.
+
+The demo runs in the **simulator**: a historical storm replay of 23 Aug 2026, with the MCG risk engine run on the rain
+NASA's satellites recorded then. Say "replay", never "forecast", while it is on.
 
 ## Before you record (10 minutes ahead)
 
 - [ ] Open https://agrim-api.onrender.com/health and wait for `"ok": true` (up to a minute if it was asleep).
-- [ ] Open https://agrim-two.vercel.app in a clean browser window, 1440 px wide (or full-screen on a laptop). No banner should show; if "Connecting to the live server" shows, wait for it to go.
-- [ ] Check the top-right label. "Updated …" without "old" means the forecast is fresh. If it says "old", run **Actions → Forecast → Run workflow** on GitHub and wait 5 minutes.
-- [ ] MCG desk → **Exercise** → type an officer name → **Reset drill**. (Drills are logged separately and never touch live data.)
-- [ ] Map → **Simulator** (Layers box): it opens on **Once a monsoon** (40 mm), **Whole city**, nothing blocked, 4 pump squads.
-- [ ] Screen recorder: full window, microphone on. Phone in reach if you want the Hindi shot.
+- [ ] Open https://agrim-two.vercel.app in a clean window, 1440 px wide. If "Connecting to the live server" shows, wait.
+- [ ] Simulator **On** (masthead pill; it is on by default). The banner says "Historical storm replay: 23 Aug 2026".
+- [ ] Sign in to the MCG desk with a test account and open it. If an earlier run left a box ticked, untick it.
+- [ ] Screen recorder: full window, microphone on.
 
 ## 0:00–0:20 · The problem (Home)
 
-*Screen: Home, the forecast board.*
+> "Every monsoon the same Gurugram spots go under water. MCG lists them, 155 of them, and watches them round the clock,
+> but it learns which ones flooded after the water arrives. Agrim rates every spot on MCG's list for the next 24 hours
+> and the 24 hours after, with one flood-risk engine, and says what to do."
 
-> "IMD forecasts rain. Nobody forecasts which junction floods. MCG already
-> watches 155 waterlogging points, but learns which ones flooded after the
-> water arrives. Agrim says which hotspots will flood in the next 24 to 48
-> hours, how sure it is, and what each crew should do first."
+Point at the board, "Historical storm replay · 23 Aug 2026": **24 h from 08:30: 131 Low, 26 Unavailable (grey).** The line
+under it: **The 24 h after: 59 High, 55 Moderate.**
 
-**Click: See today's forecast.**
+> "This is 23 August, replayed on the rain that actually fell. The storm came on the second day, and the engine picks
+> it up there, not before. Grey means no assessment, never safe: those spots' locations aren't verified yet."
 
-## 0:20–0:45 · The live forecast (Forecast)
+## 0:20–1:00 · The map and a hotspot card
 
-- Point at the headline and counts.
-  > "This is today's live forecast from three weather models."
-  If everything is Low (likely in the dry season), say so:
-  > "It's dry today, so every hotspot is Low. That's the right answer; let's make it rain."
-- Point at the three dots on a row.
-  > "The dots show how many of the three models agree. It's agreement, not a probability."
-- **Click: Hero Honda Chowk** (row 01).
-  > "Every call comes with reasons: it sits 2.4 m below its surroundings, level with the drain line, 92% built over."
-- **Click: हिं**, then **EN** again.
-  > "The public page is in Hindi and English."
+**Click: Map → "The 24 h after".** Orange and yellow points appear.
 
-## 0:45–1:45 · The simulator (Exercise band on screen)
+**Click: Suncity main entrance and B-Block** (ward 21; or any orange point).
 
-**Click: Map → Simulator** (top of the Layers box). It opens on **Once a monsoon**, 40 mm.
+> "High risk. 33 mm of rain recorded in the 24 hours, highest risk around 7:30 am on the 25th. Why: heavy bursts, about
+> 11 mm in three hours; rain more unusual than 98% of monsoon hours; and a known low-lying spot that takes runoff from
+> higher ground. What to do: avoid it around the peak time, or take another road."
 
-1. Point at the counts: **0 High, 12 Medium, 7 Low**.
-   > "A normal heavy day: plenty of Medium, nothing High."
-2. **Block a drain → tick Hero Honda Chowk outfall.** Counts change to **6 High, 9 Medium, 4 Low**; red flow lines run into Hero Honda Chowk.
-   > "Same rain, one outfall choked with silt. The six hotspots whose water
-   > passes through it, Hero Honda Chowk plus Rajiv Chowk, Sushant Lok,
-   > Sector 39, Islampur and Civil Lines, go to High. That's why the order of
-   > desilting matters."
-3. Point at **Pump squads** (top of the left panel) and the yellow routes on the map.
-   > "After the forecast, Agrim sends a squad to each of the spots most likely
-   > to flood, from the nearest base by road. The bases are stand-ins: MCG
-   > doesn't publish its pump depots yet, and that's one of our data asks."
-4. Leave the outfall blocked (the desk drill uses this storm).
-5. **Click: Live forecast, then tick "Show drainage" → Critical points.**
-   > "Hero Honda Chowk outfall serves 6 of our 19 mapped hotspots. Four
-   > outfalls serve 63% of them, eight serve 84%. Fix those first."
+Open **Technical details** for a second:
 
-## 1:45–2:30 · The MCG desk (Exercise)
+> "The numbers are here for engineers: hazard times vulnerability, the warning matrix, the K-Means profile. They're
+> indices, not chances of flooding."
 
-**Click: MCG desk.** It should already be on **Exercise** with your name in.
+## 1:00–1:30 · Trip check and Agrim Sathi
 
-- Point at the headline and the **SOP timeline**: T-24 orders, T-12 gullies and pumps, T-3 pump test, T+24 report, each with who does it.
-- **Tick: Gullies cleared** on Hero Honda Chowk; the timeline moves.
-- **Click: Override** on one row, set **Medium**, reason "Pump already on site, checked at 5 pm", who asked: **Own field check**. Save.
-  > "Every change is logged with who made it, who asked for it, why and when, and the model's call stays
-  > beside it. Setting a Red spot to Green needs a second officer to sign off."
-- **Click: Orders → Crew SMS.**
-  > "One SMS per crew, under 160 characters."
-- **Citizen alerts**: point at the Hindi and English text.
-  > "Hindi first, then English. Nothing is sent without an officer's approval,
-  > and in this demo nothing leaves the server."
+**Check a trip** (on the map): from **Rajiv Chowk** to **Sohna Road** (or two places near orange points) → **Show routes**.
 
-## 2:30–2:50 · Honest about the data
+> "Real road routes, the time each takes, and the MCG spots on each that the engine rates Moderate or worse. Agrim
+> recommends the safer one."
 
-**Click: About → Data & assumptions.**
+**Agrim Sathi**: ask *"Will Subhash Chowk be waterlogged tomorrow?"*
 
-> "Agrim runs on public data today: 21 hotspots listed, 19 on the map, out of
-> MCG's 159. In an early check on 39 news reports of past floods, which we
-> haven't finished reviewing, the rules flagged 12. The misses were days the
-> weather model saw far less rain than was reported on the ground. That's why
-> our first ask to MCG is rain-gauge data, and why we propose 25 gauges."
+> "Subhash Chowk isn't on MCG's list, so Sathi finds it on the map and answers from the nearest MCG spots, for the
+> window that covers tomorrow, 24 August. Same engine, same levels."
 
-## 2:50–3:00 · Close
+(Sathi needs the server's GROQ_API_KEY. If it says it isn't switched on, skip it and stay on the map.)
 
-> "Agrim runs on public data today and plugs in MCG's own data the day it's
-> shared: a ranked list 24 hours early, SOP orders per zone, and a scorecard
-> that shows whether it worked."
+## 1:30–2:15 · The MCG desk (Exercise)
+
+**Click: MCG desk → "The 24 h after".**
+
+- Point at the headline: the spots to prepare, by level, and the **SOP timeline** (T-24 orders, T-12 inlets and pumps,
+  T-3 pumps running at Severe spots, T+24 field reports).
+- Tick **Inlets cleared** on one spot; the timeline moves.
+- Open **Crew SMS** (next to the order sheet): "one SMS per spot for its crew, 160 characters at most, with the engine's
+  own action for each level."
+- Citizen alerts:
+
+> "Citizen SMS go out only for Severe spots, after an officer approves, in Hindi and English. This storm had no Severe
+> spot, so the panel says there's nothing to send: the High spots get crew orders instead."
+
+## 2:15–2:45 · Live, and honest about it
+
+**Turn the simulator Off.**
+
+> "This is today: forecasts from ECMWF, GFS and ICON, run through the same engine. [If dry:] No rain is forecast, so
+> the rated spots are Low. The live outlook is experimental: it hasn't been validated against enough real flooding
+> yet. If the forecast is older than 14 hours, every spot goes grey, never green."
+
+**Click: About → How risk is worked out.** Point at the evaluation:
+
+> "Replayed on recorded rain, the engine had an Orange or Red warning on 11 of 12 probable waterlogging cases, 91.7%,
+> against 50% for the engine's earlier ERA5 model. That's alignment with past storms on a small, unverified sample, not
+> forecast accuracy. What it needs next is MCG's post-storm records."
+
+## 2:45–3:00 · Close
+
+> "One engine, one set of levels, everywhere: the map, the card, routes, Sathi, the desk and the alerts. Agrim runs on
+> public data today and gets better the day MCG shares its records."
 
 ## After recording
 
-MCG desk → **Exercise** → **Reset drill**, and untick the blocked outfall in Map → Simulator.
+Simulator **On** again (the default). On the MCG desk, untick anything you ticked.
 
 ## If something breaks live
 
 | Problem | Do this |
 |---|---|
-| "Connecting to the live server" banner | Keep talking; the pages show the stored copy (labelled) and switch to live data within a minute |
-| Map tiles don't load | Talk over the panel side (headline, counts, list); the story still holds |
+| "Connecting to the live server" banner | Keep talking; the replay opens from the stored copy and live data follows within a minute |
+| Live mode all grey ("Risk unavailable") | Say why: no forecast newer than 14 h. Run the **Forecast** workflow on GitHub; stay in the simulator |
+| Map tiles don't load | Talk over the home board and the card; the story holds |
 | Wi-Fi down | Play the backup video |

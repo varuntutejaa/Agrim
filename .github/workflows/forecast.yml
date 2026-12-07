@@ -1,6 +1,7 @@
-# Fetches the rain forecast twice a day from GitHub's servers and saves it to
-# the database, so the live site stays fresh even when Open-Meteo throttles
-# Render's shared address (see api/snapshot.py).
+# Fetches the weather forecast the MCG risk engine scores (api/engine_live.py) twice a day from
+# GitHub's servers and saves it to the database, so the live risk stays available even when
+# Open-Meteo throttles Render's shared address. The API never shows a saved forecast older
+# than 14 hours: past that, every spot is grey ("Information unavailable"), never low risk.
 #
 # Needs one repository secret: DATABASE_URL (the Neon connection string).
 # Settings -> Secrets and variables -> Actions -> New repository secret.
@@ -32,15 +33,8 @@ jobs:
           cache-dependency-path: requirements.txt
       - if: env.DATABASE_URL != ''
         run: pip install -r requirements.txt
-      - name: Fetch, score and save
+      - name: Fetch the forecast and save it for the MCG risk engine
         if: env.DATABASE_URL != ''
         run: |
-          python -m model.run_forecast --fetch
-          python -m api.snapshot push
-          python -m api.snapshot status
-      # The MCG risk engine's live forecast (api/engine_live.py) needs the same Open-Meteo data;
-      # saved here too, so the API can score it when Open-Meteo refuses Render's address.
-      - name: Save the MCG risk engine's forecast inputs
-        if: env.DATABASE_URL != ''
-        continue-on-error: true
-        run: python -m api.engine_live push
+          python -m api.engine_live push
+          python -m api.engine_live status

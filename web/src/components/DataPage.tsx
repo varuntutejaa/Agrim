@@ -1,10 +1,8 @@
 // "Data & assumptions": what Agrim runs on today, what it assumes, and what
 // MCG data would add, with evidence that each item exists. The full version
 // is docs/DATA_REQUIREMENTS.md; keep the two in step.
-import { type ReactNode, useEffect, useState } from "react";
-import { fetchBacktest, liveOrStored } from "../api";
-import type { Backtest } from "../types";
-import Unreviewed from "./about/Unreviewed";
+import type { ReactNode } from "react";
+import M from "./about/engineMetrics.json";
 
 const TRIB_WATCH = "https://www.tribuneindia.com/news/gurugram/gurugram-municipal-corporation-puts-155-flood-points-under-24-hour-watch/";
 const TRIB_159 = "https://www.tribuneindia.com/news/gurugram/gurugram-flags-159-waterlogging-hotspots-ahead-of-monsoon-haryana-pushes-zero-flood-plan/";
@@ -18,73 +16,60 @@ const A = ({ href, children }: { href: string; children: ReactNode }) => (
 );
 
 const PUBLIC_NOW: [string, string][] = [
-  ["Rain forecast, 3 models, next 72 h", "Open-Meteo (ECMWF, GFS, ICON)"],
-  ["Each hotspot's rain record, 2018 to 2026", "Open-Meteo archive (ECMWF)"],
-  ["Terrain and drainage network", "Copernicus DEM, OpenStreetMap, ESA WorldCover"],
-  ["21 hotspots listed, 19 on the map, zones for 10", "News coverage, OpenStreetMap, Tribune (31 Jul 2026)"],
-  ["Flood event dates, district level", "India Flood Inventory (IIT Delhi), CC-BY-4.0"],
-  ["48 candidate flood reports", "News articles, each linked, awaiting review"],
+  ["Live risk: hourly rain from 3 weather models for the next 48 h, and the 7 days before", "Open-Meteo (ECMWF IFS, GFS, ICON); soil moisture from ECMWF"],
+  ["Storm replay: rain recorded by satellite every half hour, 2023 to 2026", "NASA GPM IMERG V07, with ERA5-Land soil moisture"],
+  ["MCG's monsoon list: 155 waterlogging spots with ward, zone and recorded cause", "MCG public notice (contact names and numbers left out)"],
+  ["Each spot's terrain and built-up land", "SRTM elevation, ESA WorldCover 2021"],
+  ["Rain-gauge totals on the replay days (weather panels only)", "IMD gridded rainfall from rain gauges"],
+  ["Past storms to compare with: news reports matched to MCG's spots", "The engine's flood-event file, every row linked to its source"],
 ];
 
 type Ask = { id: string; data: string; evidence: ReactNode; unlocks: string; without: string };
 const ASKS: Ask[] = [
-  { id: "D1", data: "Graded hotspot list: name, zone, grade, location",
+  { id: "D1", data: "Checked locations for every listed spot, and the cause where none is recorded",
     evidence: <>159 hotspots graded 4 / 39 / 56 / 60 (<A href={TRIB_159}>Tribune, Apr 2026</A>); 155 under 24-hour watch, an officer for each (<A href={TRIB_WATCH}>Tribune, Jul 2026</A>)</>,
-    unlocks: "Every hotspot with an exact pin and zone; MCG grade feeds Red; a real critical-points ranking",
-    without: "21 hotspots listed from news, 19 on the map with OpenStreetMap pins" },
+    unlocks: "All 155 spots rated, not 131; a firm vulnerability score for the 13 spots with no recorded cause",
+    without: "22 spots with unchecked coordinates and 2 with none are shown grey, not rated" },
   { id: "D2", data: "Post-storm records: each watched point, waterlogged or clear, depth, hours",
     evidence: <>154 locations listed after one storm (<A href={TRIB_154}>Tribune, May 2025</A>); geotagged field reports to the control room (<A href={TRIB_WATCH}>Tribune, Jul 2026</A>)</>,
-    unlocks: "Flood and dry labels: recalibrated thresholds, the scorecard, and the machine-learning model",
-    without: "Starting thresholds; ML waits for labels" },
+    unlocks: "The ground truth the engine has never had: how often a warning was right, a false-alarm rate, and thresholds checked on Gurugram's own floods",
+    without: "Only news-matched reports, so no false-alarm rate" },
   { id: "D3", data: "Rain gauge readings, live and since 2018",
     evidence: <>District station totals published after storms, e.g. Wazirabad 85 mm (<A href={REPUBLIC}>Republic, Sep 2025</A>); IMD weather stations</>,
-    unlocks: "The biggest gain: fixes the cloudburst days the forecast model under-reads",
-    without: "Model rain, judged against its own record" },
+    unlocks: "Measured rain for the past 7 days instead of the weather models' own recent runs, and a check on the cloudbursts forecasts miss",
+    without: "Forecast-model rain; IMD's daily gauge grid only in the replay's weather panels" },
   { id: "D4", data: "Storm-drain alignments, capacity, desilting dates",
     evidence: <>Master drains at Narsinghpur, Khandsa Chowk and others; 544 km desilted (<A href={LOK_SABHA}>Lok Sabha reply, Aug 2025</A>)</>,
-    unlocks: "Real drains in the terrain model; drain condition as a risk input",
-    without: "OpenStreetMap drains (incomplete)" },
+    unlocks: "Drain capacity and condition in each spot's vulnerability",
+    without: "MCG's recorded cause at each spot (silted or blocked drain, no drain)" },
   { id: "D5", data: "Pump and equipment register",
     evidence: <>141 heavy-duty pumps, 77 suction tankers (<A href={LOK_SABHA}>Lok Sabha reply</A>)</>,
     unlocks: "Orders name the exact pump; shortfalls flagged",
-    without: "Orders say \"move a pump here\"" },
+    without: "Orders say \"pre-position a pump here\"" },
   { id: "D6", data: "Zone boundaries and duty roster",
     evidence: <>8 zones in 2 clusters (<A href={ZONES8}>Tribune, Jun 2026</A>); named chain of officers per point (<A href={TRIB_WATCH}>Jul 2026</A>)</>,
     unlocks: "Orders per zone, sent to the responsible engineer",
-    without: "Zone shown where known; officers copy orders" },
+    without: "Zones from MCG's list; officers copy orders" },
   { id: "D7", data: "Citizen waterlogging complaints (time, place, no names)",
     evidence: <>Staff told to respond to complaints via the control room (<A href={TRIB_WATCH}>Tribune, Jul 2026</A>)</>,
-    unlocks: "Live confirmation; extra labels with exact times",
-    without: "Officers use the Report form" },
+    unlocks: "Live confirmation, with exact times",
+    without: "Residents' reports on the Community page; officers use the Field check form" },
 ];
 
 const ASSUMPTIONS: string[] = [
-  "Forecast-model rain shows when and roughly where it rains, but under-reads short cloudbursts.",
-  "The 21 listed hotspots are representative of MCG's list (they match the localities MCG's watch-list coverage names).",
-  "OpenStreetMap pins are within about 150 m of each hotspot until the team or MCG confirms them.",
-  "A 30 m terrain model plus mapped drains captures the main flow direction, not local drain capacity.",
-  "Rule thresholds are starting values, to be recalibrated on real outcomes.",
-  "SOP timings: orders at T-24 h, gullies and pumps by T-12 h, pump test at T-3 h, report at T+24 h.",
-  "MCG has pumps and crews to act on Red and Amber orders.",
-  "Officers report what happened after storms; that's where dry-case labels come from.",
-  "Simulated storms are illustrative and always labelled as an exercise.",
+  "Forecast-model rain shows when and roughly where it rains, but misplaces or under-reads short cloudbursts.",
+  "The engine's thresholds, weights and warning matrix are used as built: set on 2023-25 monsoon data, not yet checked against a full record of real flooding.",
+  "Each spot gets the rain of its weather cell (about 10 km across); within a cell, spots differ only by vulnerability.",
+  "Vulnerability ranks MCG's spots against each other; a low score means less prone than the others, not safe.",
+  "MCG's printed coordinates are used where they could be checked; spots that couldn't are shown grey, not rated.",
+  "SOP timings: orders at T-24 h, inlets and pumps by T-12 h, pumps running at Severe spots by T-3 h, field reports by T+24 h.",
+  "MCG has pumps and crews to act on Moderate, High and Severe orders.",
+  "Officers report what happened after storms; that is where the missing ground truth would come from.",
+  "The storm replay uses rain recorded afterwards: always labelled a replay, never a forecast.",
   "Zones follow MCG's 8-zone structure (2026).",
 ];
 
-// What the news reports said on four of the storm days (from the linked articles in
-// data/incidents_candidates.csv). Model rain and how many were flagged come from the API.
-const REPORTED: [string, string][] = [
-  ["2023-07-09", "150 mm reported"],
-  ["2024-08-11", "53 mm by 8:30 am"],
-  ["2025-07-09", "2.5 ft water at Subhash Chowk"],
-  ["2024-07-31", "widespread waterlogging"],
-];
-const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-
 export default function DataPage() {
-  const [bt, setBt] = useState<Backtest | null>(null);
-  useEffect(() => { liveOrStored(fetchBacktest, "backtest", setBt).catch(() => {}); }, []);
-  const preview = bt?.unreviewed_preview ?? null;
   const COLS = "md:grid-cols-[48px_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.1fr)]";
   return (
     <div className="mx-auto max-w-[1360px] px-4 pb-20 pt-10 md:px-10 md:pt-14">
@@ -119,14 +104,11 @@ export default function DataPage() {
               <span className="text-[15px] font-semibold">P1</span>
               {/* Counts from data/synthetic/proposed_sensors.geojson (meta.counts); tests/test_consistency.py checks them. */}
               <span className="font-semibold text-ink">Proposed sensor network: 25 rain gauges, 43 drain-level sensors, 8 underpass monitors</span>
-              <span className="text-muted">Doesn't exist yet: a proposal, with illustrative sites on the Drainage map. Spec, upkeep and cost: <a className="link" href="#/about/sensors">Sensors & infrastructure</a></span>
-              <span className="text-ink-2">Gauge rain for the cloudburst days, and live proof that water is rising<span className="mt-1 block text-[13px] text-muted">Today: the sensor fields stay empty; nothing depends on them</span></span>
+              <span className="text-muted">Doesn't exist yet: a proposal. Spec, upkeep and cost: <a className="link" href="#/about/sensors">Sensors & infrastructure</a></span>
+              <span className="text-ink-2">Measured rain for the cloudburst days, and live proof that water is rising<span className="mt-1 block text-[13px] text-muted">Today: nothing depends on them</span></span>
             </li>
           </ol>
-          <p className="mt-4 text-[13px] leading-relaxed text-muted">
-            Import templates for each item are in data/templates; hotspot lists and post-storm records can be imported today
-            with pipeline/import_mcg.py.
-          </p>
+          <p className="mt-4 text-[13px] leading-relaxed text-muted">Import templates for each item are in data/templates.</p>
         </section>
 
         <aside className="space-y-12">
@@ -140,44 +122,24 @@ export default function DataPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[13px] leading-relaxed text-muted">Why not IMD yet: Agrim needs free, hourly, machine-readable rain for every hotspot, plus a 2018 to 2026 record at the same points to judge it against. Open-Meteo serves that for ECMWF, GFS and ICON. IMD gauge and nowcast data are the next input to add.</p>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">Confidence (the three dots) shows how many of the three weather models agree that the spot will flood. It is agreement between models, not a calibrated probability.</p>
+            <p className="mt-3 text-[13px] leading-relaxed text-muted">
+              Why not IMD for live risk: the engine needs hourly rain at every spot for the next 48 hours and the 7 days before,
+              free and machine-readable. Open-Meteo serves that for ECMWF, GFS and ICON. IMD's gauge grid is daily, so Agrim
+              shows it in the replay's weather panels.
+            </p>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">
+              Each spot's card lists every weather model's level. Models agreeing is not a probability or a measure of confidence.
+            </p>
           </section>
           <section>
-            <h2 className="h-sub">Why rain gauges (D3) matter most</h2>
-            {preview ? (
-              <>
-                <div className="mt-3"><Unreviewed p={preview} note="The same figures are on the Backtest page." /></div>
-                <table className="mt-4 w-full border-collapse text-[13px]">
-                  <thead>
-                    <tr className="border-b border-rule text-left">
-                      <th scope="col" className="label pb-2">Day</th><th scope="col" className="label pb-2">Model</th>
-                      <th scope="col" className="label pb-2">Reported</th><th scope="col" className="label pb-2 text-right">Flagged</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {REPORTED.map(([date, said]) => {
-                      const d = preview.days.find((x) => x.date === date);
-                      if (!d) return null;
-                      return (
-                        <tr key={date} className="border-b border-rule align-top">
-                          <td className="whitespace-nowrap py-2 pr-2 font-medium">{fmtDay(date)}</td>
-                          <td className="whitespace-nowrap pr-2">{d.model_rain_min.toFixed(0)} to {d.model_rain_max.toFixed(0)} mm</td>
-                          <td className="pr-2 text-ink-2">{said}</td>
-                          <td className="text-right font-semibold">{d.caught} of {d.caught + d.missed}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </>
-            ) : (
-              <p className="mt-3 text-[14px] leading-relaxed text-ink-2">
-                {!bt ? "Loading…"
-                  : bt.candidates_pending === 0 ? "The news reports have been reviewed; the result is on the Backtest page."
-                  : `${bt.candidates_pending} news reports of past floods are waiting for review; see the Backtest page.`}
-              </p>
-            )}
+            <h2 className="h-sub">Why post-storm records (D2) matter most</h2>
+            <p className="mt-3 text-[14px] leading-relaxed text-ink-2">
+              The engine has never been checked against a full record of which spots flooded and which stayed dry. The only
+              check so far uses news reports: replayed on recorded rain, {M.probable.imerg} of {M.probable.n} probable waterlogging
+              cases had a High or Severe warning on the day. A day with a warning and no report can't be counted either way, so
+              there is no false-alarm rate. MCG's post-storm records would give both.
+            </p>
+            <p className="mt-2 text-[13px]"><a className="link" href="#/about/method">How risk is worked out</a></p>
           </section>
         </aside>
       </div>
@@ -193,8 +155,7 @@ export default function DataPage() {
           ))}
         </ol>
         <p className="mt-8 max-w-[72ch] text-[13px] leading-relaxed text-muted">
-          Full version, including the draft data request to MCG: docs/DATA_REQUIREMENTS.md. Drainage direction matches the
-          Centre's Lok Sabha statement (Aravallis east, Najafgarh drain north-west, about 78 m drop).
+          Full version, including the draft data request to MCG: docs/DATA_REQUIREMENTS.md.
         </p>
       </section>
     </div>
