@@ -1,0 +1,40 @@
+{
+ "model": "logistic regression, L2 (C=1), class_weight=balanced, standardised inputs",
+ "features": [
+  "imd_rain_next_24h_observed_mm",
+  "imd_rain_last_24h_mm",
+  "imd_rain_24_48h_ago_mm",
+  "elevation_m",
+  "impervious_pct"
+ ],
+ "scaler_mean": [
+  30.59478282380378,
+  13.151526247076262,
+  7.785264833262939,
+  229.11864406779662,
+  85.3135593220339
+ ],
+ "scaler_scale": [
+  24.233221386756018,
+  20.858026696374395,
+  15.61080195960643,
+  9.342965713890818,
+  13.941128734147538
+ ],
+ "coef_standardised": [
+  1.5171508053037186,
+  -0.07470066989500085,
+  0.04922944658974871,
+  -0.16794719565798527,
+  -0.10304885339581599
+ ],
+ "intercept": -0.6203321466538867,
+ "score": "1 / (1 + exp(-(intercept + sum(coef * (x - mean) / scale))))",
+ "not_a_calibrated_chance": "class-balanced weights and news-only labels: use the score to rank spots and days, not as a percentage chance",
+ "label_rule": "positive = a news report says the spot flooded that day (flood_occurred = 1); negative = no report on a day when IMD rain in the next 24 h was at least 10 mm (blank rows; 'no report' is not proven dry), plus any 'reported clear' rows (none in this build); every other blank row is dropped.",
+ "positives": 63,
+ "negatives": 10203,
+ "trained_at": "2026-12-05T01:55:15+05:30",
+ "sklearn": "1.9.1",
+ "data": "dataset_build/flood_dataset.csv"
+}

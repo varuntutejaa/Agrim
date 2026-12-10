@@ -41,3 +41,9 @@ data/field/*.sqlite
 
 # The MCG flood-risk engine arrives as a zip; the unpacked flood_ml_engine/ folder is what's kept
 flood_ml_engine.zip
+
+# Dataset build: downloaded weather/IMD data and the generated dataset are rebuilt by the scripts
+dataset_build/cache/
+dataset_build/imd_final/
+dataset_build/imd_realtime/
+dataset_build/flood_dataset.csv

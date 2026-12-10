@@ -1,0 +1,11 @@
+location_id,name,avg_score,storm_days,times_reported
+H010,Dwarka Expressway service lane near Sector 104,0.7136424481114018,10,1
+N13,Dhanwapur Road,0.6963581261619888,10,1
+S23,Sector 23,0.6898562817906838,10,1
+N31,Palam Vihar,0.6829999698320783,10,1
+H019,Surat Nagar,0.6794690211014895,10,0
+N02,Sector 9A Bhardwaj Chowk,0.6750921533882039,10,0
+N03,Tau Devi Lal Stadium (Sector 38),0.6692821930617494,10,0
+N15,Sector 9,0.6691573518884197,10,0
+H007,Golf Course Extension Road,0.6637905130961823,10,2
+S30,Sector 30,0.6629403765732453,10,1

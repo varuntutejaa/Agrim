@@ -1,0 +1,70 @@
+location_id,name,lat,lon,location_kind,source,mcg_list_id,notes
+H001,Narsinghpur (NH-48 service lane),,,road,Agrim hotspots.csv (news-reported),,coordinates missing: pin the exact spot before building
+H002,Hero Honda Chowk,28.436014,77.010327,junction,Agrim hotspots.csv (news-reported),,
+H003,Subhash Chowk,28.427716,77.037107,junction,Agrim hotspots.csv (news-reported),,
+H004,Rajiv Chowk,28.447470,77.032837,junction,Agrim hotspots.csv (news-reported),,
+H005,Sohna Road,28.391102,77.049003,road,Agrim hotspots.csv (news-reported),,
+H006,Sector 56 Road,28.425323,77.098516,road,Agrim hotspots.csv (news-reported),,
+H007,Golf Course Extension Road,28.407655,77.061598,road,Agrim hotspots.csv (news-reported),,
+H008,Udyog Vihar,28.491735,77.081972,area,Agrim hotspots.csv (news-reported),,
+H009,Old Gurugram-Delhi road,28.491523,77.057749,road,Agrim hotspots.csv (news-reported),,
+H010,Dwarka Expressway service lane near Sector 104,28.479532,76.993720,road,Agrim hotspots.csv (news-reported),,
+H011,Mahavir Chowk,,,junction,Agrim hotspots.csv (news-reported),,coordinates missing: pin the exact spot before building
+H012,Sector 15,28.461449,77.046010,area,Agrim hotspots.csv (news-reported),,
+H013,Sector 39,28.442367,77.050472,area,Agrim hotspots.csv (news-reported),,
+H014,Islampur,28.433446,77.037012,area,Agrim hotspots.csv (news-reported),,
+H015,Civil Lines,28.461685,77.033902,area,Agrim hotspots.csv (news-reported),,
+H016,Patel Nagar,28.465564,77.039294,area,Agrim hotspots.csv (news-reported),,
+H017,Sector 5,28.480392,77.019095,area,Agrim hotspots.csv (news-reported),,
+H018,Rajendra Park,28.507165,77.023255,area,Agrim hotspots.csv (news-reported),,
+H019,Surat Nagar,28.483546,77.002372,area,Agrim hotspots.csv (news-reported),,
+H020,Wazirabad,28.433762,77.087757,area,Agrim hotspots.csv (news-reported),,
+H021,Sushant Lok,28.454569,77.082625,area,Agrim hotspots.csv (news-reported),,
+N01,Khandsa Chowk,,,junction,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates
+N02,Sector 9A Bhardwaj Chowk,,,junction,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates
+N03,Tau Devi Lal Stadium (Sector 38),,,area,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates
+N04,Jwala Mill Road,,,road,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates
+N05,Sector 28 (Chakkarpur),,,area,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates
+N06,Laxman Vihar,,,area,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates
+N07,Sector 10A,,,area,https://www.tribuneindia.com/news/gurugram/gurugrams-mc-identifies-36-waterlogging-hotspots-fixes-16-ahead-of-monsoon/,,named in news; needs coordinates
+N08,Gandhi Nagar booster,,,area,https://www.tribuneindia.com/news/gurugram/gurugrams-mc-identifies-36-waterlogging-hotspots-fixes-16-ahead-of-monsoon/,,named in news; needs coordinates
+N09,Begumpur Khatola,,,area,https://www.tribuneindia.com/news/gurugram/gurugrams-mc-identifies-36-waterlogging-hotspots-fixes-16-ahead-of-monsoon/,,named in news; needs coordinates
+N10,Sheetla Mata Road,,,road,https://www.tribuneindia.com/news/gurugram/rain-brings-gurugram-to-a-standstill-residents-stay-indoors/,,named in news; needs coordinates
+N11,Dundahera,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N12,Bajghera,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N13,Dhanwapur Road,,,road,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N14,Old Bus Stand area,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N15,Sector 9,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N16,Kadipur,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N17,Sector 14,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N18,Sector 17,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates
+N19,Artemis Roundabout,,,junction,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+N20,Basai Chowk,,,junction,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+N21,SPR-Wazirabad,,,road,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+N22,Golf Course Road,,,road,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+N23,Sadar Bazaar,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+N24,Bus Stand Road,,,road,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+N25,Medanta Road,,,road,https://www.tribuneindia.com/news/haryana/waterlogging-hotspots-down-from-90-to-7-in-gurugram-claims-gmda/,,named in news; needs coordinates
+N26,IFFCO Chowk,,,junction,https://www.tribuneindia.com/news/delhi/heavy-rain-throws-life-out-of-gear-in-gurugram,,named in news; needs coordinates
+N27,Bakhtawar Chowk,,,junction,https://www.tribuneindia.com/news/delhi/heavy-rain-throws-life-out-of-gear-in-gurugram,,named in news; needs coordinates
+N28,Railway Road,,,road,https://www.tribuneindia.com/news/delhi/heavy-rain-throws-life-out-of-gear-in-gurugram,,named in news; needs coordinates
+N29,Arjun Nagar,,,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,named in news; needs coordinates
+N30,Sector 51,,,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,named in news; needs coordinates
+N31,Palam Vihar,,,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,named in news; needs coordinates
+N32,Suncity Township,,,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,named in news; needs coordinates
+S04,Sector 4,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S12,Sector 12,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S13,Sector 13,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S22,Sector 22,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S23,Sector 23,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S30,Sector 30,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S31,Sector 31,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S40,Sector 40,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S45,Sector 45,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S47,Sector 47,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+S48,Sector 48,,,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates
+X01,MG Road,,,road,https://www.tribuneindia.com/news/haryana/its-jalgram-again-millennium-city-flooded-after-three-hour-downpour,,named in news; needs coordinates
+X02,Sector 10,,,area,https://www.tribuneindia.com/news/haryana/its-jalgram-again-millennium-city-flooded-after-three-hour-downpour,,named in news; needs coordinates
+X03,Sanjay Gram Road,,,road,https://theprint.in/india/heavy-rain-brings-gurugram-to-a-standstill-roads-flooded-traffic-crawls/2685520,,named in news; needs coordinates
+X04,Daulatabad flyover service lanes (Dwarka Expressway),,,road,https://theprint.in/india/gurugram-brief-spell-of-heavy-rain-douses-zero-waterlogging-claims-traffic-jams-halt-city/2999419/,,named in news; needs coordinates
+X05,New Colony,,,area,https://theprint.in/india/gurugram-brief-spell-of-heavy-rain-douses-zero-waterlogging-claims-traffic-jams-halt-city/2999419/,,named in news; needs coordinates

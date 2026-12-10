@@ -1,0 +1,70 @@
+location_id,name,lat,lon,location_kind,source,mcg_list_id,notes,geocode_status,geocode_label
+H001,Narsinghpur (NH-48 service lane),,,road,Agrim hotspots.csv (news-reported),,coordinates missing: pin the exact spot before building,not_found,
+H002,Hero Honda Chowk,28.436014,77.010327,junction,Agrim hotspots.csv (news-reported),,,given,
+H003,Subhash Chowk,28.427716,77.037107,junction,Agrim hotspots.csv (news-reported),,,given,
+H004,Rajiv Chowk,28.447470,77.032837,junction,Agrim hotspots.csv (news-reported),,,given,
+H005,Sohna Road,28.391102,77.049003,road,Agrim hotspots.csv (news-reported),,,given,
+H006,Sector 56 Road,28.425323,77.098516,road,Agrim hotspots.csv (news-reported),,,given,
+H007,Golf Course Extension Road,28.407655,77.061598,road,Agrim hotspots.csv (news-reported),,,given,
+H008,Udyog Vihar,28.491735,77.081972,area,Agrim hotspots.csv (news-reported),,,given,
+H009,Old Gurugram-Delhi road,28.491523,77.057749,road,Agrim hotspots.csv (news-reported),,,given,
+H010,Dwarka Expressway service lane near Sector 104,28.479532,76.993720,road,Agrim hotspots.csv (news-reported),,,given,
+H011,Mahavir Chowk,28.4634564,77.0336532,junction,Agrim hotspots.csv (news-reported),,coordinates missing: pin the exact spot before building,auto_unchecked,"Fountain Chowk, Fountain Square, Sector 12A, Gurugram, Haryana, 122001, India"
+H012,Sector 15,28.461449,77.046010,area,Agrim hotspots.csv (news-reported),,,given,
+H013,Sector 39,28.442367,77.050472,area,Agrim hotspots.csv (news-reported),,,given,
+H014,Islampur,28.433446,77.037012,area,Agrim hotspots.csv (news-reported),,,given,
+H015,Civil Lines,28.461685,77.033902,area,Agrim hotspots.csv (news-reported),,,given,
+H016,Patel Nagar,28.465564,77.039294,area,Agrim hotspots.csv (news-reported),,,given,
+H017,Sector 5,28.480392,77.019095,area,Agrim hotspots.csv (news-reported),,,given,
+H018,Rajendra Park,28.507165,77.023255,area,Agrim hotspots.csv (news-reported),,,given,
+H019,Surat Nagar,28.483546,77.002372,area,Agrim hotspots.csv (news-reported),,,given,
+H020,Wazirabad,28.433762,77.087757,area,Agrim hotspots.csv (news-reported),,,given,
+H021,Sushant Lok,28.454569,77.082625,area,Agrim hotspots.csv (news-reported),,,given,
+N01,Khandsa Chowk,,,junction,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates,not_found,
+N02,Sector 9A Bhardwaj Chowk,28.4690266,76.9962811,junction,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,"area centre, not the chowk",auto_unchecked,"Sector 9A, Gurugram (OSM boundary centre)"
+N03,Tau Devi Lal Stadium (Sector 38),28.4430099,77.0358250,area,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates,auto_unchecked,"Tau Devi Lal Cricket Stadium, Underpass, Sector 38, Gurugram, Haryana, 122001, India"
+N04,Jwala Mill Road,28.4959884,77.0855679,road,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates,auto_unchecked,"Jwala Mill Marg, Udyog Vihar Phase V (OSM)"
+N05,Sector 28 (Chakkarpur),28.4715202,77.0913233,area,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,area,auto_unchecked,"Chakkarpur Wazirabad Bundh, Sector 28 (OSM)"
+N06,Laxman Vihar,,,area,https://www.indiatvnews.com/haryana/clogged-drains-encroachments-how-gurugrams-urban-failures-fuel-monsoon-flooding-every-year-2025-09-03-1006468,,named in news; needs coordinates,not_found,
+N07,Sector 10A,,,area,https://www.tribuneindia.com/news/gurugram/gurugrams-mc-identifies-36-waterlogging-hotspots-fixes-16-ahead-of-monsoon/,,"OSM returns Sector 10 for ""Sector 10A""; pin by hand",not_found,
+N08,Gandhi Nagar booster,28.4531749,77.0153287,area,https://www.tribuneindia.com/news/gurugram/gurugrams-mc-identifies-36-waterlogging-hotspots-fixes-16-ahead-of-monsoon/,,area centre; booster station not mapped,auto_unchecked,"Gandhi Nagar, Sector 8 (OSM locality)"
+N09,Begumpur Khatola,,,area,https://www.tribuneindia.com/news/gurugram/gurugrams-mc-identifies-36-waterlogging-hotspots-fixes-16-ahead-of-monsoon/,,named in news; needs coordinates,not_found,
+N10,Sheetla Mata Road,28.4783935,77.0305489,road,https://www.tribuneindia.com/news/gurugram/rain-brings-gurugram-to-a-standstill-residents-stay-indoors/,,named in news; needs coordinates,auto_unchecked,"Sheetla Mata Mandir (New Building), New Mata Mandir Road, Sector 6, Gurugram, Haryana, 122001, India"
+N11,Dundahera,28.5131762,77.0780415,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,auto_unchecked,"Dundahera, Sector 20, Gurugram, Haryana, India"
+N12,Bajghera,28.5279082,77.0210756,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,auto_unchecked,"Bajghera, South Dwarka, Gurugram, Haryana, 122017, India"
+N13,Dhanwapur Road,28.4834940,76.9986379,road,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,auto_unchecked,"Dhanwapur Road, Sector 104, Gurugram, Haryana, 122006, India"
+N14,Old Bus Stand area,28.4651704,77.0322417,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,auto_unchecked,"Gurugram Bus Stand, Bus Stand Road, Sector 12A (OSM)"
+N15,Sector 9,28.4621791,77.0000718,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,auto_unchecked,"Sector 9, Gurugram, Haryana, 120001, India"
+N16,Kadipur,,,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,not_found,
+N17,Sector 14,28.4737840,77.0471827,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,auto_unchecked,"Sector 14, Gurugram, Haryana, 122001, India"
+N18,Sector 17,28.4758035,77.0607773,area,https://www.tribuneindia.com/news/haryana/97mm-rainfall-floods-millennium-city-again-old-gurugram-areas-worst-hit/,,named in news; needs coordinates,auto_unchecked,"Sector 17, Gurugram, Haryana, 122007, India"
+N19,Artemis Roundabout,28.4311271,77.0718163,junction,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,approximate: roundabout is beside the hospital,auto_unchecked,"Artemis hospital, Sector 51 (OSM)"
+N20,Basai Chowk,,,junction,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,not_found,
+N21,SPR-Wazirabad,,,road,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,not_found,
+N22,Golf Course Road,28.4465368,77.1001873,road,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Golf Course Road, Sector 53, Gurugram, Haryana, 122011, India"
+N23,Sadar Bazaar,28.4608629,77.0292838,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sadar Bazar, Sector 11A (OSM neighbourhood)"
+N24,Bus Stand Road,28.4643772,77.0332773,road,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Bus Stand Road, Sector 12A, Gurugram, Haryana, 122001, India"
+N25,Medanta Road,28.4390982,77.0409796,road,https://www.tribuneindia.com/news/haryana/waterlogging-hotspots-down-from-90-to-7-in-gurugram-claims-gmda/,,named in news; needs coordinates,auto_unchecked,"Medanta The Medicity Hospital Blood Bank, Chowdhury Baktawar Singh Road, HUDA, Sector 38, Gurugram, Haryana, 122001, Ind"
+N26,IFFCO Chowk,28.4723277,77.0724222,junction,https://www.tribuneindia.com/news/delhi/heavy-rain-throws-life-out-of-gear-in-gurugram,,named in news; needs coordinates,auto_unchecked,"IFFCO Chowk, August Kranti Marg, IFFCO Chowk, Sector 29, Gurugram, Haryana, 122022, India"
+N27,Bakhtawar Chowk,28.4385589,77.0526503,junction,https://www.tribuneindia.com/news/delhi/heavy-rain-throws-life-out-of-gear-in-gurugram,,named in news; needs coordinates,auto_unchecked,"Bakhtawar Chowk (B), Netaji Subhash Chandra Bose Road, Sector 40, Sector 39, Gurugram, Haryana, 122022, India"
+N28,Railway Road,28.4772394,77.0162215,road,https://www.tribuneindia.com/news/delhi/heavy-rain-throws-life-out-of-gear-in-gurugram,,named in news; needs coordinates,auto_unchecked,"Old Railway Road, Sector 5, Gurugram, Haryana, 120001, India"
+N29,Arjun Nagar,,,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,named in news; needs coordinates,not_found,
+N30,Sector 51,28.4287011,77.0666877,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,named in news; needs coordinates,auto_unchecked,"Sector 51, Samaspur, Gurugram, Haryana, India"
+N31,Palam Vihar,28.4983353,77.0203007,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,named in news; needs coordinates,auto_unchecked,"Palam Vihar, Sector 3, Gurugram, Haryana, India"
+N32,Suncity Township,28.4353520,77.1107047,area,https://www.tribuneindia.com/news/haryana/parts-of-gurugram-remain-waterlogged-even-as-rain-subsides-524461,,area centre,auto_unchecked,"Sun City, Sector 54 (OSM boundary centre)"
+S04,Sector 4,28.4750063,77.0103535,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 4, Gurugram, Haryana, 120001, India"
+S12,Sector 12,28.4640660,77.0259664,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 12, Gurugram, Haryana, India"
+S13,Sector 13,28.4745997,77.0367190,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 13, Gurugram, Haryana, 110058, India"
+S22,Sector 22,28.5063180,77.0655182,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 22, Gurugram, Haryana, India"
+S23,Sector 23,28.5103190,77.0530094,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 23, Gurugram, Haryana, India"
+S30,Sector 30,28.4616245,77.0566819,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 30, Gurugram, Haryana, India"
+S31,Sector 31,28.4540044,77.0497179,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 31, Gurugram, Haryana, India"
+S40,Sector 40,28.4500427,77.0577093,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 40, Gurugram, Haryana, India"
+S45,Sector 45,28.4449004,77.0663545,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 45, Gurugram, Haryana, India"
+S47,Sector 47,28.4251572,77.0475128,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 47, Gurugram, Haryana, India"
+S48,Sector 48,28.4104903,77.0394627,area,https://www.tribuneindia.com/news/haryana/despite-rs-500-cr-spend-gurugram-sinks-every-monsoon,,named in news; needs coordinates,auto_unchecked,"Sector 48, South End, Gurugram, Haryana, 122012, India"
+X01,MG Road,28.4769607,77.0662688,road,https://www.tribuneindia.com/news/haryana/its-jalgram-again-millennium-city-flooded-after-three-hour-downpour,,named in news; needs coordinates,auto_unchecked,"Mehrauli-Gurgaon Road, HUDA, Sector 17, Gurugram, Haryana, 122007, India"
+X02,Sector 10,28.4445813,77.0060231,area,https://www.tribuneindia.com/news/haryana/its-jalgram-again-millennium-city-flooded-after-three-hour-downpour,,named in news; needs coordinates,auto_unchecked,"Sector 10, Gurugram, Haryana, India"
+X03,Sanjay Gram Road,28.4781849,77.0419244,road,https://theprint.in/india/heavy-rain-brings-gurugram-to-a-standstill-roads-flooded-traffic-crawls/2685520,,named in news; needs coordinates,auto_unchecked,"Sanjay Gram Colony, Sector 13 (OSM)"
+X04,Daulatabad flyover service lanes (Dwarka Expressway),,,road,https://theprint.in/india/gurugram-brief-spell-of-heavy-rain-douses-zero-waterlogging-claims-traffic-jams-halt-city/2999419/,,named in news; needs coordinates,not_found,
+X05,New Colony,28.4662572,77.0142654,area,https://theprint.in/india/gurugram-brief-spell-of-heavy-rain-douses-zero-waterlogging-claims-traffic-jams-halt-city/2999419/,,named in news; needs coordinates,auto_unchecked,"Sector 7, Gurugram, Haryana, India"
